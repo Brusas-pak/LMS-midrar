@@ -1,0 +1,113 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { ChevronDown, ChevronRight, Search } from 'lucide-react';
+import { EditableTitle, InlineAdd } from '@/components/tree';
+import { StatusBadge } from '@/components/StatusBadge';
+
+export type BoardBatch = { id: number; title: string; status: string };
+export type BoardCourse = { id: number; title: string; batches: BoardBatch[] };
+export type BoardQualification = { id: number; title: string; courses: BoardCourse[] };
+
+export function Board({ data, canEdit }: { data: BoardQualification[]; canEdit: boolean }) {
+  return (
+    <div>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight">Course Management</h1>
+          <p className="text-sm text-muted">Qualification → Course → Batch. Open a batch to add subjects and sections.</p>
+        </div>
+        {canEdit && (
+          <div className="card px-3 py-2">
+            <InlineAdd kind="qualification" parentId={null} />
+          </div>
+        )}
+      </div>
+
+      {data.length === 0 ? (
+        <div className="card p-10 text-center text-sm text-muted">
+          No qualifications yet. {canEdit && 'Use “Add qualification” to make the first column.'}
+        </div>
+      ) : (
+        <div className="flex gap-4 overflow-x-auto pb-4">
+          {data.map((q) => (
+            <Column key={q.id} q={q} canEdit={canEdit} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Column({ q, canEdit }: { q: BoardQualification; canEdit: boolean }) {
+  const [filter, setFilter] = useState('');
+  const courses = q.courses.filter((c) => c.title.toLowerCase().includes(filter.toLowerCase()));
+  return (
+    <section className="card flex max-h-[calc(100vh-11rem)] w-80 shrink-0 flex-col">
+      <div className="border-b border-line p-4">
+        <EditableTitle kind="qualification" id={q.id} title={q.title} canEdit={canEdit}>
+          <h2 className="font-bold leading-snug tracking-tight break-words">{q.title}</h2>
+        </EditableTitle>
+        <div className="relative mt-3">
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+          <input
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            placeholder="Find a course…"
+            className="input py-1.5 pl-8"
+          />
+        </div>
+      </div>
+      <ul className="flex-1 space-y-2 overflow-y-auto p-3">
+        {courses.map((c) => (
+          <CourseRow key={c.id} c={c} canEdit={canEdit} />
+        ))}
+        {courses.length === 0 && <li className="px-1 text-sm text-muted">No courses.</li>}
+      </ul>
+      {canEdit && (
+        <div className="border-t border-line p-3">
+          <InlineAdd kind="course" parentId={q.id} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+function CourseRow({ c, canEdit }: { c: BoardCourse; canEdit: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <li className="rounded-xl border border-line">
+      <div className="flex items-center gap-1 px-2 py-1.5">
+        <button
+          onClick={() => setOpen(!open)}
+          className="rounded-lg p-1 text-muted hover:bg-paper"
+          aria-label={open ? 'Hide batches' : 'Show batches'}
+        >
+          {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+        </button>
+        <EditableTitle kind="course" id={c.id} title={c.title} canEdit={canEdit}>
+          <button onClick={() => setOpen(!open)} className="w-full text-left text-sm font-medium leading-snug break-words">
+            {c.title} <span className="text-xs text-muted">({c.batches.length})</span>
+          </button>
+        </EditableTitle>
+      </div>
+      {open && (
+        <div className="space-y-1 border-t border-line bg-paper/60 p-2">
+          {c.batches.map((b) => (
+            <div key={b.id} className="flex items-center rounded-lg bg-white px-2 py-1">
+              <EditableTitle kind="batch" id={b.id} title={b.title} canEdit={canEdit}>
+                <Link href={`/admin/batches/${b.id}`} className="flex items-center gap-2 text-sm hover:text-brand-dark">
+                  <span className="truncate">{b.title}</span>
+                  <StatusBadge status={b.status} />
+                </Link>
+              </EditableTitle>
+            </div>
+          ))}
+          {c.batches.length === 0 && <p className="px-2 text-xs text-muted">No batches yet.</p>}
+          {canEdit && <InlineAdd kind="batch" parentId={c.id} className="px-2 pt-1" />}
+        </div>
+      )}
+    </li>
+  );
+}

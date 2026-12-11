@@ -1,0 +1,141 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { audit, query, queryOne } from '@/lib/db';
+import { requireUser } from '@/lib/auth';
+
+/** The course tree, top to bottom. Table and parent column per level (fixed list: never from input). */
+const LEVELS = {
+  qualification: { table: 'qualifications', parent: null },
+  course: { table: 'courses', parent: 'qualification_id' },
+  batch: { table: 'batches', parent: 'course_id' },
+  subject: { table: 'subjects', parent: 'batch_id' },
+  section: { table: 'sections', parent: 'subject_id' },
+} as const;
+export type Level = keyof typeof LEVELS;
+const PARENT_TABLE: Record<Level, string> = {
+  qualification: '',
+  course: 'qualifications',
+  batch: 'courses',
+  subject: 'batches',
+  section: 'subjects',
+};
+
+export type ActionResult = { ok: true; id?: number } | { ok: false; error: string };
+
+function level(kind: string) {
+  if (!(kind in LEVELS)) throw new Error('Unknown level');
+  return LEVELS[kind as Level];
+}
+
+function cleanTitle(title: string): string | null {
+  const t = String(title || '').trim().replace(/\s+/g, ' ');
+  return t && t.length <= 150 ? t : null;
+}
+
+function refresh(batchId?: number) {
+  revalidatePath('/admin/courses');
+  if (batchId) revalidatePath(`/admin/batches/${batchId}`);
+}
+
+export async function addNode(kind: Level, parentId: number | null, title: string): Promise<ActionResult> {
+  const admin = await requireUser('admin');
+  const L = level(kind);
+  const t = cleanTitle(title);
+  if (!t) return { ok: false, error: 'Write a title (up to 150 characters).' };
+
+  if (L.parent) {
+    const parentTable = PARENT_TABLE[kind];
+    const parent = parentId
+      ? await queryOne(`SELECT 1 FROM ${parentTable} WHERE id = $1 AND NOT archived`, [parentId])
+      : null;
+    if (!parent) return { ok: false, error: 'The item above this one was not found.' };
+  }
+
+  const row = L.parent
+    ? await queryOne<{ id: string }>(
+        `INSERT INTO ${L.table} (${L.parent}, title, sort)
+         VALUES ($1, $2, COALESCE((SELECT MAX(sort) + 1 FROM ${L.table} WHERE ${L.parent} = $1), 0))
+         RETURNING id`,
+        [parentId, t]
+      )
+    : await queryOne<{ id: string }>(
+        `INSERT INTO ${L.table} (title, sort)
+         VALUES ($1, COALESCE((SELECT MAX(sort) + 1 FROM ${L.table}), 0)) RETURNING id`,
+        [t]
+      );
+  const id = Number(row!.id);
+  await audit(admin.id, 'create', kind, id, { title: t, parentId });
+  refresh(await batchIdFor(kind, id));
+  return { ok: true, id };
+}
+
+export async function renameNode(kind: Level, id: number, title: string): Promise<ActionResult> {
+  const admin = await requireUser('admin');
+  const L = level(kind);
+  const t = cleanTitle(title);
+  if (!t) return { ok: false, error: 'Write a title (up to 150 characters).' };
+  const before = await queryOne<{ title: string }>(`SELECT title FROM ${L.table} WHERE id = $1`, [id]);
+  if (!before) return { ok: false, error: 'Not found.' };
+  await query(`UPDATE ${L.table} SET title = $2 WHERE id = $1`, [id, t]);
+  await audit(admin.id, 'rename', kind, id, { from: before.title, to: t });
+  refresh(await batchIdFor(kind, id));
+  return { ok: true };
+}
+
+/** Hides the item. Nothing is deleted, so it can be restored later. */
+export async function archiveNode(kind: Level, id: number): Promise<ActionResult> {
+  const admin = await requireUser('admin');
+  const L = level(kind);
+  const row = await queryOne<{ title: string }>(`UPDATE ${L.table} SET archived = true WHERE id = $1 RETURNING title`, [id]);
+  if (!row) return { ok: false, error: 'Not found.' };
+  await audit(admin.id, 'archive', kind, id, { title: row.title });
+  refresh(await batchIdFor(kind, id));
+  return { ok: true };
+}
+
+/** For subject/section changes, the batch page that shows them. */
+async function batchIdFor(kind: Level, id: number): Promise<number | undefined> {
+  if (kind === 'batch') return id;
+  if (kind === 'subject') {
+    const r = await queryOne<{ batch_id: string }>('SELECT batch_id FROM subjects WHERE id = $1', [id]);
+    return r ? Number(r.batch_id) : undefined;
+  }
+  if (kind === 'section') {
+    const r = await queryOne<{ batch_id: string }>(
+      'SELECT s.batch_id FROM sections x JOIN subjects s ON s.id = x.subject_id WHERE x.id = $1',
+      [id]
+    );
+    return r ? Number(r.batch_id) : undefined;
+  }
+  return undefined;
+}
+
+const STATUSES = ['draft', 'published', 'coming_soon', 'private'] as const;
+
+export async function updateBatch(
+  _prev: { error?: string; saved?: boolean } | undefined,
+  form: FormData
+): Promise<{ error?: string; saved?: boolean }> {
+  const admin = await requireUser('admin');
+  const id = Number(form.get('id'));
+  const title = cleanTitle(String(form.get('title') || ''));
+  const status = String(form.get('status') || '');
+  const start = String(form.get('start_date') || '') || null;
+  const end = String(form.get('end_date') || '') || null;
+  const desc = String(form.get('short_desc') || '').trim().slice(0, 300);
+  if (!id) return { error: 'Missing batch.' };
+  if (!title) return { error: 'Write a title (up to 150 characters).' };
+  if (!STATUSES.includes(status as (typeof STATUSES)[number])) return { error: 'Pick a status.' };
+  if (start && end && end < start) return { error: 'End date is before the start date.' };
+
+  const row = await queryOne(
+    `UPDATE batches SET title = $2, status = $3, start_date = $4, end_date = $5, short_desc = $6
+      WHERE id = $1 RETURNING id`,
+    [id, title, status, start, end, desc]
+  );
+  if (!row) return { error: 'Batch not found.' };
+  await audit(admin.id, 'update', 'batch', id, { title, status, start, end });
+  refresh(id);
+  return { saved: true };
+}

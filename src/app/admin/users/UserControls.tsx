@@ -1,0 +1,108 @@
+'use client';
+
+import { useActionState, useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
+import { createUser, setUserActive } from '@/app/actions/users';
+import { FormError, SubmitButton } from '@/components/forms';
+
+export function AddUserForm() {
+  const [state, action] = useActionState(createUser, undefined);
+  return (
+    <form action={action} className="space-y-3" key={state?.created}>
+      <div>
+        <label className="label" htmlFor="name">Full name</label>
+        <input id="name" name="name" required className="input" />
+      </div>
+      <div>
+        <label className="label" htmlFor="email">Email</label>
+        <input id="email" name="email" type="email" required className="input" />
+      </div>
+      <div>
+        <label className="label" htmlFor="phone">Phone</label>
+        <input id="phone" name="phone" className="input" placeholder="+92…" />
+      </div>
+      <div>
+        <label className="label" htmlFor="role">Role</label>
+        <select id="role" name="role" defaultValue="student" className="input">
+          <option value="student">Student</option>
+          <option value="trainer">Trainer</option>
+          <option value="admin">Admin</option>
+        </select>
+      </div>
+      <div>
+        <label className="label" htmlFor="password">Password</label>
+        <input id="password" name="password" type="text" required className="input" autoComplete="off" />
+        <p className="mt-1 text-xs text-muted">8+ characters with letters and numbers. Share it with the user.</p>
+      </div>
+      <FormError message={state?.error} />
+      {state?.created && <p className="rounded-xl bg-green-50 px-3 py-2 text-sm text-green-700">{state.created}</p>}
+      <SubmitButton>Add user</SubmitButton>
+    </form>
+  );
+}
+
+export function ActiveToggle({ id, active, self }: { id: number; active: boolean; self: boolean }) {
+  const [pending, start] = useTransition();
+  const [error, setError] = useState('');
+  return (
+    <div className="flex items-center gap-2">
+      <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${active ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-600'}`}>
+        {active ? 'Active' : 'Disabled'}
+      </span>
+      {!self && (
+        <button
+          disabled={pending}
+          onClick={() => {
+            if (active && !confirm('Disable this account? The user will be signed out.')) return;
+            start(async () => {
+              const r = await setUserActive(id, !active);
+              setError(r.ok ? '' : r.error || 'Failed');
+            });
+          }}
+          className="text-xs text-muted underline-offset-2 hover:text-brand-dark hover:underline"
+        >
+          {active ? 'Disable' : 'Enable'}
+        </button>
+      )}
+      {error && <span className="text-xs text-red-600">{error}</span>}
+    </div>
+  );
+}
+
+export function UsersFilter({ q, role }: { q: string; role: string }) {
+  const router = useRouter();
+  const [text, setText] = useState(q);
+  const go = (next: { q?: string; role?: string }) => {
+    const p = new URLSearchParams();
+    const nq = next.q ?? text;
+    const nr = next.role ?? role;
+    if (nq) p.set('q', nq);
+    if (nr) p.set('role', nr);
+    router.push(`/admin/users${p.size ? `?${p}` : ''}`);
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-b border-line p-3">
+      <input
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => e.key === 'Enter' && go({ q: text })}
+        placeholder="Search by id, name, email or phone"
+        className="input max-w-xs py-1.5"
+      />
+      {[
+        ['', 'All'],
+        ['student', 'Students'],
+        ['trainer', 'Trainers'],
+        ['admin', 'Admins'],
+      ].map(([value, label]) => (
+        <button
+          key={value}
+          onClick={() => go({ role: value })}
+          className={`rounded-full px-3 py-1 text-xs font-semibold ${role === value ? 'bg-brand text-white' : 'bg-paper text-muted hover:text-ink'}`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
