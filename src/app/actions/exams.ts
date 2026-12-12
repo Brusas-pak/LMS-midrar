@@ -6,6 +6,7 @@ import { requireUser } from '@/lib/auth';
 import { openableActivity } from '@/lib/access';
 import { attemptsOf, closeExpired, examWindow, getExam, gradeAttempt, questionsOf, type Attempt } from '@/lib/exam';
 import type { ActionResult } from './courses';
+import { languageOf, translateConfigured, translateQuestion } from '@/lib/translate';
 
 const cleanTitle = (t: string) => {
   const v = String(t || '').trim().replace(/\s+/g, ' ');
@@ -98,7 +99,13 @@ export async function updateExam(examId: number, s: ExamSettings): Promise<Actio
   return { ok: true };
 }
 
-export type QuestionInput = { kind: 'single' | 'multi' | 'truefalse'; prompt: string; options: string[]; correct: number[]; marks: number };
+export type QuestionInput = {
+  kind: 'single' | 'multi' | 'truefalse'; prompt: string; options: string[]; correct: number[]; marks: number;
+  /** The other language (optional): same options in the same order. */
+  promptTr?: string; optionsTr?: string[];
+};
+
+const TF = { en: ['True', 'False'], ur: ['صحیح', 'غلط'] };
 
 function checkQuestion(q: QuestionInput) {
   const kind = q.kind;
@@ -113,7 +120,16 @@ function checkQuestion(q: QuestionInput) {
   if (kind !== 'multi' && correct.length !== 1) return { error: 'This type has exactly one right answer.' } as const;
   const marks = Math.round(Number(q.marks));
   if (!Number.isFinite(marks) || marks < 1 || marks > 100) return { error: 'Marks must be 1 to 100.' } as const;
-  return { v: { kind, prompt, options, correct, marks } } as const;
+  // Translation: optional, but when given it must line up with the options one to one.
+  const promptTr = String(q.promptTr || '').trim();
+  let optionsTr: string[] | null = null;
+  if (promptTr) {
+    if (promptTr.length > 2000) return { error: 'The translated question can be up to 2000 characters.' } as const;
+    optionsTr = kind === 'truefalse' ? TF[languageOf(prompt) === 'ur' ? 'en' : 'ur'] : (q.optionsTr || []).map((o) => String(o || '').trim());
+    if (optionsTr.length !== options.length || optionsTr.some((o) => !o || o.length > 500))
+      return { error: 'Translate every option too (or clear the translation).' } as const;
+  }
+  return { v: { kind, prompt, options, correct, marks, promptTr: promptTr || null, optionsTr } } as const;
 }
 
 /** Questions are locked once anyone has started, so a mark already given cannot change under a student. */
@@ -131,16 +147,16 @@ export async function saveQuestion(examId: number, questionId: number | null, q:
   let id = questionId;
   if (questionId === null) {
     const row = await queryOne<{ id: string }>(
-      `INSERT INTO exam_questions (activity_id, kind, prompt, options, correct, marks, sort)
-       VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, COALESCE((SELECT MAX(sort) + 1 FROM exam_questions WHERE activity_id = $1), 0)) RETURNING id`,
-      [examId, v.kind, v.prompt, JSON.stringify(v.options), JSON.stringify(v.correct), v.marks]
+      `INSERT INTO exam_questions (activity_id, kind, prompt, options, correct, marks, prompt_tr, options_tr, sort)
+       VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, $7, $8::jsonb, COALESCE((SELECT MAX(sort) + 1 FROM exam_questions WHERE activity_id = $1), 0)) RETURNING id`,
+      [examId, v.kind, v.prompt, JSON.stringify(v.options), JSON.stringify(v.correct), v.marks, v.promptTr, v.optionsTr ? JSON.stringify(v.optionsTr) : null]
     );
     id = Number(row!.id);
   } else {
     const row = await queryOne(
-      `UPDATE exam_questions SET kind = $3, prompt = $4, options = $5::jsonb, correct = $6::jsonb, marks = $7
+      `UPDATE exam_questions SET kind = $3, prompt = $4, options = $5::jsonb, correct = $6::jsonb, marks = $7, prompt_tr = $8, options_tr = $9::jsonb
         WHERE id = $1 AND activity_id = $2 AND NOT archived RETURNING id`,
-      [questionId, examId, v.kind, v.prompt, JSON.stringify(v.options), JSON.stringify(v.correct), v.marks]
+      [questionId, examId, v.kind, v.prompt, JSON.stringify(v.options), JSON.stringify(v.correct), v.marks, v.promptTr, v.optionsTr ? JSON.stringify(v.optionsTr) : null]
     );
     if (!row) return { ok: false, error: 'Question not found.' };
   }
@@ -323,4 +339,42 @@ export async function importQuestions(examId: number, csv: string): Promise<Acti
   await audit(admin.id, 'import', 'exam_question', examId, { count: ready.length });
   refresh(await batchOfActivity(examId), examId);
   return { ok: true, count: ready.length };
+}
+
+// ── Urdu ⇄ English ───────────────────────────────────────────────────────────
+
+export type DraftTranslation = { ok: true; prompt: string; options: string[]; to: 'ur' | 'en' } | { ok: false; error: string };
+
+/** Translates the question being written; the admin checks and edits it before saving. Nothing is stored here. */
+export async function translateDraft(kind: QuestionInput['kind'], prompt: string, options: string[]): Promise<DraftTranslation> {
+  await requireUser('admin');
+  if (!translateConfigured()) return { ok: false, error: 'Automatic translation is not set up on the server yet. You can type the translation yourself.' };
+  const p = String(prompt || '').trim();
+  if (!p || p.length > 2000) return { ok: false, error: 'Write the question first.' };
+  const to = languageOf(p) === 'ur' ? 'en' : 'ur';
+  const opts = kind === 'truefalse' ? [] : (options || []).map((o) => String(o || '').trim().slice(0, 500));
+  const r = await translateQuestion(p, opts, to);
+  if (!r) return { ok: false, error: 'Translation did not work this time. Try again, or type it yourself.' };
+  return { ok: true, prompt: r.prompt, options: kind === 'truefalse' ? TF[to] : r.options, to };
+}
+
+/** Fills in the translation for every question that has none (e.g. after a CSV import). */
+export async function translateMissing(examId: number): Promise<ActionResult & { count?: number }> {
+  const admin = await requireUser('admin');
+  if (!translateConfigured()) return { ok: false, error: 'Automatic translation is not set up on the server yet.' };
+  if (await examStarted(examId)) return { ok: false, error: 'Students have already started this exam, so its questions are locked.' };
+  const qs = (await questionsOf(examId)).filter((q) => !q.prompt_tr);
+  let done = 0;
+  for (const q of qs.slice(0, 100)) {
+    const to = languageOf(q.prompt) === 'ur' ? 'en' : 'ur';
+    const r = await translateQuestion(q.prompt, q.kind === 'truefalse' ? [] : q.options, to);
+    if (!r) continue;
+    const opts = q.kind === 'truefalse' ? TF[to] : r.options;
+    await query('UPDATE exam_questions SET prompt_tr = $2, options_tr = $3::jsonb WHERE id = $1 AND prompt_tr IS NULL', [q.id, r.prompt, JSON.stringify(opts)]);
+    done++;
+  }
+  await audit(admin.id, 'translate', 'exam_question', examId, { count: done });
+  refresh(await batchOfActivity(examId), examId);
+  if (done < qs.length) return { ok: false, error: `Translated ${done} of ${qs.length}. Press again for the rest.` };
+  return { ok: true, count: done };
 }

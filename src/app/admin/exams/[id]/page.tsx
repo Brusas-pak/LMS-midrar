@@ -6,6 +6,7 @@ import { requireUser } from '@/lib/auth';
 import { query, queryOne } from '@/lib/db';
 import { examWindow, formatExamTime, getExam, questionsOf, toPkInput } from '@/lib/exam';
 import { ExamEditor } from './ExamEditor';
+import { translateConfigured } from '@/lib/translate';
 
 export const metadata = { title: 'Exam' };
 
@@ -54,7 +55,8 @@ async function Content({ params }: PageProps<'/admin/exams/[id]'>) {
           showAnswers: exam.show_answers,
           shuffle: exam.shuffle,
         }}
-        questions={questions.map((q) => ({ id: Number(q.id), kind: q.kind, prompt: q.prompt, options: q.options, correct: q.correct, marks: q.marks }))}
+        translateReady={translateConfigured()}
+        questions={questions.map((q) => ({ id: Number(q.id), kind: q.kind, prompt: q.prompt, options: q.options, correct: q.correct, marks: q.marks, promptTr: q.prompt_tr ?? '', optionsTr: q.options_tr ?? [] }))}
         results={results.map((r) => ({
           name: r.name,
           email: r.email,

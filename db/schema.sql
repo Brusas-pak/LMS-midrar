@@ -200,6 +200,9 @@ CREATE TABLE IF NOT EXISTS exam_questions (
   created_at  timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS exam_questions_activity_idx ON exam_questions(activity_id);
+-- Second language for students: the question as typed (Urdu or English) plus its translation, which the admin can edit.
+ALTER TABLE exam_questions ADD COLUMN IF NOT EXISTS prompt_tr  text;
+ALTER TABLE exam_questions ADD COLUMN IF NOT EXISTS options_tr jsonb;
 
 -- One row per attempt. deadline is fixed by the server at start: the earlier of start + duration and closes_at.
 CREATE TABLE IF NOT EXISTS exam_attempts (

@@ -1,8 +1,8 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { Archive, Check, CircleCheck, Lock, Pencil, Plus, Upload, X } from 'lucide-react';
-import { archiveQuestion, importQuestions, saveQuestion, updateExam, type ExamSettings, type QuestionInput } from '@/app/actions/exams';
+import { Archive, Check, CircleCheck, Languages, Lock, Pencil, Plus, Upload, X } from 'lucide-react';
+import { archiveQuestion, importQuestions, saveQuestion, translateDraft, translateMissing, updateExam, type ExamSettings, type QuestionInput } from '@/app/actions/exams';
 import type { ActionResult } from '@/app/actions/courses';
 import { IconBtn } from '@/components/tree';
 
@@ -32,10 +32,11 @@ function useRun() {
 }
 
 export function ExamEditor({
-  examId, canEdit, locked, settings, questions, results,
+  examId, canEdit, locked, settings, questions, results, translateReady,
 }: {
-  examId: number; canEdit: boolean; locked: boolean; settings: ExamSettings; questions: Q[]; results: Result[];
+  examId: number; canEdit: boolean; locked: boolean; settings: ExamSettings; questions: Q[]; results: Result[]; translateReady: boolean;
 }) {
+  const untranslated = questions.filter((q) => !q.promptTr).length;
   const [editing, setEditing] = useState<number | 'new' | null>(null);
   const totalMarks = questions.reduce((s, q) => s + q.marks, 0);
   const { pending, error, run } = useRun();
@@ -65,6 +66,11 @@ export function ExamEditor({
                     }}
                   />
                 </label>
+                {translateReady && untranslated > 0 && (
+                  <button type="button" className="btn-ghost py-1.5" disabled={pending} onClick={() => run(() => translateMissing(examId))}>
+                    <Languages size={15} /> Translate {untranslated} missing
+                  </button>
+                )}
                 <button type="button" className="btn-primary py-1.5" onClick={() => setEditing('new')}>
                   <Plus size={15} /> Add question
                 </button>
@@ -83,24 +89,27 @@ export function ExamEditor({
             {questions.map((q, i) =>
               editing === q.id ? (
                 <li key={q.id} className="p-5">
-                  <QuestionForm examId={examId} initial={q} onDone={() => setEditing(null)} />
+                  <QuestionForm examId={examId} initial={q} translateReady={translateReady} onDone={() => setEditing(null)} />
                 </li>
               ) : (
                 <li key={q.id} className="group px-5 py-4">
                   <div className="flex gap-3">
                     <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-paper text-xs font-bold">{i + 1}</span>
                     <div className="min-w-0 flex-1">
-                      <p className="whitespace-pre-line text-sm font-medium">{q.prompt}</p>
+                      <p dir="auto" className="whitespace-pre-line text-sm font-medium">{q.prompt}</p>
+                      {q.promptTr && <p dir="auto" className="mt-0.5 whitespace-pre-line text-sm text-muted">{q.promptTr}</p>}
                       <ul className="mt-2 space-y-1">
                         {q.options.map((o, k) => (
                           <li key={k} className={`flex items-center gap-2 text-sm ${q.correct.includes(k) ? 'font-semibold text-emerald-700' : 'text-muted'}`}>
-                            {q.correct.includes(k) ? <CircleCheck size={15} /> : <span className="h-[15px] w-[15px] rounded-full border border-line" />}
-                            {o}
+                            {q.correct.includes(k) ? <CircleCheck size={15} /> : <span className="h-[15px] w-[15px] shrink-0 rounded-full border border-line" />}
+                            <span dir="auto">{o}</span>
+                            {q.optionsTr?.[k] && <span dir="auto" className="font-normal text-muted">· {q.optionsTr[k]}</span>}
                           </li>
                         ))}
                       </ul>
                       <p className="mt-2 text-xs text-muted">
                         {TYPE_LABEL[q.kind]} · {q.marks} mark{q.marks > 1 ? 's' : ''}
+                        {!q.promptTr && ' · no translation yet'}
                       </p>
                     </div>
                     {canEdit && !locked && (
@@ -124,7 +133,7 @@ export function ExamEditor({
           </ol>
           {editing === 'new' && (
             <div className="border-t border-line p-5">
-              <QuestionForm examId={examId} initial={null} onDone={() => setEditing(null)} />
+              <QuestionForm examId={examId} initial={null} translateReady={translateReady} onDone={() => setEditing(null)} />
             </div>
           )}
         </section>
@@ -230,7 +239,11 @@ function Settings({ examId, initial, canEdit }: { examId: number; initial: ExamS
   );
 }
 
-function QuestionForm({ examId, initial, onDone }: { examId: number; initial: Q | null; onDone: () => void }) {
+function QuestionForm({ examId, initial, onDone, translateReady }: { examId: number; initial: Q | null; onDone: () => void; translateReady: boolean }) {
+  const [promptTr, setPromptTr] = useState(initial?.promptTr ?? '');
+  const [optionsTr, setOptionsTr] = useState<string[]>(initial?.optionsTr ?? []);
+  const [trBusy, startTr] = useTransition();
+  const [trMsg, setTrMsg] = useState('');
   const [kind, setKind] = useState<QuestionInput['kind']>(initial?.kind ?? 'single');
   const [prompt, setPrompt] = useState(initial?.prompt ?? '');
   const [options, setOptions] = useState<string[]>(initial && initial.kind !== 'truefalse' ? initial.options : ['', '', '', '']);
@@ -261,7 +274,7 @@ function QuestionForm({ examId, initial, onDone }: { examId: number; initial: Q 
           </button>
         ))}
       </div>
-      <textarea className="input min-h-20" placeholder="Write the question" value={prompt} onChange={(e) => setPrompt(e.target.value)} />
+      <textarea dir="auto" className="input min-h-20" placeholder="Write the question (Urdu or English)" value={prompt} onChange={(e) => setPrompt(e.target.value)} />
       <p className="text-xs text-muted">{kind === 'multi' ? 'Tick every right option.' : 'Tick the right option.'}</p>
       <ul className="space-y-2">
         {shown.map((o, i) => (
@@ -278,12 +291,13 @@ function QuestionForm({ examId, initial, onDone }: { examId: number; initial: Q 
               <span className="text-sm">{o}</span>
             ) : (
               <>
-                <input className="input py-1.5" placeholder={`Option ${i + 1}`} value={o} onChange={(e) => setOptions(options.map((x, k) => (k === i ? e.target.value : x)))} />
+                <input dir="auto" className="input py-1.5" placeholder={`Option ${i + 1}`} value={o} onChange={(e) => setOptions(options.map((x, k) => (k === i ? e.target.value : x)))} />
                 {options.length > 2 && (
                   <IconBtn
                     label="Remove option"
                     onClick={() => {
                       setOptions(options.filter((_, k) => k !== i));
+                      setOptionsTr(optionsTr.filter((_, k) => k !== i));
                       setCorrect(correct.filter((c) => c !== i).map((c) => (c > i ? c - 1 : c)));
                     }}
                   >
@@ -300,6 +314,46 @@ function QuestionForm({ examId, initial, onDone }: { examId: number; initial: Q 
           + Add option
         </button>
       )}
+      <div className="rounded-xl border border-dashed border-line p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs font-semibold text-muted">Translation for students (Urdu ⇄ English)</p>
+          <button
+            type="button"
+            className="btn-ghost py-1 text-xs"
+            disabled={trBusy || !prompt.trim()}
+            title={translateReady ? 'Translate automatically, then check and edit' : 'Automatic translation is not set up yet'}
+            onClick={() =>
+              startTr(async () => {
+                setTrMsg('');
+                const r = await translateDraft(kind, prompt, options);
+                if (!r.ok) return setTrMsg(r.error);
+                setPromptTr(r.prompt);
+                // Line the translated options up with the typed ones (blank ones stay blank).
+                setOptionsTr(kind === 'truefalse' ? r.options : options.map((_, i) => r.options[i] ?? ''));
+                setTrMsg('Check the translation and edit anything that is off.');
+              })
+            }
+          >
+            <Languages size={14} /> {trBusy ? 'Translating…' : promptTr ? 'Translate again' : 'Translate'}
+          </button>
+        </div>
+        <textarea dir="auto" className="input mt-2 min-h-16" placeholder="Translated question (optional)" value={promptTr} onChange={(e) => setPromptTr(e.target.value)} />
+        {kind !== 'truefalse' && promptTr && (
+          <ul className="mt-2 space-y-1.5">
+            {options.map((o, i) => (
+              <li key={i} className="flex items-center gap-2">
+                <span dir="auto" className="w-1/3 truncate text-xs text-muted">{o || `Option ${i + 1}`}</span>
+                <input dir="auto" className="input py-1" value={optionsTr[i] ?? ''} onChange={(e) => {
+                  const next = [...optionsTr];
+                  next[i] = e.target.value;
+                  setOptionsTr(next);
+                }} />
+              </li>
+            ))}
+          </ul>
+        )}
+        {trMsg && <p className="mt-1.5 text-xs text-muted">{trMsg}</p>}
+      </div>
       <label className="flex items-center gap-2 text-xs text-muted">
         Marks
         <input type="number" min={1} max={100} className="input w-20 py-1.5" value={marks} onChange={(e) => setMarks(Number(e.target.value))} />
@@ -315,7 +369,8 @@ function QuestionForm({ examId, initial, onDone }: { examId: number; initial: Q 
             const kept = kind === 'truefalse' ? shown.map((_, i) => i) : options.map((o, i) => (o.trim() ? i : -1)).filter((i) => i >= 0);
             const opts = kept.map((i) => shown[i]);
             const right = correct.map((c) => kept.indexOf(c)).filter((i) => i >= 0);
-            run(() => saveQuestion(examId, initial?.id ?? null, { kind, prompt, options: opts, correct: right, marks }), onDone);
+            const tr = promptTr.trim() ? { promptTr, optionsTr: kept.map((i) => optionsTr[i] ?? '') } : {};
+            run(() => saveQuestion(examId, initial?.id ?? null, { kind, prompt, options: opts, correct: right, marks, ...tr }), onDone);
           }}
         >
           {pending ? 'Saving…' : 'Save question'}

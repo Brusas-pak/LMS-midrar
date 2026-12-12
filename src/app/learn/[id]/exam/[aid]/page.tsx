@@ -51,7 +51,7 @@ async function Exam({ params }: PageProps<'/learn/[id]/exam/[aid]'>) {
     const qs = running.question_ids
       .map((qid) => byId.get(Number(qid)))
       .filter((q) => !!q)
-      .map((q) => ({ id: Number(q.id), kind: q.kind, prompt: q.prompt, options: q.options, marks: q.marks }));
+      .map((q) => ({ id: Number(q.id), kind: q.kind, prompt: q.prompt, options: q.options, marks: q.marks, promptTr: q.prompt_tr, optionsTr: q.options_tr }));
     return (
       <>
         {header}
@@ -108,11 +108,13 @@ async function Exam({ params }: PageProps<'/learn/[id]/exam/[aid]'>) {
               const mine = last.answers[String(q.id)] ?? [];
               return (
                 <li key={q.id} className="text-sm">
-                  <p className="font-medium">{i + 1}. {q.prompt}</p>
+                  <p dir="auto" className="font-medium">{i + 1}. {q.prompt}</p>
+                  {q.prompt_tr && <p dir="auto" className="text-muted">{q.prompt_tr}</p>}
                   <ul className="mt-1 space-y-0.5">
                     {q.options.map((o, k) => (
                       <li key={k} className={q.correct.includes(k) ? 'font-semibold text-emerald-700' : mine.includes(k) ? 'text-red-600 line-through' : 'text-muted'}>
-                        {o}
+                        <span dir="auto">{o}</span>
+                        {q.options_tr?.[k] && <span dir="auto" className="ml-2 opacity-70">· {q.options_tr[k]}</span>}
                       </li>
                     ))}
                   </ul>

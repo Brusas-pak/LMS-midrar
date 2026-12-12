@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Check, Clock } from 'lucide-react';
 import { saveAnswer, startAttempt, submitAttempt } from '@/app/actions/exams';
 
-type Q = { id: number; kind: 'single' | 'multi' | 'truefalse'; prompt: string; options: string[]; marks: number };
+type Q = { id: number; kind: 'single' | 'multi' | 'truefalse'; prompt: string; options: string[]; marks: number; promptTr: string | null; optionsTr: string[] | null };
 
 export function StartButton({ examId, label }: { examId: number; label: string }) {
   const router = useRouter();
@@ -115,9 +115,16 @@ export function ExamRunner({
           return (
             <li key={q.id} className="card p-5">
               <div className="flex items-start justify-between gap-3">
-                <p className="whitespace-pre-line font-medium">
-                  <span className="mr-1 text-muted">{n + 1}.</span> {q.prompt}
-                </p>
+                <div className="min-w-0">
+                  <p dir="auto" className="whitespace-pre-line font-medium">
+                    <span className="mr-1 text-muted">{n + 1}.</span> {q.prompt}
+                  </p>
+                  {q.promptTr && (
+                    <p dir="auto" className="mt-1 whitespace-pre-line text-sm leading-relaxed text-muted">
+                      {q.promptTr}
+                    </p>
+                  )}
+                </div>
                 <span className="shrink-0 text-xs text-muted">
                   {q.marks} mark{q.marks > 1 ? 's' : ''}
                 </span>
@@ -142,7 +149,14 @@ export function ExamRunner({
                         >
                           {on && <Check size={12} />}
                         </span>
-                        {o}
+                        <span className="min-w-0">
+                          <span dir="auto" className="block">{o}</span>
+                          {q.optionsTr?.[i] && (
+                            <span dir="auto" className="block text-[0.95em] font-normal text-muted">
+                              {q.optionsTr[i]}
+                            </span>
+                          )}
+                        </span>
                       </button>
                     </li>
                   );
