@@ -2,11 +2,12 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, Users } from 'lucide-react';
+import { BookOpen, HeartHandshake, Users } from 'lucide-react';
 
 const ITEMS = [
   { href: '/admin/courses', label: 'Course Management', icon: BookOpen, also: '/admin/batches' },
   { href: '/admin/users', label: 'Users', icon: Users, also: '' },
+  { href: '/admin/initiatives', label: 'Welfare Initiatives', icon: HeartHandshake, also: '' },
 ];
 
 function Items({ path }: { path: string }) {

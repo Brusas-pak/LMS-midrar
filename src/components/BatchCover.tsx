@@ -16,7 +16,7 @@ export function BatchCover({
   id,
   title,
   className = '',
-  initials: showInitials = true,
+  initials: showInitials = false,
   coverKey,
 }: {
   id: number | string;

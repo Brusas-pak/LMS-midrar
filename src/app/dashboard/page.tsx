@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
-import { CalendarDays, ChevronRight, Lock, PlayCircle, Video } from 'lucide-react';
+import { CalendarDays, ChevronRight, HeartHandshake, Lock, PlayCircle, Sparkles, Video } from 'lucide-react';
+import { Slider } from '@/components/Slider';
 import { requireUser } from '@/lib/auth';
 import { myBatches, type MyBatch } from '@/lib/access';
 import { StudentShell } from '@/components/StudentShell';
@@ -26,7 +27,7 @@ function BatchCard({ b, progress, index }: { b: MyBatch; progress?: Progress; in
       style={{ animationDelay: `${120 + index * 70}ms` }}
     >
       <div className="relative h-32 overflow-hidden">
-        <BatchCover id={b.id} title={b.course} className="h-full w-full transition duration-500 group-hover:scale-105" />
+        <BatchCover id={b.id} title={b.course} coverKey={b.cover_key} className="h-full w-full transition duration-500 group-hover:scale-105" />
         {b.status === 'coming_soon' && (
           <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-semibold text-blue-700">Coming soon</span>
         )}
@@ -89,9 +90,9 @@ async function Courses() {
            JOIN subjects s ON s.id = x.subject_id AND NOT s.archived
            JOIN batches b ON b.id = s.batch_id
           WHERE s.batch_id = ANY($1::bigint[])
-            AND l.start_at + (l.duration_min + 240) * interval '1 minute' > now()
+            AND l.start_at > now() - interval '7 days'
             AND l.start_at < now() + interval '7 days'
-          ORDER BY l.start_at LIMIT 10`,
+          ORDER BY l.start_at LIMIT 30`,
         [openIds]
       )
     : [];
@@ -114,8 +115,22 @@ async function Courses() {
   const withStatus = await Promise.all(
     classes.map(async (c) => ({ ...c, status: await classStatus(c.start_at, c.duration_min, c.zoom_meeting_id) }))
   );
+  // Coming soon: every upcoming batch the student is not already in (for cross-selling, as in the prototype).
+  const comingSoon = await query<{ id: string; title: string; course: string; start_date: Date | string | null; short_desc: string; cover_key: string | null }>(
+    `SELECT b.id, b.title, c.title AS course, b.start_date, b.short_desc, b.cover_key
+       FROM batches b JOIN courses c ON c.id = b.course_id AND NOT c.archived
+      WHERE b.status = 'coming_soon' AND NOT b.archived
+        AND NOT EXISTS (SELECT 1 FROM enrollments e WHERE e.batch_id = b.id AND e.user_id = $1)
+      ORDER BY b.start_date NULLS LAST, b.id DESC LIMIT 12`,
+    [user.id]
+  );
+  const initiatives = await query<{ id: string; title: string; summary: string; image_key: string | null }>(
+    `SELECT id, title, summary, image_key FROM initiatives WHERE visible AND NOT archived ORDER BY sort, id LIMIT 12`
+  );
+
   const liveNow = withStatus.filter((c) => c.status === 'live' || c.status === 'waiting');
   const upcoming = withStatus.filter((c) => c.status === 'upcoming');
+  const past = withStatus.filter((c) => c.status === 'ended').reverse().slice(0, 5);
   const firstName = user.name.split(' ')[0];
 
   return (
@@ -171,23 +186,8 @@ async function Courses() {
         </Link>
       ))}
 
-      {upcoming.length > 0 && (
-        <>
-          <h2 className="mt-8 mb-3 text-sm font-bold tracking-tight">Upcoming classes</h2>
-          <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
-            {upcoming.map((c, i) => (
-              <div key={c.id} className="card rise w-60 shrink-0 snap-start p-4" style={{ animationDelay: `${100 + i * 60}ms` }}>
-                <p className="text-xs font-semibold text-brand-dark">{formatClassTime(c.start_at)}</p>
-                <p className="mt-1 truncate font-semibold">{c.title}</p>
-                <p className="truncate text-xs text-muted">
-                  {c.batch} · {c.duration_min} min
-                </p>
-              </div>
-            ))}
-          </div>
-        </>
-      )}
-
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="min-w-0">
       <h2 className="mt-8 mb-3 text-sm font-bold tracking-tight">My courses</h2>
       {current.length === 0 ? (
         <div className="card p-8 text-center">
@@ -203,6 +203,57 @@ async function Courses() {
         </div>
       )}
 
+      {comingSoon.length > 0 && (
+        <Slider title="Coming soon" subtitle="New batches you can join">
+          {comingSoon.map((b) => (
+            <div key={b.id} className="card group w-72 shrink-0 snap-start overflow-hidden">
+              <div className="relative h-36 overflow-hidden">
+                <BatchCover id={b.id} title={b.course} coverKey={b.cover_key} className="h-full w-full transition duration-500 group-hover:scale-105" />
+                <span className="absolute left-3 top-3 flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-semibold text-brand-dark">
+                  <Sparkles size={12} /> Coming soon
+                </span>
+              </div>
+              <div className="p-4">
+                <p className="text-xs font-semibold text-muted">{b.course}</p>
+                <p className="mt-0.5 font-bold leading-snug tracking-tight">{b.title}</p>
+                {b.short_desc && <p className="mt-1 line-clamp-2 text-xs text-muted">{b.short_desc}</p>}
+                {b.start_date && (
+                  <p className="mt-3 flex items-center gap-1 text-xs text-muted">
+                    <CalendarDays size={13} /> Starts {day(b.start_date)}
+                  </p>
+                )}
+              </div>
+            </div>
+          ))}
+        </Slider>
+      )}
+
+      {initiatives.length > 0 && (
+        <Slider title="Our welfare initiatives" subtitle="Touching lives through meaningful projects">
+          {initiatives.map((w) => (
+            <Link key={w.id} href={`/dashboard/initiatives/${w.id}`} className="card group w-72 shrink-0 snap-start overflow-hidden transition hover:-translate-y-0.5 hover:shadow-md">
+              <div className="relative h-40 overflow-hidden bg-paper">
+                {w.image_key ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={`/api/img/${w.image_key.replace(/^images\//, '')}`} alt="" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+                ) : (
+                  <div className="grid h-full place-items-center text-brand">
+                    <HeartHandshake size={36} />
+                  </div>
+                )}
+              </div>
+              <div className="p-4">
+                <p className="font-bold tracking-tight">{w.title}</p>
+                {w.summary && <p className="mt-1 line-clamp-2 text-xs text-muted">{w.summary}</p>}
+                <p className="mt-3 flex items-center gap-0.5 text-xs font-semibold text-brand-dark transition-all group-hover:gap-1.5">
+                  View details <ChevronRight size={14} />
+                </p>
+              </div>
+            </Link>
+          ))}
+        </Slider>
+      )}
+
       {expired.length > 0 && (
         <>
           <h2 className="mt-8 mb-3 text-sm font-bold tracking-tight text-muted">Expired</h2>
@@ -213,7 +264,63 @@ async function Courses() {
           </div>
         </>
       )}
+        </div>
+        <Reminders live={liveNow} upcoming={upcoming} past={past} />
+      </div>
     </>
+  );
+}
+
+type Ev = { id: string; title: string; batch_id: string; batch: string; start_at: Date | string; duration_min: number; status: string };
+
+function Group({ label, items, empty, kind }: { label: string; items: Ev[]; empty: string; kind: 'now' | 'next' | 'past' }) {
+  return (
+    <div className="border-t border-line px-4 py-3 first:border-t-0">
+      <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">{label}</p>
+      {items.length === 0 ? (
+        <p className="py-2 text-center text-xs text-muted">{empty}</p>
+      ) : (
+        <ul className="space-y-2">
+          {items.map((c) => (
+            <li key={c.id} className={`rounded-xl border p-3 ${kind === 'now' ? 'border-red-200 bg-red-50/50' : 'border-line'}`}>
+              <p className="flex items-center gap-1.5 text-[11px] font-semibold text-muted">
+                {kind === 'now' && c.status === 'live' && <span className="live-dot" />}
+                <Video size={12} /> Live class · {formatClassTime(c.start_at)}
+              </p>
+              <p className="mt-0.5 truncate text-sm font-semibold">{c.title}</p>
+              <p className="truncate text-xs text-muted">{c.batch}</p>
+              {kind === 'now' && (
+                <Link href={`/learn/${c.batch_id}/live/${c.id}`} className="mt-2 flex justify-center rounded-lg bg-emerald-600 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700">
+                  Join now
+                </Link>
+              )}
+              {kind === 'past' && (
+                <Link href={`/learn/${c.batch_id}?tab=recordings`} className="mt-1 inline-block text-xs font-semibold text-brand-dark hover:underline">
+                  Recordings
+                </Link>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** Docked reminders panel (as in the prototype): now, upcoming and recent classes in one place. */
+function Reminders({ live, upcoming, past }: { live: Ev[]; upcoming: Ev[]; past: Ev[] }) {
+  return (
+    <aside className="rise h-fit lg:sticky lg:top-20" style={{ animationDelay: '150ms' }}>
+      <div className="card overflow-hidden">
+        <p className="flex items-center gap-2 border-b border-line px-4 py-3 text-sm font-bold tracking-tight">
+          <CalendarDays size={16} className="text-brand" /> Reminders
+          {live.length > 0 && <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1 text-[11px] text-white">{live.length}</span>}
+        </p>
+        <Group label="Current" items={live} empty="No class right now" kind="now" />
+        <Group label="Upcoming" items={upcoming} empty="Nothing this week" kind="next" />
+        <Group label="Past" items={past} empty="No recent classes" kind="past" />
+      </div>
+    </aside>
   );
 }
 

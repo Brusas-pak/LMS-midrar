@@ -97,7 +97,7 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
       </Link>
 
       <section className="rise relative overflow-hidden rounded-3xl text-white">
-        <BatchCover id={batch.id} title={batch.course} initials={false} className="absolute inset-0 h-full w-full" />
+        <BatchCover id={batch.id} title={batch.course} coverKey={batch.cover_key} initials={false} className="absolute inset-0 h-full w-full" />
         <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/40 to-transparent" />
         <div className="relative px-6 py-8 sm:px-8">
           <p className="text-xs font-semibold text-white/70">{batch.course}</p>

@@ -48,11 +48,11 @@ export async function openableActivity(user: CurrentUser, activityId: number): P
 /** The batch if this student may open it. */
 export async function openableBatch(user: CurrentUser, batchId: number) {
   if (!Number.isInteger(batchId)) return null;
-  const sql = `SELECT b.id, b.title, c.title AS course FROM batches b JOIN courses c ON c.id = b.course_id`;
+  const sql = `SELECT b.id, b.title, c.title AS course, b.cover_key FROM batches b JOIN courses c ON c.id = b.course_id`;
   if (user.role !== 'student') {
-    return queryOne<{ id: string; title: string; course: string }>(`${sql} WHERE b.id = $1 AND NOT b.archived`, [batchId]);
+    return queryOne<{ id: string; title: string; course: string; cover_key: string | null }>(`${sql} WHERE b.id = $1 AND NOT b.archived`, [batchId]);
   }
-  return queryOne<{ id: string; title: string; course: string }>(`${sql} WHERE b.id = $2 AND ${OPEN_ENROLLMENT}`, [
+  return queryOne<{ id: string; title: string; course: string; cover_key: string | null }>(`${sql} WHERE b.id = $2 AND ${OPEN_ENROLLMENT}`, [
     user.id,
     batchId,
   ]);
