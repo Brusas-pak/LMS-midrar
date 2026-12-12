@@ -154,6 +154,24 @@ CREATE TABLE IF NOT EXISTS live_attendance (
 );
 CREATE INDEX IF NOT EXISTS live_attendance_activity_idx ON live_attendance(activity_id, user_id);
 
+-- Cover picture for a batch (shown on cards and the coming-soon slider).
+ALTER TABLE batches ADD COLUMN IF NOT EXISTS cover_key text;
+
+-- Welfare initiatives shown as a slider to students (kept apart from courses on purpose).
+CREATE TABLE IF NOT EXISTS initiatives (
+  id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  title      text        NOT NULL,
+  summary    text        NOT NULL DEFAULT '',
+  details    text        NOT NULL DEFAULT '',
+  image_key  text,
+  link_url   text,
+  visible    boolean     NOT NULL DEFAULT true,
+  sort       integer     NOT NULL DEFAULT 0,
+  archived   boolean     NOT NULL DEFAULT false,
+  created_by bigint      REFERENCES users(id),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
 -- The database itself refuses hard deletes on real data (sessions may still be deleted).
 CREATE OR REPLACE FUNCTION forbid_delete() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
@@ -171,6 +189,7 @@ CREATE OR REPLACE TRIGGER enrollments_no_delete    BEFORE DELETE ON enrollments 
 CREATE OR REPLACE TRIGGER watch_progress_no_delete BEFORE DELETE ON watch_progress FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 CREATE OR REPLACE TRIGGER live_classes_no_delete    BEFORE DELETE ON live_classes    FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 CREATE OR REPLACE TRIGGER live_attendance_no_delete BEFORE DELETE ON live_attendance FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+CREATE OR REPLACE TRIGGER initiatives_no_delete     BEFORE DELETE ON initiatives     FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 
 CREATE TABLE IF NOT EXISTS audit_log (
   id        bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

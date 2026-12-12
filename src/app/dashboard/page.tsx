@@ -6,7 +6,7 @@ import { myBatches, type MyBatch } from '@/lib/access';
 import { StudentShell } from '@/components/StudentShell';
 import { BatchCover } from '@/components/BatchCover';
 import { query } from '@/lib/db';
-import { formatClassTime, liveState } from '@/lib/live';
+import { classStatus, formatClassTime } from '@/lib/live';
 
 export const metadata = { title: 'My Courses' };
 
@@ -79,15 +79,17 @@ async function Courses() {
 
   // Live classes in open courses that have not ended yet (the next 7 days).
   const classes = openIds.length
-    ? await query<{ id: string; title: string; batch_id: string; batch: string; start_at: Date | string; duration_min: number }>(
-        `SELECT a.id, a.title, s.batch_id, b.title AS batch, l.start_at, l.duration_min
+    ? await query<{
+        id: string; title: string; batch_id: string; batch: string; start_at: Date | string; duration_min: number; zoom_meeting_id: string;
+      }>(
+        `SELECT a.id, a.title, s.batch_id, b.title AS batch, l.start_at, l.duration_min, l.zoom_meeting_id
            FROM live_classes l
            JOIN activities a ON a.id = l.activity_id AND NOT a.archived AND a.visible
            JOIN sections x ON x.id = a.section_id AND NOT x.archived
            JOIN subjects s ON s.id = x.subject_id AND NOT s.archived
            JOIN batches b ON b.id = s.batch_id
           WHERE s.batch_id = ANY($1::bigint[])
-            AND l.start_at + (l.duration_min + 30) * interval '1 minute' > now()
+            AND l.start_at + (l.duration_min + 240) * interval '1 minute' > now()
             AND l.start_at < now() + interval '7 days'
           ORDER BY l.start_at LIMIT 10`,
         [openIds]
@@ -109,8 +111,11 @@ async function Courses() {
     : [];
   const progress = new Map(progressRows.map((r) => [String(r.batch_id), { done: Number(r.done), total: Number(r.total) }]));
 
-  const liveNow = classes.filter((c) => liveState(c.start_at, c.duration_min) === 'open');
-  const upcoming = classes.filter((c) => liveState(c.start_at, c.duration_min) !== 'open');
+  const withStatus = await Promise.all(
+    classes.map(async (c) => ({ ...c, status: await classStatus(c.start_at, c.duration_min, c.zoom_meeting_id) }))
+  );
+  const liveNow = withStatus.filter((c) => c.status === 'live' || c.status === 'waiting');
+  const upcoming = withStatus.filter((c) => c.status === 'upcoming');
   const firstName = user.name.split(' ')[0];
 
   return (
@@ -125,9 +130,9 @@ async function Courses() {
           <span className="rounded-full bg-white/10 px-3 py-1">
             {current.length} course{current.length === 1 ? '' : 's'}
           </span>
-          {liveNow.length > 0 && (
+          {liveNow.some((c) => c.status === 'live') && (
             <span className="flex items-center gap-2 rounded-full bg-red-600/90 px-3 py-1 font-semibold">
-              <span className="live-dot bg-white" /> {liveNow.length} live now
+              <span className="live-dot bg-white" /> {liveNow.filter((c) => c.status === 'live').length} live now
             </span>
           )}
           {upcoming.length > 0 && <span className="rounded-full bg-white/10 px-3 py-1">{upcoming.length} upcoming this week</span>}
@@ -139,16 +144,26 @@ async function Courses() {
         <Link
           key={c.id}
           href={`/learn/${c.batch_id}/live/${c.id}`}
-          className="rise group mt-4 flex items-center gap-4 rounded-2xl border border-red-200 bg-white p-4 transition hover:border-red-400 hover:shadow-md"
+          className={`rise group mt-4 flex items-center gap-4 rounded-2xl border bg-white p-4 transition hover:shadow-md ${
+            c.status === 'live' ? 'border-red-200 hover:border-red-400' : 'border-amber-200 hover:border-amber-400'
+          }`}
           style={{ animationDelay: `${80 + i * 60}ms` }}
         >
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-red-50 text-red-600">
+          <span
+            className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl ${
+              c.status === 'live' ? 'bg-red-50 text-red-600' : 'bg-amber-50 text-amber-600'
+            }`}
+          >
             <Video size={22} />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="flex items-center gap-2 text-xs font-semibold text-red-600">
-              <span className="live-dot" /> LIVE NOW
-            </p>
+            {c.status === 'live' ? (
+              <p className="flex items-center gap-2 text-xs font-semibold text-red-600">
+                <span className="live-dot" /> LIVE NOW
+              </p>
+            ) : (
+              <p className="text-xs font-semibold text-amber-700">Starting soon · {formatClassTime(c.start_at)}</p>
+            )}
             <p className="truncate font-semibold">{c.title}</p>
             <p className="truncate text-xs text-muted">{c.batch}</p>
           </div>

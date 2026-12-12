@@ -1,7 +1,7 @@
 import { getCurrentUser } from '@/lib/auth';
 import { openableActivity } from '@/lib/access';
 import { queryOne } from '@/lib/db';
-import { getLiveClass, liveState } from '@/lib/live';
+import { canJoin, classStatus, getLiveClass } from '@/lib/live';
 
 /**
  * Live attendance from our own page (works on a free Zoom account; Zoom's own report comes later).
@@ -23,8 +23,8 @@ export async function POST(request: Request, ctx: RouteContext<'/api/live/[id]/a
   const item = await openableActivity(user, id);
   const live = item?.kind === 'live' ? await getLiveClass(id) : null;
   if (!live) return Response.json({ ok: false }, { status: 404 });
-  // Time only counts while the class is open (15 min before start to 30 min after the planned end).
-  if (liveState(live.start_at, live.duration_min) !== 'open' && body.op !== 'leave') {
+  // Time only counts while the class can be joined (its window, or while Zoom says it is still running).
+  if (body.op !== 'leave' && !canJoin(await classStatus(live.start_at, live.duration_min, live.zoom_meeting_id))) {
     return Response.json({ ok: false, error: 'Class is not open.' }, { status: 403 });
   }
 

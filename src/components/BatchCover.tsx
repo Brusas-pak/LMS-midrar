@@ -17,12 +17,18 @@ export function BatchCover({
   title,
   className = '',
   initials: showInitials = true,
+  coverKey,
 }: {
   id: number | string;
   title: string;
   className?: string;
   initials?: boolean;
+  coverKey?: string | null;
 }) {
+  if (coverKey) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={`/api/img/${coverKey.replace(/^images\//, '')}`} alt={title} className={`object-cover ${className}`} />;
+  }
   const n = Number(id) || 0;
   const [a, b] = PALETTES[Math.max(0, n - 1) % PALETTES.length];
   const pid = `star-${n}`;

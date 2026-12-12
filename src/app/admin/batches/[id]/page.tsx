@@ -11,6 +11,7 @@ import { SectionItems, type Item } from './SectionItems';
 import { formatClassTime } from '@/lib/live';
 import { zoomConfigured } from '@/lib/zoom';
 import { Students, type Enrolled } from './Students';
+import { CoverEditor } from './CoverEditor';
 
 export const metadata = { title: 'Batch' };
 
@@ -23,6 +24,7 @@ type Batch = {
   short_desc: string;
   course: string;
   qualification: string;
+  cover_key: string | null;
 };
 
 const day = (d: string | Date | null) => (d ? new Date(d).toISOString().slice(0, 10) : '');
@@ -34,7 +36,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
   if (!Number.isInteger(id)) notFound();
 
   const batch = await queryOne<Batch>(
-    `SELECT b.id, b.title, b.status, b.start_date, b.end_date, b.short_desc,
+    `SELECT b.id, b.title, b.status, b.start_date, b.end_date, b.short_desc, b.cover_key,
             c.title AS course, q.title AS qualification
        FROM batches b JOIN courses c ON c.id = b.course_id JOIN qualifications q ON q.id = c.qualification_id
       WHERE b.id = $1 AND NOT b.archived`,
@@ -178,6 +180,10 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
               short_desc: batch.short_desc,
             }}
           />
+        </aside>
+        <aside className="card h-fit p-4">
+          <h2 className="mb-3 text-sm font-bold tracking-tight">Cover picture</h2>
+          <CoverEditor batchId={Number(batch.id)} coverKey={batch.cover_key} canEdit={canEdit} />
         </aside>
         <aside className="card h-fit p-4">
           <h2 className="mb-3 text-sm font-bold tracking-tight">Students ({enrolled.length})</h2>

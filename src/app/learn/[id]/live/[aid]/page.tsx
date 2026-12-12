@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
 import { openableActivity } from '@/lib/access';
-import { formatClassTime, getLiveClass, liveState } from '@/lib/live';
+import { canJoin, classStatus, formatClassTime, getLiveClass } from '@/lib/live';
 import { StudentShell } from '@/components/StudentShell';
 import { LiveFrame } from './LiveFrame';
 
@@ -17,8 +17,8 @@ async function Live({ params }: PageProps<'/learn/[id]/live/[aid]'>) {
   if (!item || String(item.batch_id) !== id || item.kind !== 'live') notFound();
   const live = await getLiveClass(Number(item.id));
   if (!live) notFound();
-  const state = liveState(live.start_at, live.duration_min);
-  const canJoin = state === 'open' || user.role !== 'student';
+  const state = await classStatus(live.start_at, live.duration_min, live.zoom_meeting_id);
+  const joinable = canJoin(state) || user.role !== 'student';
 
   return (
     <>
@@ -26,10 +26,18 @@ async function Live({ params }: PageProps<'/learn/[id]/live/[aid]'>) {
         <ChevronLeft size={16} /> Back to course
       </Link>
       <h1 className="text-xl font-bold tracking-tight">{item.title}</h1>
-      <p className="mb-4 text-sm text-muted">
+      <p className="mb-4 flex flex-wrap items-center gap-2 text-sm text-muted">
         {formatClassTime(live.start_at)} · {live.duration_min} min
+        {state === 'live' && (
+          <span className="flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-600">
+            <span className="live-dot" /> LIVE NOW
+          </span>
+        )}
+        {state === 'waiting' && (
+          <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">Waiting for the teacher to start</span>
+        )}
       </p>
-      {canJoin ? (
+      {joinable ? (
         <LiveFrame activityId={Number(item.id)} backHref={`/learn/${id}`} />
       ) : (
         <div className="card p-6 text-sm text-muted">

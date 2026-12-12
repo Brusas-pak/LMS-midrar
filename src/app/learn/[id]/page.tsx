@@ -8,7 +8,7 @@ import { query } from '@/lib/db';
 import { StudentShell } from '@/components/StudentShell';
 import { BatchCover } from '@/components/BatchCover';
 import { KindIcon, KIND_LABEL, formatSize } from '@/components/kinds';
-import { formatClassTime, liveState } from '@/lib/live';
+import { classStatus, formatClassTime, type ClassStatus } from '@/lib/live';
 
 export const metadata = { title: 'Course' };
 
@@ -25,6 +25,7 @@ type Row = {
   completed: boolean | null;
   start_at: Date | string | null;
   duration_min: number | null;
+  zoom_meeting_id: string | null;
 };
 
 const TABS = [
@@ -55,7 +56,7 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
   const items = sections.length
     ? await query<Row>(
         `SELECT a.id, a.section_id, a.kind, a.title, a.size_bytes, a.url, a.allow_download,
-                w.seconds_watched, w.duration_sec, w.completed, l.start_at, l.duration_min
+                w.seconds_watched, w.duration_sec, w.completed, l.start_at, l.duration_min, l.zoom_meeting_id
            FROM activities a
            LEFT JOIN watch_progress w ON w.activity_id = a.id AND w.user_id = $2
            LEFT JOIN live_classes l ON l.activity_id = a.id
@@ -67,7 +68,13 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
 
   const byTab = (key: TabKey) => items.filter((it) => (TABS.find((t) => t.key === key)!.kinds as readonly string[]).includes(it.kind));
   const counts = Object.fromEntries(TABS.map((t) => [t.key, byTab(t.key).length])) as Record<TabKey, number>;
-  const liveOpen = byTab('live').some((it) => it.start_at && liveState(it.start_at, it.duration_min ?? 60) === 'open');
+  const liveRows = await Promise.all(
+    byTab('live')
+      .filter((it) => it.start_at && it.zoom_meeting_id)
+      .map(async (it) => ({ it, state: await classStatus(it.start_at!, it.duration_min ?? 60, it.zoom_meeting_id!) }))
+  );
+  const liveOpen = liveRows.some((r) => r.state === 'live' || r.state === 'waiting');
+  const liveOn = liveRows.some((r) => r.state === 'live');
   const wanted = TABS.find((t) => t.key === sp.tab)?.key;
   // Default tab: live while a class is on, else the first tab that has something.
   const tab: TabKey = wanted ?? (liveOpen ? 'live' : (TABS.find((t) => counts[t.key] > 0)?.key ?? 'live'));
@@ -103,17 +110,17 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
         </div>
       </section>
 
-      {/* Subjects */}
-      {subjects.length > 1 && (
-        <nav className="mt-4 flex gap-2 overflow-x-auto pb-1">
+      {/* Subjects first (like the old LMS), then what is inside the chosen subject */}
+      {subjects.length > 0 && (
+        <nav className="mt-5 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line [scrollbar-width:none]">
           {subjects.map((s) => {
             const active = current && s.id === current.id;
             return (
               <Link
                 key={s.id}
-                href={href({ subject: s.id, tab })}
-                className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition ${
-                  active ? 'bg-ink text-white' : 'border border-line bg-white text-ink hover:border-brand'
+                href={href({ subject: s.id })}
+                className={`-mb-px shrink-0 border-b-2 px-4 py-2.5 text-sm font-semibold transition ${
+                  active ? 'border-brand text-brand-dark' : 'border-transparent text-muted hover:text-ink'
                 }`}
               >
                 {s.title}
@@ -124,7 +131,7 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
       )}
 
       {/* Type tabs */}
-      <nav className="mt-4 grid grid-cols-3 gap-1 rounded-2xl border border-line bg-white p-1">
+      <nav className="mt-3 grid grid-cols-3 gap-1 rounded-2xl border border-line bg-white p-1">
         {TABS.map((t) => {
           const active = t.key === tab;
           const Icon = t.icon;
@@ -140,7 +147,7 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
               <Icon size={16} className="hidden shrink-0 min-[380px]:block" />
               <span className="truncate sm:hidden">{t.short}</span>
               <span className="hidden truncate sm:inline">{t.label}</span>
-              {t.key === 'live' && liveOpen ? (
+              {t.key === 'live' && liveOn ? (
                 <span className={`live-dot ${active ? 'bg-white' : ''}`} />
               ) : (
                 <span className={`hidden text-xs sm:inline ${active ? 'text-white/80' : 'text-muted'}`}>{counts[t.key]}</span>
@@ -157,7 +164,7 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
           </div>
         )}
         {tab === 'live' ? (
-          <LiveList batchId={id} items={list} />
+          <LiveList batchId={id} rows={liveRows} />
         ) : (
           sections.map((sec) => {
             const rows = list.filter((it) => String(it.section_id) === String(sec.id));
@@ -179,11 +186,9 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
   );
 }
 
-function LiveList({ batchId, items }: { batchId: number; items: Row[] }) {
-  const withState = items
-    .filter((it) => it.start_at)
-    .map((it) => ({ it, state: liveState(it.start_at!, it.duration_min ?? 60) }));
-  const order = { open: 0, upcoming: 1, ended: 2 } as const;
+function LiveList({ batchId, rows }: { batchId: number; rows: { it: Row; state: ClassStatus }[] }) {
+  const withState = [...rows];
+  const order = { live: 0, waiting: 1, upcoming: 2, ended: 3 } as const;
   withState.sort((a, b) =>
     a.state !== b.state
       ? order[a.state] - order[b.state]
@@ -196,25 +201,26 @@ function LiveList({ batchId, items }: { batchId: number; items: Row[] }) {
         return (
           <li
             key={it.id}
-            className={`card rise flex items-center gap-4 p-4 ${state === 'open' ? 'border-red-200' : ''} ${state === 'ended' ? 'opacity-60' : ''}`}
+            className={`card rise flex items-center gap-4 p-4 ${state === 'live' ? 'border-red-200' : state === 'waiting' ? 'border-amber-200' : ''} ${state === 'ended' ? 'opacity-60' : ''}`}
             style={{ animationDelay: `${i * 50}ms` }}
           >
-            <div className={`grid w-14 shrink-0 place-items-center rounded-xl py-2 ${state === 'open' ? 'bg-red-50 text-red-600' : 'bg-paper text-ink'}`}>
+            <div className={`grid w-14 shrink-0 place-items-center rounded-xl py-2 ${state === 'live' ? 'bg-red-50 text-red-600' : 'bg-paper text-ink'}`}>
               <span className="text-[10px] font-bold uppercase">{d.toLocaleString('en-GB', { timeZone: 'Asia/Karachi', month: 'short' })}</span>
               <span className="text-xl font-bold leading-none">{d.toLocaleString('en-GB', { timeZone: 'Asia/Karachi', day: 'numeric' })}</span>
             </div>
             <div className="min-w-0 flex-1">
-              {state === 'open' && (
+              {state === 'live' && (
                 <p className="flex items-center gap-2 text-xs font-semibold text-red-600">
                   <span className="live-dot" /> LIVE NOW
                 </p>
               )}
+              {state === 'waiting' && <p className="text-xs font-semibold text-amber-700">Starting soon</p>}
               <p className="truncate font-semibold">{it.title}</p>
               <p className="text-xs text-muted">
                 {formatClassTime(it.start_at!)} · {it.duration_min} min
               </p>
             </div>
-            {state === 'open' ? (
+            {state === 'live' || state === 'waiting' ? (
               <Link href={`/learn/${batchId}/live/${it.id}`} className="btn-primary shrink-0">
                 Join
               </Link>

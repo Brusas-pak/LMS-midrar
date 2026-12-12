@@ -1,4 +1,8 @@
 @import "tailwindcss";
+/* Only scan the code: the folder also holds videos and documents. */
+@source not "../../Videos";
+@source not "../../*.pdf";
+@source not "../../*.pptx";
 
 /* Al Midrar brand: orange, near-black, white, warm beige (from almidrar.com). */
 @theme inline {

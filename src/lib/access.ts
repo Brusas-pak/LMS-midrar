@@ -66,12 +66,13 @@ export type MyBatch = {
   enrollment: string;
   expires_at: string | Date | null;
   start_date: string | Date | null;
+  cover_key: string | null;
 };
 
 /** All batches a student is enrolled in, with whether each is open, expired or blocked. */
 export async function myBatches(userId: number) {
   return query<MyBatch>(
-    `SELECT b.id, b.title, c.title AS course, b.status, b.start_date, e.expires_at,
+    `SELECT b.id, b.title, c.title AS course, b.status, b.start_date, b.cover_key, e.expires_at,
             CASE WHEN e.status = 'blocked' THEN 'blocked'
                  WHEN e.expires_at IS NOT NULL AND e.expires_at < CURRENT_DATE THEN 'expired'
                  ELSE 'open' END AS enrollment

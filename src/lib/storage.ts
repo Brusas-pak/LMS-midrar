@@ -84,3 +84,34 @@ export function statFile(key: string) {
 export function readStream(key: string, range?: { start: number; end: number }) {
   return Readable.toWeb(fs.createReadStream(fullPath(key), range)) as ReadableStream<Uint8Array>;
 }
+
+
+// ── Pictures (batch covers, welfare initiatives) ─────────────────────────────
+// Not secret, so served to anyone signed in; names are random so they cannot be guessed.
+
+export const IMAGE_TYPES: Record<string, string> = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
+export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+export const IMAGE_KEY = /^images\/[0-9a-f]{32}\.(jpg|jpeg|png|webp)$/;
+
+/** True when the file's first bytes really are a JPEG, PNG or WebP (the extension alone is not trusted). */
+export function looksLikeImage(key: string) {
+  let fd: number | undefined;
+  try {
+    fd = fs.openSync(fullPath(key), 'r');
+    const b = Buffer.alloc(12);
+    fs.readSync(fd, b, 0, 12, 0);
+    const jpeg = b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+    const png = b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    const webp = b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP';
+    return jpeg || png || webp;
+  } catch {
+    return false;
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+}
+
+/** Removes a file that was refused right after upload (never one recorded in the database). */
+export function discardUpload(key: string) {
+  fs.rmSync(fullPath(key), { force: true });
+}

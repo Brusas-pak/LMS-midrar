@@ -46,7 +46,7 @@ async function api<T>(method: string, path: string, body?: unknown): Promise<T> 
   return j;
 }
 
-export type ZoomMeeting = { id: number; password?: string; start_url: string; join_url: string };
+export type ZoomMeeting = { id: number; password?: string; start_url: string; join_url: string; status?: string };
 
 /** Schedules a meeting on the account owner's Zoom. startAt is an ISO time. */
 export function createMeeting(topic: string, startAt: string, durationMin: number) {

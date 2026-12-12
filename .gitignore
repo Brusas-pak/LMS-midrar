@@ -43,3 +43,8 @@ next-env.d.ts
 # local database (PGlite)
 /.data/
 /LOCAL_TEST_ACCOUNTS.md
+
+# your own videos and documents kept next to the code
+/Videos/
+/*.pdf
+/*.pptx
