@@ -350,13 +350,13 @@ export type DraftTranslation = { ok: true; prompt: string; options: string[]; to
 /** Translates the question being written; the admin checks and edits it before saving. Nothing is stored here. */
 export async function translateDraft(kind: QuestionInput['kind'], prompt: string, options: string[]): Promise<DraftTranslation> {
   await requireUser('admin');
-  if (!translateConfigured()) return { ok: false, error: 'Automatic translation is not set up on the server yet. You can type the translation yourself.' };
+  if (!translateConfigured()) return { ok: false, error: 'Automatic translation is not set up on the server yet (LibreTranslate). You can type the translation yourself.' };
   const p = String(prompt || '').trim();
   if (!p || p.length > 2000) return { ok: false, error: 'Write the question first.' };
   const to = languageOf(p) === 'ur' ? 'en' : 'ur';
   const opts = kind === 'truefalse' ? [] : (options || []).map((o) => String(o || '').trim().slice(0, 500));
   const r = await translateQuestion(p, opts, to);
-  if (!r) return { ok: false, error: 'Translation did not work this time. Try again, or type it yourself.' };
+  if (!r) return { ok: false, error: 'The translation server did not answer. Try again, or type it yourself.' };
   return { ok: true, prompt: r.prompt, options: kind === 'truefalse' ? TF[to] : r.options, to };
 }
 
