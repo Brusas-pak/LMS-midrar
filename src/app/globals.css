@@ -36,3 +36,24 @@ body {
 @utility label {
   @apply mb-1 block text-xs font-semibold text-muted;
 }
+
+/* Gentle entrance for student pages; off for people who ask for less motion. */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@utility rise {
+  animation: rise 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes live-pulse {
+  0% { box-shadow: 0 0 0 0 rgb(220 38 38 / 0.55); }
+  70% { box-shadow: 0 0 0 8px rgb(220 38 38 / 0); }
+  100% { box-shadow: 0 0 0 0 rgb(220 38 38 / 0); }
+}
+@utility live-dot {
+  @apply inline-block h-2 w-2 rounded-full bg-red-600;
+  animation: live-pulse 1.6s infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rise, .live-dot { animation: none; }
+}

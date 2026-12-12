@@ -1,11 +1,12 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ChevronLeft, Download, ExternalLink } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, Download, ExternalLink, FileText, PlayCircle, Video } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
 import { openableBatch } from '@/lib/access';
 import { query } from '@/lib/db';
 import { StudentShell } from '@/components/StudentShell';
+import { BatchCover } from '@/components/BatchCover';
 import { KindIcon, KIND_LABEL, formatSize } from '@/components/kinds';
 import { formatClassTime, liveState } from '@/lib/live';
 
@@ -26,18 +27,25 @@ type Row = {
   duration_min: number | null;
 };
 
+const TABS = [
+  { key: 'live', short: 'Live', label: 'Live classes', icon: Video, kinds: ['live'] },
+  { key: 'recordings', short: 'Videos', label: 'Recordings', icon: PlayCircle, kinds: ['video', 'audio'] },
+  { key: 'files', short: 'Files', label: 'Notes & files', icon: FileText, kinds: ['pdf', 'image', 'document', 'link'] },
+] as const;
+type TabKey = (typeof TABS)[number]['key'];
+
 async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
   const user = await requireUser();
   const id = Number((await params).id);
   const batch = await openableBatch(user, id);
   if (!batch) notFound();
+  const sp = await searchParams;
 
   const subjects = await query<{ id: string; title: string }>(
     'SELECT id, title FROM subjects WHERE batch_id = $1 AND NOT archived ORDER BY sort, id',
     [id]
   );
-  const wanted = Number((await searchParams).subject);
-  const current = subjects.find((s) => Number(s.id) === wanted) ?? subjects[0];
+  const current = subjects.find((s) => Number(s.id) === Number(sp.subject)) ?? subjects[0];
   const sections = current
     ? await query<{ id: string; title: string }>(
         'SELECT id, title FROM sections WHERE subject_id = $1 AND NOT archived ORDER BY sort, id',
@@ -57,111 +65,215 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
       )
     : [];
 
+  const byTab = (key: TabKey) => items.filter((it) => (TABS.find((t) => t.key === key)!.kinds as readonly string[]).includes(it.kind));
+  const counts = Object.fromEntries(TABS.map((t) => [t.key, byTab(t.key).length])) as Record<TabKey, number>;
+  const liveOpen = byTab('live').some((it) => it.start_at && liveState(it.start_at, it.duration_min ?? 60) === 'open');
+  const wanted = TABS.find((t) => t.key === sp.tab)?.key;
+  // Default tab: live while a class is on, else the first tab that has something.
+  const tab: TabKey = wanted ?? (liveOpen ? 'live' : (TABS.find((t) => counts[t.key] > 0)?.key ?? 'live'));
+  const list = byTab(tab);
+
+  const recordings = byTab('recordings');
+  const watched = recordings.filter((r) => r.completed).length;
+
+  const href = (q: { subject?: string; tab?: string }) => {
+    const p = new URLSearchParams();
+    if (q.subject ?? current?.id) p.set('subject', String(q.subject ?? current!.id));
+    if (q.tab) p.set('tab', q.tab);
+    return `/learn/${id}?${p}`;
+  };
+
   return (
     <>
       <Link href="/dashboard" className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> My courses
       </Link>
-      <div className="rounded-2xl bg-ink p-6 text-white">
-        <p className="text-xs font-semibold text-white/60">{batch.course}</p>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight">{batch.title}</h1>
-      </div>
 
-      {/* Subject tabs */}
-      <nav className="my-4 flex gap-2 overflow-x-auto pb-1">
-        {subjects.map((s) => {
-          const active = current && s.id === current.id;
+      <section className="rise relative overflow-hidden rounded-3xl text-white">
+        <BatchCover id={batch.id} title={batch.course} initials={false} className="absolute inset-0 h-full w-full" />
+        <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/40 to-transparent" />
+        <div className="relative px-6 py-8 sm:px-8">
+          <p className="text-xs font-semibold text-white/70">{batch.course}</p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{batch.title}</h1>
+          {recordings.length > 0 && (
+            <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs backdrop-blur">
+              <CheckCircle2 size={14} /> {watched} of {recordings.length} recordings watched in {current?.title}
+            </p>
+          )}
+        </div>
+      </section>
+
+      {/* Subjects */}
+      {subjects.length > 1 && (
+        <nav className="mt-4 flex gap-2 overflow-x-auto pb-1">
+          {subjects.map((s) => {
+            const active = current && s.id === current.id;
+            return (
+              <Link
+                key={s.id}
+                href={href({ subject: s.id, tab })}
+                className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition ${
+                  active ? 'bg-ink text-white' : 'border border-line bg-white text-ink hover:border-brand'
+                }`}
+              >
+                {s.title}
+              </Link>
+            );
+          })}
+        </nav>
+      )}
+
+      {/* Type tabs */}
+      <nav className="mt-4 grid grid-cols-3 gap-1 rounded-2xl border border-line bg-white p-1">
+        {TABS.map((t) => {
+          const active = t.key === tab;
+          const Icon = t.icon;
           return (
             <Link
-              key={s.id}
-              href={`/learn/${id}?subject=${s.id}`}
-              className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition ${
-                active ? 'bg-brand text-white' : 'border border-line bg-white text-ink hover:border-brand'
+              key={t.key}
+              href={href({ tab: t.key })}
+              scroll={false}
+              className={`flex items-center justify-center gap-2 rounded-xl px-2 py-2.5 text-sm font-semibold transition ${
+                active ? 'bg-brand text-white shadow-sm' : 'text-muted hover:bg-paper hover:text-ink'
               }`}
             >
-              {s.title}
+              <Icon size={16} className="hidden shrink-0 min-[380px]:block" />
+              <span className="truncate sm:hidden">{t.short}</span>
+              <span className="hidden truncate sm:inline">{t.label}</span>
+              {t.key === 'live' && liveOpen ? (
+                <span className={`live-dot ${active ? 'bg-white' : ''}`} />
+              ) : (
+                <span className={`hidden text-xs sm:inline ${active ? 'text-white/80' : 'text-muted'}`}>{counts[t.key]}</span>
+              )}
             </Link>
           );
         })}
       </nav>
 
-      {!current && <div className="card p-6 text-sm text-muted">Nothing here yet.</div>}
-      <div className="space-y-3">
-        {sections.map((sec, i) => {
-          const list = items.filter((it) => String(it.section_id) === String(sec.id));
-          return (
-            <details key={sec.id} open={i === 0} className="card group overflow-hidden">
-              <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 font-semibold">
-                {sec.title}
-                <span className="text-xs font-normal text-muted">{list.length} item{list.length === 1 ? '' : 's'}</span>
-              </summary>
-              {list.length === 0 ? (
-                <p className="border-t border-line px-5 py-3 text-sm text-muted">No content available.</p>
-              ) : (
-                <ul className="divide-y divide-line border-t border-line">
-                  {list.map((it) => (
-                    <ItemRow key={it.id} batchId={id} it={it} />
+      <div key={`${current?.id}-${tab}`} className="mt-4 space-y-5">
+        {list.length === 0 && (
+          <div className="card rise p-8 text-center text-sm text-muted">
+            {tab === 'live' ? 'No live classes scheduled yet.' : tab === 'recordings' ? 'No recordings yet.' : 'No notes or files yet.'}
+          </div>
+        )}
+        {tab === 'live' ? (
+          <LiveList batchId={id} items={list} />
+        ) : (
+          sections.map((sec) => {
+            const rows = list.filter((it) => String(it.section_id) === String(sec.id));
+            if (!rows.length) return null;
+            return (
+              <div key={sec.id}>
+                <h2 className="mb-2 px-1 text-xs font-bold uppercase tracking-wider text-muted">{sec.title}</h2>
+                <ul className="card divide-y divide-line overflow-hidden">
+                  {rows.map((it, i) => (
+                    <ItemRow key={it.id} batchId={id} it={it} index={i} />
                   ))}
                 </ul>
-              )}
-            </details>
-          );
-        })}
+              </div>
+            );
+          })
+        )}
       </div>
     </>
   );
 }
 
-function ItemRow({ batchId, it }: { batchId: number; it: Row }) {
-  if (it.kind === 'live' && it.start_at) return <LiveRow batchId={batchId} it={it} />;
+function LiveList({ batchId, items }: { batchId: number; items: Row[] }) {
+  const withState = items
+    .filter((it) => it.start_at)
+    .map((it) => ({ it, state: liveState(it.start_at!, it.duration_min ?? 60) }));
+  const order = { open: 0, upcoming: 1, ended: 2 } as const;
+  withState.sort((a, b) =>
+    a.state !== b.state
+      ? order[a.state] - order[b.state]
+      : (new Date(a.it.start_at!).getTime() - new Date(b.it.start_at!).getTime()) * (a.state === 'ended' ? -1 : 1)
+  );
+  return (
+    <ul className="space-y-2">
+      {withState.map(({ it, state }, i) => {
+        const d = new Date(it.start_at!);
+        return (
+          <li
+            key={it.id}
+            className={`card rise flex items-center gap-4 p-4 ${state === 'open' ? 'border-red-200' : ''} ${state === 'ended' ? 'opacity-60' : ''}`}
+            style={{ animationDelay: `${i * 50}ms` }}
+          >
+            <div className={`grid w-14 shrink-0 place-items-center rounded-xl py-2 ${state === 'open' ? 'bg-red-50 text-red-600' : 'bg-paper text-ink'}`}>
+              <span className="text-[10px] font-bold uppercase">{d.toLocaleString('en-GB', { timeZone: 'Asia/Karachi', month: 'short' })}</span>
+              <span className="text-xl font-bold leading-none">{d.toLocaleString('en-GB', { timeZone: 'Asia/Karachi', day: 'numeric' })}</span>
+            </div>
+            <div className="min-w-0 flex-1">
+              {state === 'open' && (
+                <p className="flex items-center gap-2 text-xs font-semibold text-red-600">
+                  <span className="live-dot" /> LIVE NOW
+                </p>
+              )}
+              <p className="truncate font-semibold">{it.title}</p>
+              <p className="text-xs text-muted">
+                {formatClassTime(it.start_at!)} · {it.duration_min} min
+              </p>
+            </div>
+            {state === 'open' ? (
+              <Link href={`/learn/${batchId}/live/${it.id}`} className="btn-primary shrink-0">
+                Join
+              </Link>
+            ) : (
+              <span className="shrink-0 rounded-full bg-paper px-3 py-1 text-xs text-muted">{state === 'upcoming' ? 'Upcoming' : 'Ended'}</span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function ItemRow({ batchId, it, index }: { batchId: number; it: Row; index: number }) {
   const playable = it.kind === 'video' || it.kind === 'audio';
   const href = it.kind === 'link' ? it.url! : playable ? `/learn/${batchId}/watch/${it.id}` : `/api/files/${it.id}`;
   const newTab = !playable;
   const pct =
     playable && it.duration_sec ? Math.min(100, Math.round(((it.seconds_watched ?? 0) / it.duration_sec) * 100)) : null;
   return (
-    <li className="flex items-center gap-3 px-5 py-3">
-      <KindIcon kind={it.kind} />
-      <a
-        href={href}
-        {...(newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-        className="min-w-0 flex-1 hover:text-brand-dark"
-      >
-        <span className="block truncate text-sm font-medium">{it.title}</span>
-        <span className="text-xs text-muted">
-          {KIND_LABEL[it.kind]}
-          {it.size_bytes && !playable ? ` · ${formatSize(it.size_bytes)}` : ''}
-          {it.completed ? ' · watched' : pct !== null && pct > 0 ? ` · ${pct}% watched` : ''}
+    <li className="rise group relative" style={{ animationDelay: `${index * 40}ms` }}>
+      <div className="flex items-center gap-3 px-5 py-3.5 transition group-hover:bg-paper/60">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-paper transition group-hover:bg-white">
+          <KindIcon kind={it.kind} size={20} />
         </span>
-      </a>
-      {it.kind === 'link' && <ExternalLink size={15} className="text-muted" />}
-      {it.allow_download && it.kind !== 'link' && (
-        <a href={`/api/files/${it.id}?download=1`} title="Download" className="rounded-lg p-1.5 text-muted hover:bg-paper hover:text-brand-dark">
-          <Download size={16} />
+        <a
+          href={href}
+          {...(newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+          className="min-w-0 flex-1 after:absolute after:inset-0"
+        >
+          <span className="block truncate text-sm font-semibold">{it.title}</span>
+          <span className="text-xs text-muted">
+            {KIND_LABEL[it.kind]}
+            {it.size_bytes && !playable ? ` · ${formatSize(it.size_bytes)}` : ''}
+          </span>
         </a>
-      )}
-    </li>
-  );
-}
-
-function LiveRow({ batchId, it }: { batchId: number; it: Row }) {
-  const state = liveState(it.start_at!, it.duration_min ?? 60);
-  return (
-    <li className="flex items-center gap-3 px-5 py-3">
-      <KindIcon kind="live" />
-      <div className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium">{it.title}</span>
-        <span className="text-xs text-muted">
-          Live class · {formatClassTime(it.start_at!)} · {it.duration_min} min
-          {state === 'ended' && ' · ended'}
-        </span>
+        {playable &&
+          (it.completed ? (
+            <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-emerald-600">
+              <CheckCircle2 size={15} /> Watched
+            </span>
+          ) : pct !== null && pct > 0 ? (
+            <span className="shrink-0 text-xs font-semibold text-brand-dark">{pct}%</span>
+          ) : null)}
+        {it.kind === 'link' && <ExternalLink size={15} className="shrink-0 text-muted" />}
+        {it.allow_download && it.kind !== 'link' && (
+          <a
+            href={`/api/files/${it.id}?download=1`}
+            title="Download"
+            className="relative z-10 shrink-0 rounded-lg p-1.5 text-muted hover:bg-white hover:text-brand-dark"
+          >
+            <Download size={16} />
+          </a>
+        )}
       </div>
-      {state === 'open' ? (
-        <Link href={`/learn/${batchId}/live/${it.id}`} className="btn-primary py-1.5">
-          Join now
-        </Link>
-      ) : (
-        <span className="rounded-full bg-paper px-3 py-1 text-xs text-muted">{state === 'upcoming' ? 'Upcoming' : 'Ended'}</span>
+      {playable && pct !== null && pct > 0 && !it.completed && (
+        <div className="absolute inset-x-0 bottom-0 h-0.5 bg-paper">
+          <div className="h-full bg-brand" style={{ width: `${pct}%` }} />
+        </div>
       )}
     </li>
   );

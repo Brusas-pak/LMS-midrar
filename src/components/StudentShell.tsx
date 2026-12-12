@@ -8,7 +8,7 @@ import { logout } from '@/app/actions/auth';
 export function StudentShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen">
-      <header className="flex h-16 items-center justify-between border-b border-line bg-white px-4 sm:px-6">
+      <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-line bg-white/85 px-4 backdrop-blur sm:px-6">
         <Link href="/dashboard" className="flex items-center gap-2">
           <Image src="/logo.png" alt="" width={44} height={31} style={{ height: 'auto' }} />
           <span className="text-sm font-bold tracking-tight">Al Midrar LMS</span>
