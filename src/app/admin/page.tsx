@@ -1,0 +1,158 @@
+import { Suspense } from 'react';
+import Link from 'next/link';
+import { BookOpen, ChevronRight, FileText, GraduationCap, PlayCircle, Video } from 'lucide-react';
+import { requireUser } from '@/lib/auth';
+import { query, queryOne } from '@/lib/db';
+import { classStatus, formatClassTime } from '@/lib/live';
+
+export const metadata = { title: 'Overview' };
+
+const ACTION_TEXT: Record<string, string> = {
+  create: 'added',
+  update: 'changed',
+  upload: 'uploaded',
+  archive: 'archived',
+  enroll: 'enrolled',
+  block: 'blocked',
+  allow: 'allowed',
+  show: 'showed',
+  hide: 'hid',
+};
+
+function ago(d: Date | string) {
+  const s = Math.max(0, (Date.now() - new Date(d).getTime()) / 1000);
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  return `${Math.floor(s / 86400)} d ago`;
+}
+
+async function Overview() {
+  const user = await requireUser('admin', 'trainer');
+  const stats = await queryOne<{ students: string; batches: string; recordings: string; files: string }>(
+    `SELECT (SELECT count(*) FROM users WHERE role = 'student' AND active) AS students,
+            (SELECT count(*) FROM batches WHERE status = 'published' AND NOT archived) AS batches,
+            (SELECT count(*) FROM activities WHERE kind IN ('video', 'audio') AND NOT archived) AS recordings,
+            (SELECT count(*) FROM activities WHERE kind IN ('pdf', 'image', 'document') AND NOT archived) AS files`
+  );
+  const classes = await query<{
+    id: string; title: string; batch_id: string; batch: string; start_at: Date | string; duration_min: number; zoom_meeting_id: string; joined: string;
+  }>(
+    `SELECT a.id, a.title, s.batch_id, b.title AS batch, l.start_at, l.duration_min, l.zoom_meeting_id,
+            (SELECT count(DISTINCT t.user_id) FROM live_attendance t WHERE t.activity_id = a.id) AS joined
+       FROM live_classes l
+       JOIN activities a ON a.id = l.activity_id AND NOT a.archived
+       JOIN sections x ON x.id = a.section_id
+       JOIN subjects s ON s.id = x.subject_id
+       JOIN batches b ON b.id = s.batch_id AND NOT b.archived
+      WHERE l.start_at + (l.duration_min + 240) * interval '1 minute' > now() AND l.start_at < now() + interval '7 days'
+      ORDER BY l.start_at LIMIT 8`
+  );
+  const withStatus = await Promise.all(
+    classes.map(async (c) => ({ ...c, status: await classStatus(c.start_at, c.duration_min, c.zoom_meeting_id) }))
+  );
+  const recent = await query<{ name: string | null; action: string; entity: string; detail: Record<string, unknown>; at: Date | string }>(
+    `SELECT u.name, l.action, l.entity, l.detail, l.at FROM audit_log l LEFT JOIN users u ON u.id = l.user_id ORDER BY l.id DESC LIMIT 8`
+  );
+
+  const cards = [
+    { label: 'Active students', value: stats?.students, icon: GraduationCap, href: '/admin/users', tone: 'bg-brand-soft text-brand-dark' },
+    { label: 'Published batches', value: stats?.batches, icon: BookOpen, href: '/admin/courses', tone: 'bg-blue-50 text-blue-700' },
+    { label: 'Recordings', value: stats?.recordings, icon: PlayCircle, href: '/admin/courses', tone: 'bg-red-50 text-red-600' },
+    { label: 'Notes & files', value: stats?.files, icon: FileText, href: '/admin/courses', tone: 'bg-emerald-50 text-emerald-700' },
+  ];
+
+  return (
+    <div className="mx-auto max-w-6xl">
+      <div className="rise">
+        <p className="text-sm text-muted">Assalam u alaikum, {user.name.split(' ')[0]}</p>
+        <h1 className="text-2xl font-bold tracking-tight">Overview</h1>
+      </div>
+
+      <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {cards.map((c, i) => (
+          <Link
+            key={c.label}
+            href={c.href}
+            className="card rise group p-5 transition hover:-translate-y-0.5 hover:shadow-md"
+            style={{ animationDelay: `${60 + i * 60}ms` }}
+          >
+            <span className={`grid h-10 w-10 place-items-center rounded-xl ${c.tone}`}>
+              <c.icon size={20} />
+            </span>
+            <p className="mt-4 text-3xl font-bold tracking-tight">{Number(c.value ?? 0)}</p>
+            <p className="text-sm text-muted">{c.label}</p>
+          </Link>
+        ))}
+      </div>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <section className="card rise overflow-hidden" style={{ animationDelay: '200ms' }}>
+          <div className="flex items-center justify-between border-b border-line px-5 py-4">
+            <h2 className="font-bold tracking-tight">Live classes this week</h2>
+            <span className="text-xs text-muted">Pakistan time</span>
+          </div>
+          {withStatus.length === 0 ? (
+            <p className="px-5 py-10 text-center text-sm text-muted">No classes scheduled. Add one from a batch section.</p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {withStatus.map((c) => (
+                <li key={c.id} className="flex items-center gap-4 px-5 py-3.5">
+                  <span
+                    className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${
+                      c.status === 'live' ? 'bg-red-50 text-red-600' : 'bg-blue-50 text-blue-600'
+                    }`}
+                  >
+                    <Video size={18} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="flex items-center gap-2 truncate text-sm font-semibold">
+                      {c.status === 'live' && <span className="live-dot" />}
+                      {c.title}
+                    </p>
+                    <p className="truncate text-xs text-muted">
+                      {c.batch} · {formatClassTime(c.start_at)} · {c.duration_min} min · {Number(c.joined)} joined
+                    </p>
+                  </div>
+                  {c.status === 'live' ? (
+                    <span className="rounded-full bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-600">Live</span>
+                  ) : (
+                    <Link href={`/learn/${c.batch_id}/live/${c.id}`} className="btn-ghost shrink-0 py-1.5 text-xs">
+                      Start
+                    </Link>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="card rise h-fit overflow-hidden" style={{ animationDelay: '260ms' }}>
+          <h2 className="border-b border-line px-5 py-4 font-bold tracking-tight">Recent activity</h2>
+          <ul className="divide-y divide-line">
+            {recent.map((r, i) => (
+              <li key={i} className="px-5 py-3 text-sm">
+                <p className="truncate">
+                  <span className="font-semibold">{r.name ?? 'System'}</span> {ACTION_TEXT[r.action] ?? r.action} {r.entity}
+                  {typeof r.detail?.title === 'string' && <span className="text-muted"> “{r.detail.title}”</span>}
+                </p>
+                <p className="text-xs text-muted">{ago(r.at)}</p>
+              </li>
+            ))}
+          </ul>
+          <Link href="/admin/courses" className="flex items-center justify-center gap-1 border-t border-line py-3 text-sm font-semibold text-brand-dark hover:bg-paper">
+            Course Management <ChevronRight size={15} />
+          </Link>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+export default function AdminHome() {
+  return (
+    <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+      <Overview />
+    </Suspense>
+  );
+}

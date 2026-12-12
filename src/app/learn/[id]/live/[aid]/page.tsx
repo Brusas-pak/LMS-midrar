@@ -38,7 +38,7 @@ async function Live({ params }: PageProps<'/learn/[id]/live/[aid]'>) {
         )}
       </p>
       {joinable ? (
-        <LiveFrame activityId={Number(item.id)} backHref={`/learn/${id}`} />
+        <LiveFrame activityId={Number(item.id)} backHref={`/learn/${id}`} mustWait={user.role === 'student' && state !== 'live'} />
       ) : (
         <div className="card p-6 text-sm text-muted">
           {state === 'upcoming'

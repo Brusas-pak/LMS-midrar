@@ -1,6 +1,6 @@
 import { getCurrentUser } from '@/lib/auth';
 import { openableActivity } from '@/lib/access';
-import { canJoin, classStatus, getLiveClass } from '@/lib/live';
+import { classStatus, getLiveClass } from '@/lib/live';
 import { hostZak, sdkSignature, zoomConfigured } from '@/lib/zoom';
 
 /** Everything the in-page Zoom client needs to join, for a user allowed to open this class now. */
@@ -14,9 +14,14 @@ export async function POST(_request: Request, ctx: RouteContext<'/api/live/[id]/
   if (!zoomConfigured()) return Response.json({ ok: false, error: 'Zoom is not set up yet.' }, { status: 503 });
 
   const state = await classStatus(live.start_at, live.duration_min, live.zoom_meeting_id);
-  if (user.role === 'student' && !canJoin(state)) {
-    const error = state === 'upcoming' ? 'The class has not opened yet. Join opens 15 minutes before.' : 'This class has ended.';
-    return Response.json({ ok: false, error }, { status: 403 });
+  // Students enter Zoom only once the teacher has started it. Joining earlier puts them in Zoom's
+  // "waiting for host" room, and Zoom emails the host for every such join.
+  if (user.role === 'student' && state !== 'live') {
+    const error =
+      state === 'waiting' ? 'The teacher has not started the class yet.'
+      : state === 'upcoming' ? 'The class has not opened yet. Join opens 15 minutes before.'
+      : 'This class has ended.';
+    return Response.json({ ok: false, error, status: state }, { status: 403 });
   }
 
   // Admin / trainer start the class as host from our page (needs the Zoom host key). Students are participants.

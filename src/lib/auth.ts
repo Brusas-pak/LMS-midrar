@@ -89,7 +89,7 @@ export async function requireUser(...roles: Role[]): Promise<CurrentUser> {
 }
 
 export function homeFor(role: Role): string {
-  return role === 'student' ? '/dashboard' : '/admin/courses';
+  return role === 'student' ? '/dashboard' : '/admin';
 }
 
 export async function hasAnyAdmin(): Promise<boolean> {

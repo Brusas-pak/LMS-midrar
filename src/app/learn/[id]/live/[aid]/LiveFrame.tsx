@@ -2,16 +2,37 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Maximize2 } from 'lucide-react';
+import { Hourglass, Maximize2 } from 'lucide-react';
 
 /**
  * The Zoom client runs in its own frame (/zoom/meeting.html): it needs React 18 and its own page styles,
  * so it is kept apart from the site. The frame tells us when the student leaves.
  */
-export function LiveFrame({ activityId, backHref }: { activityId: number; backHref: string }) {
+export function LiveFrame({ activityId, backHref, mustWait }: { activityId: number; backHref: string; mustWait: boolean }) {
   const router = useRouter();
   const box = useRef<HTMLDivElement>(null);
   const [left, setLeft] = useState(false);
+  const [waiting, setWaiting] = useState(mustWait);
+
+  // Wait here, not inside Zoom, until the teacher starts (Zoom emails the host for every early join).
+  useEffect(() => {
+    if (!waiting) return;
+    let stop = false;
+    const check = async () => {
+      try {
+        const r = await fetch(`/api/live/${activityId}/status`, { cache: 'no-store' });
+        const d = await r.json();
+        if (stop) return;
+        if (d.status === 'live') setWaiting(false);
+        else if (d.status === 'ended') router.refresh();
+      } catch {}
+    };
+    const t = setInterval(check, 15000);
+    return () => {
+      stop = true;
+      clearInterval(t);
+    };
+  }, [waiting, activityId, router]);
 
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
@@ -21,6 +42,18 @@ export function LiveFrame({ activityId, backHref }: { activityId: number; backHr
     window.addEventListener('message', onMsg);
     return () => window.removeEventListener('message', onMsg);
   }, []);
+
+  if (waiting) {
+    return (
+      <div className="card flex flex-col items-center gap-3 px-6 py-14 text-center">
+        <span className="grid h-14 w-14 place-items-center rounded-full bg-amber-50 text-amber-600">
+          <Hourglass size={26} className="animate-pulse" />
+        </span>
+        <p className="font-semibold">Waiting for the teacher to start the class</p>
+        <p className="max-w-sm text-sm text-muted">Keep this page open. You will join automatically as soon as the class starts.</p>
+      </div>
+    );
+  }
 
   if (left) {
     return (

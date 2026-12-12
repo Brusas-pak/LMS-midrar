@@ -12,6 +12,7 @@ import { formatClassTime } from '@/lib/live';
 import { zoomConfigured } from '@/lib/zoom';
 import { Students, type Enrolled } from './Students';
 import { CoverEditor } from './CoverEditor';
+import { BatchCover } from '@/components/BatchCover';
 
 export const metadata = { title: 'Batch' };
 
@@ -106,15 +107,21 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
       <Link href="/admin/courses" className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> Course Management
       </Link>
-      <div className="mb-5 flex flex-wrap items-center gap-3">
-        <div>
-          <p className="text-xs font-semibold text-muted">
-            {batch.qualification} · {batch.course}
-          </p>
-          <h1 className="text-xl font-bold tracking-tight">{batch.title}</h1>
+      <div className="rise relative mb-5 overflow-hidden rounded-2xl text-white">
+        <BatchCover id={batch.id} title={batch.course} coverKey={batch.cover_key} className="absolute inset-0 h-full w-full" />
+        <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/45 to-black/10" />
+        <div className="relative flex flex-wrap items-end gap-3 px-6 py-7">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold text-white/70">
+              {batch.qualification} · {batch.course}
+            </p>
+            <h1 className="mt-1 text-2xl font-bold tracking-tight">{batch.title}</h1>
+            <p className="mt-1 text-xs text-white/60">Batch ID {batch.id}</p>
+          </div>
+          <span className="rounded-full bg-white px-1 py-0.5">
+            <StatusBadge status={batch.status} />
+          </span>
         </div>
-        <StatusBadge status={batch.status} />
-        <span className="text-xs text-muted">Batch ID {batch.id}</span>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[1fr_320px]">

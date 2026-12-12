@@ -2,28 +2,40 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, HeartHandshake, Users } from 'lucide-react';
+import { BookOpen, HeartHandshake, LayoutDashboard, Users } from 'lucide-react';
 
 const ITEMS = [
-  { href: '/admin/courses', label: 'Course Management', icon: BookOpen, also: '/admin/batches' },
-  { href: '/admin/users', label: 'Users', icon: Users, also: '' },
-  { href: '/admin/initiatives', label: 'Welfare Initiatives', icon: HeartHandshake, also: '' },
+  { href: '/admin', label: 'Overview', icon: LayoutDashboard, exact: true, also: '' },
+  { href: '/admin/courses', label: 'Course Management', icon: BookOpen, exact: false, also: '/admin/batches' },
+  { href: '/admin/users', label: 'Users', icon: Users, exact: false, also: '' },
+  { href: '/admin/initiatives', label: 'Welfare Initiatives', icon: HeartHandshake, exact: false, also: '' },
 ];
 
-function Items({ path }: { path: string }) {
+function Items({ path, compact }: { path: string; compact?: boolean }) {
   return (
     <>
-      {ITEMS.map(({ href, label, icon: Icon, also }) => {
-        const active = path === href || path.startsWith(href + '/') || (!!also && path.startsWith(also));
-        return (
+      {ITEMS.map(({ href, label, icon: Icon, exact, also }) => {
+        const active = exact ? path === href : path === href || path.startsWith(href + '/') || (!!also && path.startsWith(also));
+        return compact ? (
           <Link
             key={href}
             href={href}
-            className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition ${
-              active ? 'bg-brand-soft text-brand-dark' : 'text-ink hover:bg-paper'
+            className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+              active ? 'bg-brand text-white' : 'bg-white/10 text-white/80'
             }`}
           >
-            <Icon size={18} />
+            <Icon size={14} /> {label}
+          </Link>
+        ) : (
+          <Link
+            key={href}
+            href={href}
+            className={`group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+              active ? 'bg-white/10 text-white' : 'text-white/60 hover:bg-white/5 hover:text-white'
+            }`}
+          >
+            <span className={`absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-brand transition ${active ? 'opacity-100' : 'opacity-0'}`} />
+            <Icon size={18} className={active ? 'text-brand' : ''} />
             {label}
           </Link>
         );
@@ -33,11 +45,11 @@ function Items({ path }: { path: string }) {
 }
 
 /** Nav with the current page highlighted (needs the URL, so it streams in). */
-export function Nav() {
-  return <Items path={usePathname()} />;
+export function Nav({ compact }: { compact?: boolean }) {
+  return <Items path={usePathname()} compact={compact} />;
 }
 
 /** Same links without highlight, shown until the URL is known. */
-export function NavFallback() {
-  return <Items path="" />;
+export function NavFallback({ compact }: { compact?: boolean }) {
+  return <Items path="" compact={compact} />;
 }

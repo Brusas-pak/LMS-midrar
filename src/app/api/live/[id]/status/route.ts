@@ -1,0 +1,15 @@
+import { getCurrentUser } from '@/lib/auth';
+import { openableActivity } from '@/lib/access';
+import { classStatus, getLiveClass } from '@/lib/live';
+
+/** Is the class on air yet? Polled by the waiting screen, so students enter Zoom only after the teacher starts. */
+export async function GET(_request: Request, ctx: RouteContext<'/api/live/[id]/status'>) {
+  const user = await getCurrentUser();
+  if (!user) return Response.json({ ok: false }, { status: 401 });
+  const id = Number((await ctx.params).id);
+  const item = await openableActivity(user, id);
+  const live = item?.kind === 'live' ? await getLiveClass(id) : null;
+  if (!live) return Response.json({ ok: false }, { status: 404 });
+  const status = await classStatus(live.start_at, live.duration_min, live.zoom_meeting_id);
+  return Response.json({ ok: true, status }, { headers: { 'Cache-Control': 'no-store' } });
+}
