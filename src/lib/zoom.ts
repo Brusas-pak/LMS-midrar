@@ -73,6 +73,16 @@ export function getMeeting(meetingId: string) {
   return api<ZoomMeeting>('GET', `/meetings/${encodeURIComponent(meetingId)}`);
 }
 
+/** Host key (ZAK) of the account owner, so staff can start the class as host inside our page. Needs scope user:read:token:admin. */
+export async function hostZak() {
+  try {
+    return (await api<{ token: string }>('GET', '/users/me/token?type=zak')).token;
+  } catch {
+    g.__zoomToken = undefined; // a scope added in Zoom only shows up in a fresh token
+    return (await api<{ token: string }>('GET', '/users/me/token?type=zak')).token;
+  }
+}
+
 const b64url = (v: string | Buffer) => Buffer.from(v).toString('base64url');
 
 /** Meeting SDK join signature (HS256 JWT). role 0 = participant. Valid two hours. */

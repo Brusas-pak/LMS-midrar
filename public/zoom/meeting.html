@@ -61,7 +61,14 @@
           patchJsMedia: true,
           disableCORP: !window.crossOriginIsolated,
           disableInvite: true,
-          disableRecord: true,
+          disableRecord: !c.host,
+          // Students: no chat box, no screen share, no Q&A. The Zoom account settings enforce the rest
+          // (mute on entry, no self-unmute / rename / recording requests).
+          isSupportChat: c.host,
+          screenShare: c.host,
+          isSupportQA: false,
+          isSupportPolling: c.host,
+          isSupportBreakout: c.host,
           meetingInfo: ['topic', 'host', 'participant'],
           success: function () {
             msg.className = 'hide';
@@ -72,6 +79,7 @@
               passWord: c.passWord,
               userName: c.userName,
               userEmail: c.userEmail,
+              zak: c.zak || undefined,
               success: function () {
                 tell('joined');
                 wm.textContent = c.userEmail;

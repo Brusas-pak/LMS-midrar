@@ -1,7 +1,7 @@
 import { getCurrentUser } from '@/lib/auth';
 import { openableActivity } from '@/lib/access';
 import { getLiveClass, liveState } from '@/lib/live';
-import { sdkSignature, zoomConfigured } from '@/lib/zoom';
+import { hostZak, sdkSignature, zoomConfigured } from '@/lib/zoom';
 
 /** Everything the in-page Zoom client needs to join, for a user allowed to open this class now. */
 export async function POST(_request: Request, ctx: RouteContext<'/api/live/[id]/join'>) {
@@ -19,10 +19,26 @@ export async function POST(_request: Request, ctx: RouteContext<'/api/live/[id]/
     return Response.json({ ok: false, error }, { status: 403 });
   }
 
+  // Admin / trainer start the class as host from our page (needs the Zoom host key). Students are participants.
+  let zak = '';
+  if (user.role !== 'student') {
+    try {
+      zak = await hostZak();
+    } catch (e) {
+      console.error(e);
+      return Response.json(
+        { ok: false, error: 'Zoom did not give the host key. Add the scope user:read:token:admin to the Server-to-Server app.' },
+        { status: 502 }
+      );
+    }
+  }
+
   return Response.json(
     {
       ok: true,
-      signature: sdkSignature(live.zoom_meeting_id, 0),
+      host: Boolean(zak),
+      zak,
+      signature: sdkSignature(live.zoom_meeting_id, zak ? 1 : 0),
       sdkKey: (process.env.ZOOM_SDK_CLIENT_ID || '').trim(),
       meetingNumber: live.zoom_meeting_id,
       passWord: live.zoom_passcode,
