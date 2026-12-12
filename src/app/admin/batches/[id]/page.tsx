@@ -1,12 +1,14 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ChevronLeft, Video } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import { query, queryOne } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { EditableTitle, InlineAdd } from '@/components/tree';
 import { StatusBadge } from '@/components/StatusBadge';
 import { BatchForm } from './BatchForm';
+import { SectionItems, type Item } from './SectionItems';
+import { Students, type Enrolled } from './Students';
 
 export const metadata = { title: 'Batch' };
 
@@ -50,6 +52,43 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
         [current.id]
       )
     : [];
+
+  const itemRows = sections.length
+    ? await query<{
+        id: string; section_id: string; kind: string; title: string; size_bytes: string | null;
+        url: string | null; visible: boolean; allow_download: boolean;
+      }>(
+        `SELECT id, section_id, kind, title, size_bytes, url, visible, allow_download
+           FROM activities WHERE section_id = ANY($1::bigint[]) AND NOT archived ORDER BY sort, id`,
+        [sections.map((s) => Number(s.id))]
+      )
+    : [];
+  const itemsBySection = new Map<string, Item[]>();
+  for (const r of itemRows) {
+    const list = itemsBySection.get(String(r.section_id)) ?? [];
+    list.push({
+      id: Number(r.id), kind: r.kind, title: r.title, size: r.size_bytes ? Number(r.size_bytes) : null,
+      url: r.url, visible: r.visible, allowDownload: r.allow_download,
+    });
+    itemsBySection.set(String(r.section_id), list);
+  }
+
+  const enrolled = (
+    await query<{ id: string; name: string; email: string; status: string; expires_at: string | Date | null; expired: boolean; watched: string }>(
+      `SELECT e.id, u.name, u.email, e.status, e.expires_at,
+              (e.expires_at IS NOT NULL AND e.expires_at < CURRENT_DATE) AS expired,
+              (SELECT count(*) FROM watch_progress w
+                 JOIN activities a ON a.id = w.activity_id
+                 JOIN sections x ON x.id = a.section_id JOIN subjects s ON s.id = x.subject_id
+                WHERE w.user_id = u.id AND w.completed AND s.batch_id = e.batch_id) AS watched
+         FROM enrollments e JOIN users u ON u.id = e.user_id
+        WHERE e.batch_id = $1 ORDER BY u.name`,
+      [id]
+    )
+  ).map<Enrolled>((r) => ({
+    id: Number(r.id), name: r.name, email: r.email, status: r.status, expires: day(r.expires_at),
+    expired: r.expired, watched: Number(r.watched),
+  }));
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -108,9 +147,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
                       </h3>
                     </EditableTitle>
                   </div>
-                  <div className="flex items-center gap-2 border-t border-dashed border-line px-4 py-3 text-xs text-muted">
-                    <Video size={14} /> Live classes, recordings and study material come in phase 2–4.
-                  </div>
+                  <SectionItems sectionId={Number(sec.id)} items={itemsBySection.get(String(sec.id)) ?? []} canEdit={canEdit} />
                 </div>
               ))}
             {current && sections.length === 0 && <p className="text-sm text-muted">No sections in this subject yet.</p>}
@@ -118,6 +155,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
           </div>
         </div>
 
+        <div className="space-y-5">
         <aside className="card h-fit p-4">
           <h2 className="mb-3 text-sm font-bold tracking-tight">Batch settings</h2>
           <BatchForm
@@ -132,6 +170,11 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
             }}
           />
         </aside>
+        <aside className="card h-fit p-4">
+          <h2 className="mb-3 text-sm font-bold tracking-tight">Students ({enrolled.length})</h2>
+          <Students batchId={id} rows={enrolled} canEdit={canEdit} />
+        </aside>
+        </div>
       </div>
     </div>
   );

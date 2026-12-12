@@ -81,6 +81,53 @@ CREATE TABLE IF NOT EXISTS sections (
 );
 CREATE INDEX IF NOT EXISTS sections_subject_idx ON sections(subject_id);
 
+-- Items inside a section: files (PDF, image, video, audio, document) and links.
+-- Live classes and Zoom recordings join this table in phases 3–4.
+CREATE TABLE IF NOT EXISTS activities (
+  id             bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  section_id     bigint      NOT NULL REFERENCES sections(id),
+  kind           text        NOT NULL CHECK (kind IN ('pdf', 'image', 'video', 'audio', 'document', 'link')),
+  title          text        NOT NULL,
+  file_key       text,                    -- where the file sits in storage (never the uploader's file name)
+  file_name      text,                    -- original name, only shown to people
+  mime           text,
+  size_bytes     bigint,
+  url            text,                    -- for links
+  allow_download boolean     NOT NULL DEFAULT false,
+  visible        boolean     NOT NULL DEFAULT true,
+  sort           integer     NOT NULL DEFAULT 0,
+  archived       boolean     NOT NULL DEFAULT false,
+  created_by     bigint      REFERENCES users(id),
+  created_at     timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS activities_section_idx ON activities(section_id);
+
+-- Which student may open which batch.
+CREATE TABLE IF NOT EXISTS enrollments (
+  id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id     bigint      NOT NULL REFERENCES users(id),
+  batch_id    bigint      NOT NULL REFERENCES batches(id),
+  status      text        NOT NULL DEFAULT 'allowed' CHECK (status IN ('allowed', 'blocked')),
+  expires_at  date,
+  enrolled_by bigint      REFERENCES users(id),
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, batch_id)
+);
+CREATE INDEX IF NOT EXISTS enrollments_batch_idx ON enrollments(batch_id);
+
+-- How much of each video a student really watched (for the "watched recording" report).
+CREATE TABLE IF NOT EXISTS watch_progress (
+  user_id         bigint      NOT NULL REFERENCES users(id),
+  activity_id     bigint      NOT NULL REFERENCES activities(id),
+  seconds_watched integer     NOT NULL DEFAULT 0,
+  last_position   integer     NOT NULL DEFAULT 0,
+  duration_sec    integer     NOT NULL DEFAULT 0,
+  completed       boolean     NOT NULL DEFAULT false,
+  first_at        timestamptz NOT NULL DEFAULT now(),
+  updated_at      timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, activity_id)
+);
+
 -- The database itself refuses hard deletes on real data (sessions may still be deleted).
 CREATE OR REPLACE FUNCTION forbid_delete() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
@@ -93,6 +140,9 @@ CREATE OR REPLACE TRIGGER courses_no_delete        BEFORE DELETE ON courses     
 CREATE OR REPLACE TRIGGER batches_no_delete        BEFORE DELETE ON batches        FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 CREATE OR REPLACE TRIGGER subjects_no_delete       BEFORE DELETE ON subjects       FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 CREATE OR REPLACE TRIGGER sections_no_delete       BEFORE DELETE ON sections       FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+CREATE OR REPLACE TRIGGER activities_no_delete     BEFORE DELETE ON activities     FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+CREATE OR REPLACE TRIGGER enrollments_no_delete    BEFORE DELETE ON enrollments    FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+CREATE OR REPLACE TRIGGER watch_progress_no_delete BEFORE DELETE ON watch_progress FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 
 CREATE TABLE IF NOT EXISTS audit_log (
   id        bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

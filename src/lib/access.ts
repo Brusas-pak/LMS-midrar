@@ -1,0 +1,85 @@
+import 'server-only';
+import { query, queryOne } from '@/lib/db';
+import type { CurrentUser } from '@/lib/auth';
+
+/** SQL condition: this student may open this batch right now. Uses $1 = user id, b = batches alias. */
+const OPEN_ENROLLMENT = `
+  EXISTS (SELECT 1 FROM enrollments e
+           WHERE e.user_id = $1 AND e.batch_id = b.id AND e.status = 'allowed'
+             AND (e.expires_at IS NULL OR e.expires_at >= CURRENT_DATE))
+  AND b.status = 'published' AND NOT b.archived`;
+
+export type Activity = {
+  id: string;
+  section_id: string;
+  batch_id: string;
+  kind: string;
+  title: string;
+  file_key: string | null;
+  file_name: string | null;
+  mime: string | null;
+  size_bytes: string | null;
+  url: string | null;
+  allow_download: boolean;
+};
+
+/**
+ * The item if this user may open it, else null.
+ * Staff: any item that is not archived. Students: visible items in a published batch they are enrolled in.
+ */
+export async function openableActivity(user: CurrentUser, activityId: number): Promise<Activity | null> {
+  if (!Number.isInteger(activityId)) return null;
+  const base = `
+    SELECT a.id, a.section_id, s.batch_id, a.kind, a.title, a.file_key, a.file_name, a.mime, a.size_bytes,
+           a.url, a.allow_download
+      FROM activities a
+      JOIN sections x ON x.id = a.section_id AND NOT x.archived
+      JOIN subjects s ON s.id = x.subject_id AND NOT s.archived
+      JOIN batches b ON b.id = s.batch_id`;
+  if (user.role !== 'student') {
+    return queryOne<Activity>(`${base} WHERE a.id = $1 AND NOT a.archived`, [activityId]);
+  }
+  return queryOne<Activity>(`${base} WHERE a.id = $2 AND NOT a.archived AND a.visible AND ${OPEN_ENROLLMENT}`, [
+    user.id,
+    activityId,
+  ]);
+}
+
+/** The batch if this student may open it. */
+export async function openableBatch(user: CurrentUser, batchId: number) {
+  if (!Number.isInteger(batchId)) return null;
+  const sql = `SELECT b.id, b.title, c.title AS course FROM batches b JOIN courses c ON c.id = b.course_id`;
+  if (user.role !== 'student') {
+    return queryOne<{ id: string; title: string; course: string }>(`${sql} WHERE b.id = $1 AND NOT b.archived`, [batchId]);
+  }
+  return queryOne<{ id: string; title: string; course: string }>(`${sql} WHERE b.id = $2 AND ${OPEN_ENROLLMENT}`, [
+    user.id,
+    batchId,
+  ]);
+}
+
+export type MyBatch = {
+  id: string;
+  title: string;
+  course: string;
+  status: string;
+  enrollment: string;
+  expires_at: string | Date | null;
+  start_date: string | Date | null;
+};
+
+/** All batches a student is enrolled in, with whether each is open, expired or blocked. */
+export async function myBatches(userId: number) {
+  return query<MyBatch>(
+    `SELECT b.id, b.title, c.title AS course, b.status, b.start_date, e.expires_at,
+            CASE WHEN e.status = 'blocked' THEN 'blocked'
+                 WHEN e.expires_at IS NOT NULL AND e.expires_at < CURRENT_DATE THEN 'expired'
+                 ELSE 'open' END AS enrollment
+       FROM enrollments e
+       JOIN batches b ON b.id = e.batch_id AND NOT b.archived
+       JOIN courses c ON c.id = b.course_id
+      WHERE e.user_id = $1 AND b.status IN ('published', 'coming_soon')
+      ORDER BY e.created_at DESC`,
+    [userId]
+  );
+}
