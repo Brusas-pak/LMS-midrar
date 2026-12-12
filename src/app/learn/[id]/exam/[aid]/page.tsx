@@ -1,7 +1,8 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
+import { RichText, SIZE_CLASS, cleanStyle } from '@/components/RichText';
 import { notFound } from 'next/navigation';
-import { CheckCircle2, ChevronLeft, CircleX, Clock, Lock } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, CircleX, CalendarDays, Clock, Lock } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
 import { openableActivity } from '@/lib/access';
 import { attemptsOf, closeExpired, examWindow, formatExamTime, getExam, questionsOf } from '@/lib/exam';
@@ -35,13 +36,22 @@ async function Exam({ params }: PageProps<'/learn/[id]/exam/[aid]'>) {
       <Link href={`/learn/${id}?tab=exams`} className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> Back to course
       </Link>
-      <h1 className="text-xl font-bold tracking-tight">{item.title}</h1>
-      <p className="mb-5 mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted">
-        <span>{questions.length} questions · {totalMarks} marks</span>
-        <span className="flex items-center gap-1"><Clock size={14} /> {exam.duration_min} min</span>
-        <span>Pass {exam.pass_percent}%</span>
-        <span>Open {formatExamTime(exam.opens_at)} – {formatExamTime(exam.closes_at)}</span>
-      </p>
+      <h1 dir="auto" className="text-2xl font-bold tracking-tight">
+        <RichText text={item.title} />
+      </h1>
+      <div className="mb-6 mt-3 flex flex-wrap items-center gap-2 text-sm">
+        <span className="rounded-full bg-paper px-3 py-1 font-medium">
+          {questions.length} question{questions.length === 1 ? '' : 's'} · {totalMarks} mark{totalMarks === 1 ? '' : 's'}
+        </span>
+        <span className="flex items-center gap-1.5 rounded-full bg-paper px-3 py-1 font-medium">
+          <Clock size={14} /> {exam.duration_min} min
+        </span>
+        <span className="rounded-full bg-paper px-3 py-1 font-medium">Pass {exam.pass_percent}%</span>
+        <span className="flex basis-full items-center gap-1.5 text-muted sm:basis-auto sm:pl-1">
+          <CalendarDays size={14} className="shrink-0" />
+          {formatExamTime(exam.opens_at)} → {formatExamTime(exam.closes_at)}
+        </span>
+      </div>
     </>
   );
 
@@ -51,7 +61,7 @@ async function Exam({ params }: PageProps<'/learn/[id]/exam/[aid]'>) {
     const qs = running.question_ids
       .map((qid) => byId.get(Number(qid)))
       .filter((q) => !!q)
-      .map((q) => ({ id: Number(q.id), kind: q.kind, prompt: q.prompt, options: q.options, marks: q.marks, promptTr: q.prompt_tr, optionsTr: q.options_tr }));
+      .map((q) => ({ id: Number(q.id), kind: q.kind, prompt: q.prompt, options: q.options, marks: q.marks, promptTr: q.prompt_tr, optionsTr: q.options_tr, style: cleanStyle(q.style) }));
     return (
       <>
         {header}
@@ -108,13 +118,19 @@ async function Exam({ params }: PageProps<'/learn/[id]/exam/[aid]'>) {
               const mine = last.answers[String(q.id)] ?? [];
               return (
                 <li key={q.id} className="text-sm">
-                  <p dir="auto" className="font-medium">{i + 1}. {q.prompt}</p>
-                  {q.prompt_tr && <p dir="auto" className="text-muted">{q.prompt_tr}</p>}
+                  <p dir={cleanStyle(q.style).dir} className={`whitespace-pre-line font-medium ${SIZE_CLASS[cleanStyle(q.style).size]}`}>
+                    {i + 1}. <RichText text={q.prompt} />
+                  </p>
+                  {q.prompt_tr && (
+                    <p dir="auto" className="whitespace-pre-line text-muted">
+                      <RichText text={q.prompt_tr} />
+                    </p>
+                  )}
                   <ul className="mt-1 space-y-0.5">
                     {q.options.map((o, k) => (
                       <li key={k} className={q.correct.includes(k) ? 'font-semibold text-emerald-700' : mine.includes(k) ? 'text-red-600 line-through' : 'text-muted'}>
-                        <span dir="auto">{o}</span>
-                        {q.options_tr?.[k] && <span dir="auto" className="ml-2 opacity-70">· {q.options_tr[k]}</span>}
+                        <span dir="auto"><RichText text={o} /></span>
+                        {q.options_tr?.[k] && <span dir="auto" className="ms-2 opacity-70">· <RichText text={q.options_tr[k]} /></span>}
                       </li>
                     ))}
                   </ul>

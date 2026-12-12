@@ -51,3 +51,48 @@ next-env.d.ts
 
 # The user's own reference projects kept in this folder
 /Portals Ex/
+
+# ── Never commit secrets or private data ─────────────────────────────
+# keys and certificates
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+*.jks
+id_rsa*
+id_ed25519*
+# credential files from cloud / Google / Firebase / Zoom
+credentials*.json
+service-account*.json
+*-service-account.json
+*firebase-adminsdk*.json
+client_secret*.json
+secrets/
+.secrets/
+*.secret
+# databases, dumps and backups (may hold student data)
+*.db
+*.sqlite
+*.sqlite3
+*.dump
+*.bak
+/backups/
+/db/*.local.sql
+# student lists and exports kept next to the code
+/*.csv
+/*.xlsx
+/*.xls
+/exports/
+# logs can carry emails and tokens
+*.log
+logs/
+# local notes with passwords
+*PASSWORD*
+*passwords*
+LOCAL_*.md
+# editors / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+Thumbs.db

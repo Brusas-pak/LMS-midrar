@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { Archive, Check, CircleCheck, Languages, Lock, Pencil, Plus, Upload, X } from 'lucide-react';
+import { Archive, Bold, Check, CircleCheck, Languages, Lock, Pencil, Plus, Upload, X } from 'lucide-react';
+import { DEFAULT_STYLE, RichText, SIZE_CLASS, type QuestionStyle } from '@/components/RichText';
 import { archiveQuestion, importQuestions, saveQuestion, translateDraft, translateMissing, updateExam, type ExamSettings, type QuestionInput } from '@/app/actions/exams';
 import type { ActionResult } from '@/app/actions/courses';
 import { IconBtn } from '@/components/tree';
@@ -96,14 +97,20 @@ export function ExamEditor({
                   <div className="flex gap-3">
                     <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-paper text-xs font-bold">{i + 1}</span>
                     <div className="min-w-0 flex-1">
-                      <p dir="auto" className="whitespace-pre-line text-sm font-medium">{q.prompt}</p>
-                      {q.promptTr && <p dir="auto" className="mt-0.5 whitespace-pre-line text-sm text-muted">{q.promptTr}</p>}
+                      <p dir={q.style?.dir ?? 'auto'} className={`whitespace-pre-line font-medium ${SIZE_CLASS[q.style?.size ?? 'base']}`}>
+                        <RichText text={q.prompt} />
+                      </p>
+                      {q.promptTr && (
+                        <p dir="auto" className="mt-0.5 whitespace-pre-line text-sm text-muted">
+                          <RichText text={q.promptTr} />
+                        </p>
+                      )}
                       <ul className="mt-2 space-y-1">
                         {q.options.map((o, k) => (
                           <li key={k} className={`flex items-center gap-2 text-sm ${q.correct.includes(k) ? 'font-semibold text-emerald-700' : 'text-muted'}`}>
                             {q.correct.includes(k) ? <CircleCheck size={15} /> : <span className="h-[15px] w-[15px] shrink-0 rounded-full border border-line" />}
-                            <span dir="auto">{o}</span>
-                            {q.optionsTr?.[k] && <span dir="auto" className="font-normal text-muted">· {q.optionsTr[k]}</span>}
+                            <span dir="auto"><RichText text={o} /></span>
+                            {q.optionsTr?.[k] && <span dir="auto" className="font-normal text-muted">· <RichText text={q.optionsTr[k]} /></span>}
                           </li>
                         ))}
                       </ul>
@@ -249,8 +256,28 @@ function QuestionForm({ examId, initial, onDone, translateReady }: { examId: num
   const [options, setOptions] = useState<string[]>(initial && initial.kind !== 'truefalse' ? initial.options : ['', '', '', '']);
   const [correct, setCorrect] = useState<number[]>(initial?.correct ?? []);
   const [marks, setMarks] = useState(initial?.marks ?? 1);
+  const [style, setStyle] = useState<QuestionStyle>(initial?.style ?? DEFAULT_STYLE);
   const { pending, error, run } = useRun();
   const shown = kind === 'truefalse' ? ['True', 'False'] : options;
+
+  /** B button: wraps the selected words of the field being typed in with ** (bold). */
+  const boldSelection = () => {
+    const el = document.activeElement as HTMLInputElement | HTMLTextAreaElement | null;
+    const field = el?.dataset?.field;
+    if (!el || !field) return;
+    const v = el.value;
+    const a = el.selectionStart ?? v.length;
+    const b = el.selectionEnd ?? v.length;
+    const picked = v.slice(a, b) || 'bold';
+    const next = `${v.slice(0, a)}**${picked}**${v.slice(b)}`;
+    const i = Number(field.split('-')[1]);
+    if (field === 'prompt') setPrompt(next);
+    else if (field === 'tr') setPromptTr(next);
+    else if (field.startsWith('opt-')) setOptions((o) => o.map((x, k) => (k === i ? next : x)));
+    else if (field.startsWith('tropt-')) setOptionsTr((o) => { const n = [...o]; n[i] = next; return n; });
+    requestAnimationFrame(() => el.setSelectionRange(a + 2, a + 2 + picked.length));
+  };
+  const keep = (e: { preventDefault: () => void }) => e.preventDefault(); // keep the cursor in the field
 
   const toggle = (i: number) => {
     if (kind === 'multi') setCorrect((c) => (c.includes(i) ? c.filter((x) => x !== i) : [...c, i]));
@@ -274,7 +301,46 @@ function QuestionForm({ examId, initial, onDone, translateReady }: { examId: num
           </button>
         ))}
       </div>
-      <textarea dir="auto" className="input min-h-20" placeholder="Write the question (Urdu or English)" value={prompt} onChange={(e) => setPrompt(e.target.value)} />
+      <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-line bg-paper/60 p-1.5">
+        <button type="button" title="Bold: select words, then press" onMouseDown={keep} onClick={boldSelection} className="rounded-lg px-2 py-1 hover:bg-white">
+          <Bold size={15} />
+        </button>
+        <span className="mx-1 h-5 w-px bg-line" />
+        {(['sm', 'base', 'lg', 'xl'] as const).map((z, i) => (
+          <button
+            key={z}
+            type="button"
+            title="Text size for students"
+            onMouseDown={keep}
+            onClick={() => setStyle({ ...style, size: z })}
+            className={`rounded-lg px-2 py-1 text-xs font-semibold ${style.size === z ? 'bg-white text-brand-dark shadow-sm' : 'text-muted hover:bg-white'}`}
+          >
+            {['S', 'M', 'L', 'XL'][i]}
+          </button>
+        ))}
+        <span className="mx-1 h-5 w-px bg-line" />
+        {(['auto', 'rtl', 'ltr'] as const).map((d) => (
+          <button
+            key={d}
+            type="button"
+            title={d === 'auto' ? 'Direction from the text' : d === 'rtl' ? 'Right to left (Urdu / Arabic)' : 'Left to right (English)'}
+            onMouseDown={keep}
+            onClick={() => setStyle({ ...style, dir: d })}
+            className={`rounded-lg px-2 py-1 text-xs font-semibold ${style.dir === d ? 'bg-white text-brand-dark shadow-sm' : 'text-muted hover:bg-white'}`}
+          >
+            {d === 'auto' ? 'Auto' : d.toUpperCase()}
+          </button>
+        ))}
+      </div>
+      <textarea data-field="prompt" dir={style.dir} className="input min-h-20" placeholder="Write the question (Urdu or English)" value={prompt} onChange={(e) => setPrompt(e.target.value)} />
+      {(prompt.includes('**') || style.size !== 'base') && prompt.trim() && (
+        <div className="rounded-xl bg-paper/60 px-3 py-2">
+          <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted">Students will see</p>
+          <p dir={style.dir} className={`whitespace-pre-line ${SIZE_CLASS[style.size]}`}>
+            <RichText text={prompt} />
+          </p>
+        </div>
+      )}
       <p className="text-xs text-muted">{kind === 'multi' ? 'Tick every right option.' : 'Tick the right option.'}</p>
       <ul className="space-y-2">
         {shown.map((o, i) => (
@@ -291,7 +357,7 @@ function QuestionForm({ examId, initial, onDone, translateReady }: { examId: num
               <span className="text-sm">{o}</span>
             ) : (
               <>
-                <input dir="auto" className="input py-1.5" placeholder={`Option ${i + 1}`} value={o} onChange={(e) => setOptions(options.map((x, k) => (k === i ? e.target.value : x)))} />
+                <input data-field={`opt-${i}`} dir={style.dir} className="input py-1.5" placeholder={`Option ${i + 1}`} value={o} onChange={(e) => setOptions(options.map((x, k) => (k === i ? e.target.value : x)))} />
                 {options.length > 2 && (
                   <IconBtn
                     label="Remove option"
@@ -337,13 +403,13 @@ function QuestionForm({ examId, initial, onDone, translateReady }: { examId: num
             <Languages size={14} /> {trBusy ? 'Translating…' : promptTr ? 'Translate again' : 'Translate'}
           </button>
         </div>
-        <textarea dir="auto" className="input mt-2 min-h-16" placeholder="Translated question (optional)" value={promptTr} onChange={(e) => setPromptTr(e.target.value)} />
+        <textarea data-field="tr" dir="auto" className="input mt-2 min-h-16" placeholder="Translated question (optional)" value={promptTr} onChange={(e) => setPromptTr(e.target.value)} />
         {kind !== 'truefalse' && promptTr && (
           <ul className="mt-2 space-y-1.5">
             {options.map((o, i) => (
               <li key={i} className="flex items-center gap-2">
                 <span dir="auto" className="w-1/3 truncate text-xs text-muted">{o || `Option ${i + 1}`}</span>
-                <input dir="auto" className="input py-1" value={optionsTr[i] ?? ''} onChange={(e) => {
+                <input data-field={`tropt-${i}`} dir="auto" className="input py-1" value={optionsTr[i] ?? ''} onChange={(e) => {
                   const next = [...optionsTr];
                   next[i] = e.target.value;
                   setOptionsTr(next);
@@ -370,7 +436,7 @@ function QuestionForm({ examId, initial, onDone, translateReady }: { examId: num
             const opts = kept.map((i) => shown[i]);
             const right = correct.map((c) => kept.indexOf(c)).filter((i) => i >= 0);
             const tr = promptTr.trim() ? { promptTr, optionsTr: kept.map((i) => optionsTr[i] ?? '') } : {};
-            run(() => saveQuestion(examId, initial?.id ?? null, { kind, prompt, options: opts, correct: right, marks, ...tr }), onDone);
+            run(() => saveQuestion(examId, initial?.id ?? null, { kind, prompt, options: opts, correct: right, marks, style, ...tr }), onDone);
           }}
         >
           {pending ? 'Saving…' : 'Save question'}

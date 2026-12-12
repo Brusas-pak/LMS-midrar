@@ -6,6 +6,7 @@ import { requireUser } from '@/lib/auth';
 import { openableActivity } from '@/lib/access';
 import { attemptsOf, closeExpired, examWindow, getExam, gradeAttempt, questionsOf, type Attempt } from '@/lib/exam';
 import type { ActionResult } from './courses';
+import { cleanStyle, type QuestionStyle } from '@/components/RichText';
 import { languageOf, translateConfigured, translateQuestion } from '@/lib/translate';
 
 const cleanTitle = (t: string) => {
@@ -103,6 +104,7 @@ export type QuestionInput = {
   kind: 'single' | 'multi' | 'truefalse'; prompt: string; options: string[]; correct: number[]; marks: number;
   /** The other language (optional): same options in the same order. */
   promptTr?: string; optionsTr?: string[];
+  style?: QuestionStyle;
 };
 
 const TF = { en: ['True', 'False'], ur: ['صحیح', 'غلط'] };
@@ -129,7 +131,7 @@ function checkQuestion(q: QuestionInput) {
     if (optionsTr.length !== options.length || optionsTr.some((o) => !o || o.length > 500))
       return { error: 'Translate every option too (or clear the translation).' } as const;
   }
-  return { v: { kind, prompt, options, correct, marks, promptTr: promptTr || null, optionsTr } } as const;
+  return { v: { kind, prompt, options, correct, marks, promptTr: promptTr || null, optionsTr, style: cleanStyle(q.style) } } as const;
 }
 
 /** Questions are locked once anyone has started, so a mark already given cannot change under a student. */
@@ -147,16 +149,16 @@ export async function saveQuestion(examId: number, questionId: number | null, q:
   let id = questionId;
   if (questionId === null) {
     const row = await queryOne<{ id: string }>(
-      `INSERT INTO exam_questions (activity_id, kind, prompt, options, correct, marks, prompt_tr, options_tr, sort)
-       VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, $7, $8::jsonb, COALESCE((SELECT MAX(sort) + 1 FROM exam_questions WHERE activity_id = $1), 0)) RETURNING id`,
-      [examId, v.kind, v.prompt, JSON.stringify(v.options), JSON.stringify(v.correct), v.marks, v.promptTr, v.optionsTr ? JSON.stringify(v.optionsTr) : null]
+      `INSERT INTO exam_questions (activity_id, kind, prompt, options, correct, marks, prompt_tr, options_tr, style, sort)
+       VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, $7, $8::jsonb, $9::jsonb, COALESCE((SELECT MAX(sort) + 1 FROM exam_questions WHERE activity_id = $1), 0)) RETURNING id`,
+      [examId, v.kind, v.prompt, JSON.stringify(v.options), JSON.stringify(v.correct), v.marks, v.promptTr, v.optionsTr ? JSON.stringify(v.optionsTr) : null, JSON.stringify(v.style)]
     );
     id = Number(row!.id);
   } else {
     const row = await queryOne(
-      `UPDATE exam_questions SET kind = $3, prompt = $4, options = $5::jsonb, correct = $6::jsonb, marks = $7, prompt_tr = $8, options_tr = $9::jsonb
+      `UPDATE exam_questions SET kind = $3, prompt = $4, options = $5::jsonb, correct = $6::jsonb, marks = $7, prompt_tr = $8, options_tr = $9::jsonb, style = $10::jsonb
         WHERE id = $1 AND activity_id = $2 AND NOT archived RETURNING id`,
-      [questionId, examId, v.kind, v.prompt, JSON.stringify(v.options), JSON.stringify(v.correct), v.marks, v.promptTr, v.optionsTr ? JSON.stringify(v.optionsTr) : null]
+      [questionId, examId, v.kind, v.prompt, JSON.stringify(v.options), JSON.stringify(v.correct), v.marks, v.promptTr, v.optionsTr ? JSON.stringify(v.optionsTr) : null, JSON.stringify(v.style)]
     );
     if (!row) return { ok: false, error: 'Question not found.' };
   }

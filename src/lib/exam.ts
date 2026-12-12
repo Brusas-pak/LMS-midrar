@@ -39,6 +39,7 @@ export type Question = {
   marks: number;
   prompt_tr: string | null;
   options_tr: string[] | null;
+  style: { size?: string; dir?: string } | null;
 };
 
 export const getExam = (activityId: number) =>
@@ -53,7 +54,7 @@ export function examWindow(e: Pick<Exam, 'opens_at' | 'closes_at'>, now = Date.n
 
 export const questionsOf = (activityId: number) =>
   query<Question>(
-    'SELECT id, kind, prompt, options, correct, marks, prompt_tr, options_tr FROM exam_questions WHERE activity_id = $1 AND NOT archived ORDER BY sort, id',
+    'SELECT id, kind, prompt, options, correct, marks, prompt_tr, options_tr, style FROM exam_questions WHERE activity_id = $1 AND NOT archived ORDER BY sort, id',
     [activityId]
   );
 

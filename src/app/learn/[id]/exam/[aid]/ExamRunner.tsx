@@ -1,11 +1,12 @@
 'use client';
+import { RichText, SIZE_CLASS, type QuestionStyle } from '@/components/RichText';
 
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, Clock } from 'lucide-react';
 import { saveAnswer, startAttempt, submitAttempt } from '@/app/actions/exams';
 
-type Q = { id: number; kind: 'single' | 'multi' | 'truefalse'; prompt: string; options: string[]; marks: number; promptTr: string | null; optionsTr: string[] | null };
+type Q = { id: number; kind: 'single' | 'multi' | 'truefalse'; prompt: string; options: string[]; marks: number; promptTr: string | null; optionsTr: string[] | null; style: QuestionStyle };
 
 export function StartButton({ examId, label }: { examId: number; label: string }) {
   const router = useRouter();
@@ -116,12 +117,12 @@ export function ExamRunner({
             <li key={q.id} className="card p-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p dir="auto" className="whitespace-pre-line font-medium">
-                    <span className="mr-1 text-muted">{n + 1}.</span> {q.prompt}
+                  <p dir={q.style.dir} className={`whitespace-pre-line font-medium ${SIZE_CLASS[q.style.size]}`}>
+                    <span className="me-1 text-muted">{n + 1}.</span> <RichText text={q.prompt} />
                   </p>
                   {q.promptTr && (
                     <p dir="auto" className="mt-1 whitespace-pre-line text-sm leading-relaxed text-muted">
-                      {q.promptTr}
+                      <RichText text={q.promptTr} />
                     </p>
                   )}
                 </div>
@@ -138,7 +139,8 @@ export function ExamRunner({
                       <button
                         type="button"
                         onClick={() => pick(q, i)}
-                        className={`flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm transition ${
+                        dir={q.style.dir}
+                        className={`flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-start text-sm transition ${
                           on ? 'border-brand bg-brand-soft font-semibold' : 'border-line hover:border-brand/50'
                         }`}
                       >
@@ -150,10 +152,12 @@ export function ExamRunner({
                           {on && <Check size={12} />}
                         </span>
                         <span className="min-w-0">
-                          <span dir="auto" className="block">{o}</span>
+                          <span dir="auto" className="block">
+                            <RichText text={o} />
+                          </span>
                           {q.optionsTr?.[i] && (
                             <span dir="auto" className="block text-[0.95em] font-normal text-muted">
-                              {q.optionsTr[i]}
+                              <RichText text={q.optionsTr[i]} />
                             </span>
                           )}
                         </span>

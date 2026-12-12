@@ -13,13 +13,13 @@
   --color-muted: #6b6560;
   --color-line: #e7e2dc;
   --color-paper: #f6f4f1;
-  --font-sans: var(--font-jakarta);
+  --font-sans: var(--font-jakarta), var(--font-urdu), 'Sakkal Majalla', system-ui, sans-serif;
 }
 
 body {
   background: var(--color-paper);
   color: var(--color-ink);
-  font-family: var(--font-jakarta), system-ui, sans-serif;
+  font-family: var(--font-jakarta), var(--font-urdu), 'Sakkal Majalla', system-ui, sans-serif;
 }
 
 @utility btn {
@@ -60,4 +60,11 @@ body {
 }
 @media (prefers-reduced-motion: reduce) {
   .rise, .live-dot { animation: none; }
+}
+
+/* Urdu runs inside exam text: Amiri reads small next to Latin, so give it room. */
+.urdu {
+  font-family: var(--font-urdu), 'Sakkal Majalla', serif;
+  font-size: 1.2em;
+  line-height: 1.9;
 }
