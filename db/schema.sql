@@ -131,7 +131,7 @@ CREATE TABLE IF NOT EXISTS watch_progress (
 -- Item types grow over time; replace the type rule so old databases pick up new kinds.
 ALTER TABLE activities DROP CONSTRAINT IF EXISTS activities_kind_check;
 ALTER TABLE activities ADD CONSTRAINT activities_kind_check
-  CHECK (kind IN ('pdf', 'image', 'video', 'audio', 'document', 'link', 'live'));
+  CHECK (kind IN ('pdf', 'image', 'video', 'audio', 'document', 'link', 'live', 'exam'));
 
 -- A live Zoom class is an item (kind 'live') in a section.
 CREATE TABLE IF NOT EXISTS live_classes (
@@ -172,6 +172,53 @@ CREATE TABLE IF NOT EXISTS initiatives (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- An exam is an item (kind 'exam') in a section. The server alone decides when it opens and when time is up.
+CREATE TABLE IF NOT EXISTS exams (
+  activity_id  bigint PRIMARY KEY REFERENCES activities(id),
+  opens_at     timestamptz NOT NULL,
+  closes_at    timestamptz NOT NULL,
+  duration_min integer     NOT NULL CHECK (duration_min BETWEEN 1 AND 600),
+  pass_percent integer     NOT NULL DEFAULT 50 CHECK (pass_percent BETWEEN 0 AND 100),
+  max_attempts integer     NOT NULL DEFAULT 1 CHECK (max_attempts BETWEEN 1 AND 10),
+  show_answers boolean     NOT NULL DEFAULT false,
+  shuffle      boolean     NOT NULL DEFAULT true,
+  CHECK (closes_at > opens_at)
+);
+
+-- Questions: 'single' (one right option), 'multi' (all right options must be picked), 'truefalse'.
+-- options is a JSON array of strings; correct is a JSON array of option indexes. correct never leaves the server.
+CREATE TABLE IF NOT EXISTS exam_questions (
+  id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  activity_id bigint      NOT NULL REFERENCES activities(id),
+  kind        text        NOT NULL CHECK (kind IN ('single', 'multi', 'truefalse')),
+  prompt      text        NOT NULL,
+  options     jsonb       NOT NULL,
+  correct     jsonb       NOT NULL,
+  marks       integer     NOT NULL DEFAULT 1 CHECK (marks BETWEEN 1 AND 100),
+  sort        integer     NOT NULL DEFAULT 0,
+  archived    boolean     NOT NULL DEFAULT false,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS exam_questions_activity_idx ON exam_questions(activity_id);
+
+-- One row per attempt. deadline is fixed by the server at start: the earlier of start + duration and closes_at.
+CREATE TABLE IF NOT EXISTS exam_attempts (
+  id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id      bigint      NOT NULL REFERENCES users(id),
+  activity_id  bigint      NOT NULL REFERENCES activities(id),
+  attempt_no   integer     NOT NULL,
+  started_at   timestamptz NOT NULL DEFAULT now(),
+  deadline     timestamptz NOT NULL,
+  submitted_at timestamptz,
+  auto_closed  boolean     NOT NULL DEFAULT false,
+  answers      jsonb       NOT NULL DEFAULT '{}'::jsonb,
+  question_ids jsonb       NOT NULL DEFAULT '[]'::jsonb,
+  score        integer,
+  total        integer,
+  UNIQUE (user_id, activity_id, attempt_no)
+);
+CREATE INDEX IF NOT EXISTS exam_attempts_activity_idx ON exam_attempts(activity_id, user_id);
+
 -- The database itself refuses hard deletes on real data (sessions may still be deleted).
 CREATE OR REPLACE FUNCTION forbid_delete() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
@@ -190,6 +237,9 @@ CREATE OR REPLACE TRIGGER watch_progress_no_delete BEFORE DELETE ON watch_progre
 CREATE OR REPLACE TRIGGER live_classes_no_delete    BEFORE DELETE ON live_classes    FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 CREATE OR REPLACE TRIGGER live_attendance_no_delete BEFORE DELETE ON live_attendance FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 CREATE OR REPLACE TRIGGER initiatives_no_delete     BEFORE DELETE ON initiatives     FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+CREATE OR REPLACE TRIGGER exams_no_delete           BEFORE DELETE ON exams           FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+CREATE OR REPLACE TRIGGER exam_questions_no_delete  BEFORE DELETE ON exam_questions  FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+CREATE OR REPLACE TRIGGER exam_attempts_no_delete   BEFORE DELETE ON exam_attempts   FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 
 CREATE TABLE IF NOT EXISTS audit_log (
   id        bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

@@ -63,7 +63,7 @@ async function Overview() {
   ];
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="mx-auto max-w-[1680px]">
       <div className="rise">
         <p className="text-sm text-muted">Assalam u alaikum, {user.name.split(' ')[0]}</p>
         <h1 className="text-2xl font-bold tracking-tight">Overview</h1>
@@ -86,7 +86,7 @@ async function Overview() {
         ))}
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
         <section className="card rise overflow-hidden" style={{ animationDelay: '200ms' }}>
           <div className="flex items-center justify-between border-b border-line px-5 py-4">
             <h2 className="font-bold tracking-tight">Live classes this week</h2>

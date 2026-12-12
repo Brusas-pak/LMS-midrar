@@ -1,0 +1,82 @@
+import { Suspense } from 'react';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { ChevronLeft } from 'lucide-react';
+import { requireUser } from '@/lib/auth';
+import { query, queryOne } from '@/lib/db';
+import { examWindow, formatExamTime, getExam, questionsOf, toPkInput } from '@/lib/exam';
+import { ExamEditor } from './ExamEditor';
+
+export const metadata = { title: 'Exam' };
+
+async function Content({ params }: PageProps<'/admin/exams/[id]'>) {
+  const user = await requireUser('admin', 'trainer');
+  const id = Number((await params).id);
+  if (!Number.isInteger(id)) notFound();
+  const item = await queryOne<{ title: string; visible: boolean; batch_id: string; batch: string; subject: string }>(
+    `SELECT a.title, a.visible, s.batch_id, b.title AS batch, s.title AS subject
+       FROM activities a JOIN sections x ON x.id = a.section_id JOIN subjects s ON s.id = x.subject_id JOIN batches b ON b.id = s.batch_id
+      WHERE a.id = $1 AND a.kind = 'exam' AND NOT a.archived`,
+    [id]
+  );
+  const exam = item ? await getExam(id) : null;
+  if (!item || !exam) notFound();
+  const questions = await questionsOf(id);
+  const results = await query<{ name: string; email: string; attempt_no: number; started_at: Date; submitted_at: Date | null; score: number | null; total: number | null; auto_closed: boolean }>(
+    `SELECT u.name, u.email, t.attempt_no, t.started_at, t.submitted_at, t.score, t.total, t.auto_closed
+       FROM exam_attempts t JOIN users u ON u.id = t.user_id WHERE t.activity_id = $1 ORDER BY t.started_at DESC LIMIT 500`,
+    [id]
+  );
+  const win = examWindow(exam);
+
+  return (
+    <>
+      <Link href={`/admin/batches/${item.batch_id}`} className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
+        <ChevronLeft size={16} /> {item.batch} · {item.subject}
+      </Link>
+      <div className="mb-5 flex flex-wrap items-center gap-3">
+        <h1 className="text-2xl font-bold tracking-tight">{item.title}</h1>
+        <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${win === 'open' ? 'bg-emerald-50 text-emerald-700' : win === 'before' ? 'bg-blue-50 text-blue-700' : 'bg-paper text-muted'}`}>
+          {win === 'open' ? 'Open now' : win === 'before' ? `Opens ${formatExamTime(exam.opens_at)}` : 'Closed'}
+        </span>
+        {!item.visible && <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">Hidden from students</span>}
+      </div>
+      <ExamEditor
+        examId={id}
+        canEdit={user.role === 'admin'}
+        locked={results.length > 0}
+        settings={{
+          opens: toPkInput(exam.opens_at),
+          closes: toPkInput(exam.closes_at),
+          durationMin: exam.duration_min,
+          passPercent: exam.pass_percent,
+          maxAttempts: exam.max_attempts,
+          showAnswers: exam.show_answers,
+          shuffle: exam.shuffle,
+        }}
+        questions={questions.map((q) => ({ id: Number(q.id), kind: q.kind, prompt: q.prompt, options: q.options, correct: q.correct, marks: q.marks }))}
+        results={results.map((r) => ({
+          name: r.name,
+          email: r.email,
+          attempt: r.attempt_no,
+          started: formatExamTime(r.started_at),
+          submitted: r.submitted_at ? formatExamTime(r.submitted_at) : null,
+          score: r.score,
+          total: r.total,
+          auto: r.auto_closed,
+          passed: r.score !== null && r.total ? (r.score / r.total) * 100 >= exam.pass_percent : null,
+        }))}
+      />
+    </>
+  );
+}
+
+export default function ExamPage(props: PageProps<'/admin/exams/[id]'>) {
+  return (
+    <div className="mx-auto max-w-[1680px]">
+      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+        <Content {...props} />
+      </Suspense>
+    </div>
+  );
+}

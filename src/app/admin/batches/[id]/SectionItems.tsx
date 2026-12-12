@@ -2,7 +2,8 @@
 
 import { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Archive, ArrowDown, ArrowUp, Check, Download, Eye, EyeOff, Link2, Pencil, Upload, Video, X } from 'lucide-react';
+import { Archive, ArrowDown, ArrowUp, Check, ClipboardCheck, Download, Eye, EyeOff, Link2, Pencil, Upload, Video, X } from 'lucide-react';
+import { createExam } from '@/app/actions/exams';
 import { addLink, archiveActivity, moveActivity, renameActivity, scheduleLiveClass, setActivityFlag } from '@/app/actions/content';
 import type { ActionResult } from '@/app/actions/courses';
 import { IconBtn } from '@/components/tree';
@@ -60,7 +61,7 @@ function Row({ item, canEdit, first, last }: { item: Item; canEdit: boolean; fir
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(item.title);
   const { pending, error, run } = useRun();
-  const href = item.kind === 'link' ? item.url! : item.kind === 'live' ? `/api/live/${item.id}/start` : `/api/files/${item.id}`;
+  const href = item.kind === 'link' ? item.url! : item.kind === 'live' ? `/api/live/${item.id}/start` : item.kind === 'exam' ? `/admin/exams/${item.id}` : `/api/files/${item.id}`;
 
   return (
     <li className={`group px-4 py-2.5 ${item.visible ? '' : 'bg-paper/60'}`}>
@@ -87,14 +88,15 @@ function Row({ item, canEdit, first, last }: { item: Item; canEdit: boolean; fir
             </IconBtn>
           </div>
         ) : (
-          <a href={href} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 hover:text-brand-dark">
+          <a href={href} target={item.kind === 'exam' ? undefined : '_blank'} rel="noopener noreferrer" className="min-w-0 flex-1 hover:text-brand-dark">
             <span className="block truncate text-sm font-medium">{item.title}</span>
             <span className="text-xs text-muted">
               {KIND_LABEL[item.kind]}
               {item.live && ` · ${item.live.when} · ${item.live.minutes} min · ${item.live.attended} joined · click to start in Zoom`}
               {item.size ? ` · ${formatSize(item.size)}` : ''}
               {!item.visible && ' · hidden from students'}
-              {item.allowDownload && item.kind !== 'link' && item.kind !== 'live' && ' · download on'}
+              {item.kind === 'exam' && ' · open to add questions, times and see results'}
+              {item.allowDownload && item.kind !== 'link' && item.kind !== 'live' && item.kind !== 'exam' && ' · download on'}
             </span>
           </a>
         )}
@@ -122,7 +124,7 @@ function Row({ item, canEdit, first, last }: { item: Item; canEdit: boolean; fir
                 <Video size={14} />
               </a>
             )}
-            {item.kind !== 'link' && item.kind !== 'live' && (
+            {item.kind !== 'link' && item.kind !== 'live' && item.kind !== 'exam' && (
               <IconBtn
                 label={item.allowDownload ? 'Stop downloads' : 'Allow downloads'}
                 onClick={() => run(() => setActivityFlag(item.id, 'allow_download', !item.allowDownload))}
@@ -164,6 +166,8 @@ function AddBar({ sectionId, zoomReady }: { sectionId: number; zoomReady: boolea
   const [liveTitle, setLiveTitle] = useState('');
   const [liveWhen, setLiveWhen] = useState('');
   const [liveMin, setLiveMin] = useState('60');
+  const [examOpen, setExamOpen] = useState(false);
+  const [exam, setExam] = useState({ title: '', opens: '', closes: '', minutes: '30' });
   const { pending, error, run } = useRun();
 
   const uploadOne = (file: File, index: number) =>
@@ -223,7 +227,51 @@ function AddBar({ sectionId, zoomReady }: { sectionId: number; zoomReady: boolea
         </ul>
       )}
 
-      {liveOpen ? (
+      {examOpen ? (
+        <div className="space-y-2">
+          <input className="input py-1.5" placeholder="Exam title, e.g. Hadith-III midterm" value={exam.title} onChange={(e) => setExam({ ...exam, title: e.target.value })} />
+          <div className="flex flex-wrap gap-2">
+            <label className="text-xs text-muted">
+              Opens (Pakistan)
+              <input type="datetime-local" className="input py-1.5" value={exam.opens} onChange={(e) => setExam({ ...exam, opens: e.target.value })} />
+            </label>
+            <label className="text-xs text-muted">
+              Closes
+              <input type="datetime-local" className="input py-1.5" value={exam.closes} onChange={(e) => setExam({ ...exam, closes: e.target.value })} />
+            </label>
+            <label className="text-xs text-muted">
+              Minutes
+              <input type="number" min={1} max={600} className="input w-24 py-1.5" value={exam.minutes} onChange={(e) => setExam({ ...exam, minutes: e.target.value })} />
+            </label>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className="btn-primary py-1.5"
+              disabled={pending}
+              onClick={() =>
+                run(
+                  async () => {
+                    const r = await createExam(sectionId, exam.title, {
+                      opens: exam.opens, closes: exam.closes, durationMin: Number(exam.minutes), passPercent: 50, maxAttempts: 1, showAnswers: false, shuffle: true,
+                    });
+                    if (r.ok && r.id) router.push(`/admin/exams/${r.id}`);
+                    return r;
+                  },
+                  () => setExamOpen(false)
+                )
+              }
+            >
+              Create exam
+            </button>
+            <button type="button" className="btn-ghost py-1.5" onClick={() => setExamOpen(false)}>
+              Cancel
+            </button>
+          </div>
+          <p className="text-xs text-muted">It stays hidden from students until you add questions and press the eye button.</p>
+          {error && <p className="text-xs text-red-600">{error}</p>}
+        </div>
+      ) : liveOpen ? (
         <div className="space-y-2">
           <input className="input py-1.5" placeholder="Class title, e.g. Lecture 5" value={liveTitle} onChange={(e) => setLiveTitle(e.target.value)} />
           <div className="flex flex-wrap gap-2">
@@ -303,6 +351,9 @@ function AddBar({ sectionId, zoomReady }: { sectionId: number; zoomReady: boolea
               <Video size={15} /> Live class
             </button>
           )}
+          <button type="button" onClick={() => setExamOpen(true)} className="flex items-center gap-1 text-muted hover:text-brand-dark">
+            <ClipboardCheck size={15} /> Exam
+          </button>
           <span className="text-xs text-muted">PDF, images, video, audio, Word/PowerPoint/Excel · up to 1 GB</span>
         </div>
       )}

@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { CheckCircle2, ChevronLeft, Download, ExternalLink, FileText, PlayCircle, Video } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, ClipboardCheck, Download, ExternalLink, FileText, PlayCircle, Video } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
 import { openableBatch } from '@/lib/access';
 import { query } from '@/lib/db';
@@ -26,12 +26,18 @@ type Row = {
   start_at: Date | string | null;
   duration_min: number | null;
   zoom_meeting_id: string | null;
+  opens_at: Date | string | null;
+  closes_at: Date | string | null;
+  exam_minutes: number | null;
+  best: number | null;
+  best_total: number | null;
 };
 
 const TABS = [
   { key: 'live', short: 'Live', label: 'Live classes', icon: Video, kinds: ['live'] },
   { key: 'recordings', short: 'Videos', label: 'Recordings', icon: PlayCircle, kinds: ['video', 'audio'] },
   { key: 'files', short: 'Files', label: 'Notes & files', icon: FileText, kinds: ['pdf', 'image', 'document', 'link'] },
+  { key: 'exams', short: 'Exams', label: 'Exams', icon: ClipboardCheck, kinds: ['exam'] },
 ] as const;
 type TabKey = (typeof TABS)[number]['key'];
 
@@ -56,10 +62,14 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
   const items = sections.length
     ? await query<Row>(
         `SELECT a.id, a.section_id, a.kind, a.title, a.size_bytes, a.url, a.allow_download,
-                w.seconds_watched, w.duration_sec, w.completed, l.start_at, l.duration_min, l.zoom_meeting_id
+                w.seconds_watched, w.duration_sec, w.completed, l.start_at, l.duration_min, l.zoom_meeting_id,
+                e.opens_at, e.closes_at, e.duration_min AS exam_minutes,
+                (SELECT max(t.score) FROM exam_attempts t WHERE t.activity_id = a.id AND t.user_id = $2 AND t.submitted_at IS NOT NULL) AS best,
+                (SELECT max(t.total) FROM exam_attempts t WHERE t.activity_id = a.id AND t.user_id = $2 AND t.submitted_at IS NOT NULL) AS best_total
            FROM activities a
            LEFT JOIN watch_progress w ON w.activity_id = a.id AND w.user_id = $2
            LEFT JOIN live_classes l ON l.activity_id = a.id
+           LEFT JOIN exams e ON e.activity_id = a.id
           WHERE a.section_id = ANY($1::bigint[]) AND NOT a.archived AND a.visible
           ORDER BY a.sort, a.id`,
         [sections.map((s) => Number(s.id)), user.id]
@@ -160,7 +170,7 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
       <div key={`${current?.id}-${tab}`} className="mt-4 space-y-5">
         {list.length === 0 && (
           <div className="card rise p-8 text-center text-sm text-muted">
-            {tab === 'live' ? 'No live classes scheduled yet.' : tab === 'recordings' ? 'No recordings yet.' : 'No notes or files yet.'}
+            {tab === 'live' ? 'No live classes scheduled yet.' : tab === 'recordings' ? 'No recordings yet.' : tab === 'exams' ? 'No exams yet.' : 'No notes or files yet.'}
           </div>
         )}
         {tab === 'live' ? (
@@ -234,10 +244,21 @@ function LiveList({ batchId, rows }: { batchId: number; rows: { it: Row; state: 
   );
 }
 
+/** Exam timing as students see it (the server decides again when they press Start). */
+function examLabel(it: Row) {
+  if (!it.opens_at || !it.closes_at) return '';
+  const now = Date.now();
+  if (now < new Date(it.opens_at).getTime()) return `Opens ${formatClassTime(it.opens_at)}`;
+  if (now >= new Date(it.closes_at).getTime()) return 'Closed';
+  return `Open until ${formatClassTime(it.closes_at)}`;
+}
+
 function ItemRow({ batchId, it, index }: { batchId: number; it: Row; index: number }) {
   const playable = it.kind === 'video' || it.kind === 'audio';
-  const href = it.kind === 'link' ? it.url! : playable ? `/learn/${batchId}/watch/${it.id}` : `/api/files/${it.id}`;
-  const newTab = !playable;
+  const exam = it.kind === 'exam';
+  const href = it.kind === 'link' ? it.url! : playable ? `/learn/${batchId}/watch/${it.id}` : exam ? `/learn/${batchId}/exam/${it.id}` : `/api/files/${it.id}`;
+  const newTab = !playable && !exam;
+  const examState = exam ? examLabel(it) : '';
   const pct =
     playable && it.duration_sec ? Math.min(100, Math.round(((it.seconds_watched ?? 0) / it.duration_sec) * 100)) : null;
   return (
@@ -255,6 +276,7 @@ function ItemRow({ batchId, it, index }: { batchId: number; it: Row; index: numb
           <span className="text-xs text-muted">
             {KIND_LABEL[it.kind]}
             {it.size_bytes && !playable ? ` · ${formatSize(it.size_bytes)}` : ''}
+            {examState && ` · ${it.exam_minutes} min · ${examState}`}
           </span>
         </a>
         {playable &&
@@ -265,8 +287,13 @@ function ItemRow({ batchId, it, index }: { batchId: number; it: Row; index: numb
           ) : pct !== null && pct > 0 ? (
             <span className="shrink-0 text-xs font-semibold text-brand-dark">{pct}%</span>
           ) : null)}
+        {exam && it.best !== null && (
+          <span className="shrink-0 rounded-full bg-violet-50 px-2 py-0.5 text-xs font-semibold text-violet-700">
+            {it.best}/{it.best_total}
+          </span>
+        )}
         {it.kind === 'link' && <ExternalLink size={15} className="shrink-0 text-muted" />}
-        {it.allow_download && it.kind !== 'link' && (
+        {it.allow_download && it.kind !== 'link' && !exam && (
           <a
             href={`/api/files/${it.id}?download=1`}
             title="Download"

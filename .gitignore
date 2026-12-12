@@ -48,3 +48,6 @@ next-env.d.ts
 /Videos/
 /*.pdf
 /*.pptx
+
+# The user's own reference projects kept in this folder
+/Portals Ex/

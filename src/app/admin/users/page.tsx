@@ -22,7 +22,7 @@ async function Content({ searchParams }: PageProps<'/admin/users'>) {
   );
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="mx-auto max-w-[1680px]">
       <div className="mb-5">
         <h1 className="text-xl font-bold tracking-tight">Users</h1>
         <p className="text-sm text-muted">Admins, trainers and students. Accounts are disabled, never deleted.</p>

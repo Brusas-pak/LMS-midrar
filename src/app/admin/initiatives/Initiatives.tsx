@@ -39,7 +39,7 @@ export function Initiatives({ rows, canEdit }: { rows: Initiative[]; canEdit: bo
         </div>
       )}
 
-      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
         {rows.map((w, i) =>
           editing === w.id ? (
             <li key={w.id} className="sm:col-span-2 lg:col-span-3">

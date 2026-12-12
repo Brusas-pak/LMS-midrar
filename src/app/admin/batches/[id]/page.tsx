@@ -103,7 +103,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
   }));
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="mx-auto max-w-[1680px]">
       <Link href="/admin/courses" className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> Course Management
       </Link>
@@ -124,7 +124,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="card">
           {/* Subject tabs */}
           <div className="flex flex-wrap items-center gap-1 border-b border-line px-3 pt-3">
