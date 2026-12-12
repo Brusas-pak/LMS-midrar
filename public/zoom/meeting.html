@@ -10,6 +10,10 @@
     #msg { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #eee;
            text-align: center; padding: 24px; font-size: 15px; line-height: 1.5; z-index: 1; }
     #msg.hide { display: none; }
+    /* Students: no participant list (button, side panel or window) and no annotate tools. */
+    body.student [aria-label*="participants" i], body.student [aria-label*="Participants Settings" i],
+    body.student .participants-section-container, body.student #wc-container-right .participants-wrapper__inner,
+    body.student [aria-label*="annotat" i], body.student [class*="annotation-tool" i] { display: none !important; }
     #wm { position: fixed; z-index: 2147483647; pointer-events: none; color: rgba(255,255,255,.28);
           font-size: 13px; font-weight: 600; transition: top 1s, left 1s; display: none; }
   </style>
@@ -53,6 +57,7 @@
       .then(function (r) { return r.json(); })
       .then(function (c) {
         if (!c.ok) return say(c.error || 'You cannot join this class.');
+        if (!c.host) document.body.classList.add('student');
         ZoomMtg.preLoadWasm();
         ZoomMtg.prepareWebSDK();
         ZoomMtg.i18n.load('en-US');
@@ -62,9 +67,9 @@
           disableCORP: !window.crossOriginIsolated,
           disableInvite: true,
           disableRecord: !c.host,
-          // Students: no chat box, no screen share, no Q&A. The Zoom account settings enforce the rest
-          // (mute on entry, no self-unmute / rename / recording requests).
-          isSupportChat: c.host,
+          // Students: chat stays (to host / co-host only, set in the Zoom account), no screen share, no Q&A.
+          // The Zoom account settings enforce the rest (mute on entry, no self-unmute / video / rename / files / annotation / recording requests).
+          isSupportChat: true,
           screenShare: c.host,
           isSupportQA: false,
           isSupportPolling: c.host,
