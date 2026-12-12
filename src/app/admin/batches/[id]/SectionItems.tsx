@@ -2,8 +2,8 @@
 
 import { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Archive, ArrowDown, ArrowUp, Check, Download, Eye, EyeOff, Link2, Pencil, Upload, X } from 'lucide-react';
-import { addLink, archiveActivity, moveActivity, renameActivity, setActivityFlag } from '@/app/actions/content';
+import { Archive, ArrowDown, ArrowUp, Check, Download, Eye, EyeOff, Link2, Pencil, Upload, Video, X } from 'lucide-react';
+import { addLink, archiveActivity, moveActivity, renameActivity, scheduleLiveClass, setActivityFlag } from '@/app/actions/content';
 import type { ActionResult } from '@/app/actions/courses';
 import { IconBtn } from '@/components/tree';
 import { KindIcon, KIND_LABEL, formatSize } from '@/components/kinds';
@@ -16,9 +16,20 @@ export type Item = {
   url: string | null;
   visible: boolean;
   allowDownload: boolean;
+  live?: { when: string; minutes: number; attended: number; batchId: number };
 };
 
-export function SectionItems({ sectionId, items, canEdit }: { sectionId: number; items: Item[]; canEdit: boolean }) {
+export function SectionItems({
+  sectionId,
+  items,
+  canEdit,
+  zoomReady,
+}: {
+  sectionId: number;
+  items: Item[];
+  canEdit: boolean;
+  zoomReady: boolean;
+}) {
   return (
     <div className="border-t border-line">
       {items.length === 0 && <p className="px-4 py-3 text-xs text-muted">No content yet.</p>}
@@ -27,7 +38,7 @@ export function SectionItems({ sectionId, items, canEdit }: { sectionId: number;
           <Row key={it.id} item={it} canEdit={canEdit} first={i === 0} last={i === items.length - 1} />
         ))}
       </ul>
-      {canEdit && <AddBar sectionId={sectionId} />}
+      {canEdit && <AddBar sectionId={sectionId} zoomReady={zoomReady} />}
     </div>
   );
 }
@@ -49,7 +60,7 @@ function Row({ item, canEdit, first, last }: { item: Item; canEdit: boolean; fir
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(item.title);
   const { pending, error, run } = useRun();
-  const href = item.kind === 'link' ? item.url! : `/api/files/${item.id}`;
+  const href = item.kind === 'link' ? item.url! : item.kind === 'live' ? `/api/live/${item.id}/start` : `/api/files/${item.id}`;
 
   return (
     <li className={`group px-4 py-2.5 ${item.visible ? '' : 'bg-paper/60'}`}>
@@ -80,9 +91,10 @@ function Row({ item, canEdit, first, last }: { item: Item; canEdit: boolean; fir
             <span className="block truncate text-sm font-medium">{item.title}</span>
             <span className="text-xs text-muted">
               {KIND_LABEL[item.kind]}
+              {item.live && ` · ${item.live.when} · ${item.live.minutes} min · ${item.live.attended} joined · click to start in Zoom`}
               {item.size ? ` · ${formatSize(item.size)}` : ''}
               {!item.visible && ' · hidden from students'}
-              {item.allowDownload && item.kind !== 'link' && ' · download on'}
+              {item.allowDownload && item.kind !== 'link' && item.kind !== 'live' && ' · download on'}
             </span>
           </a>
         )}
@@ -101,7 +113,16 @@ function Row({ item, canEdit, first, last }: { item: Item; canEdit: boolean; fir
             >
               {item.visible ? <Eye size={14} /> : <EyeOff size={14} />}
             </IconBtn>
-            {item.kind !== 'link' && (
+            {item.live && (
+              <a
+                href={`/learn/${item.live.batchId}/live/${item.id}`}
+                title="Open the class inside the site"
+                className="rounded-lg p-1.5 text-muted hover:bg-paper hover:text-brand-dark"
+              >
+                <Video size={14} />
+              </a>
+            )}
+            {item.kind !== 'link' && item.kind !== 'live' && (
               <IconBtn
                 label={item.allowDownload ? 'Stop downloads' : 'Allow downloads'}
                 onClick={() => run(() => setActivityFlag(item.id, 'allow_download', !item.allowDownload))}
@@ -132,13 +153,17 @@ function Row({ item, canEdit, first, last }: { item: Item; canEdit: boolean; fir
 
 type Upload = { name: string; percent: number; error?: string };
 
-function AddBar({ sectionId }: { sectionId: number }) {
+function AddBar({ sectionId, zoomReady }: { sectionId: number; zoomReady: boolean }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkTitle, setLinkTitle] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
+  const [liveOpen, setLiveOpen] = useState(false);
+  const [liveTitle, setLiveTitle] = useState('');
+  const [liveWhen, setLiveWhen] = useState('');
+  const [liveMin, setLiveMin] = useState('60');
   const { pending, error, run } = useRun();
 
   const uploadOne = (file: File, index: number) =>
@@ -198,7 +223,41 @@ function AddBar({ sectionId }: { sectionId: number }) {
         </ul>
       )}
 
-      {linkOpen ? (
+      {liveOpen ? (
+        <div className="space-y-2">
+          <input className="input py-1.5" placeholder="Class title, e.g. Lecture 5" value={liveTitle} onChange={(e) => setLiveTitle(e.target.value)} />
+          <div className="flex flex-wrap gap-2">
+            <label className="text-xs text-muted">
+              Date and time (Pakistan)
+              <input type="datetime-local" className="input py-1.5" value={liveWhen} onChange={(e) => setLiveWhen(e.target.value)} />
+            </label>
+            <label className="text-xs text-muted">
+              Length (minutes)
+              <input type="number" min={10} max={600} className="input w-28 py-1.5" value={liveMin} onChange={(e) => setLiveMin(e.target.value)} />
+            </label>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className="btn-primary py-1.5"
+              disabled={pending}
+              onClick={() =>
+                run(() => scheduleLiveClass(sectionId, liveTitle, liveWhen, Number(liveMin)), () => {
+                  setLiveTitle('');
+                  setLiveWhen('');
+                  setLiveOpen(false);
+                })
+              }
+            >
+              {pending ? 'Creating in Zoom…' : 'Schedule class'}
+            </button>
+            <button type="button" className="btn-ghost py-1.5" onClick={() => setLiveOpen(false)}>
+              Cancel
+            </button>
+          </div>
+          {error && <p className="text-xs text-red-600">{error}</p>}
+        </div>
+      ) : linkOpen ? (
         <div className="space-y-2">
           <input className="input py-1.5" placeholder="Link title" value={linkTitle} onChange={(e) => setLinkTitle(e.target.value)} />
           <input className="input py-1.5" placeholder="https://…" value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} />
@@ -239,6 +298,11 @@ function AddBar({ sectionId }: { sectionId: number }) {
           <button type="button" onClick={() => setLinkOpen(true)} className="flex items-center gap-1 text-muted hover:text-brand-dark">
             <Link2 size={15} /> Add link
           </button>
+          {zoomReady && (
+            <button type="button" onClick={() => setLiveOpen(true)} className="flex items-center gap-1 text-muted hover:text-brand-dark">
+              <Video size={15} /> Live class
+            </button>
+          )}
           <span className="text-xs text-muted">PDF, images, video, audio, Word/PowerPoint/Excel · up to 1 GB</span>
         </div>
       )}

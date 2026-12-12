@@ -1,0 +1,35 @@
+import { getCurrentUser } from '@/lib/auth';
+import { openableActivity } from '@/lib/access';
+import { getLiveClass, liveState } from '@/lib/live';
+import { sdkSignature, zoomConfigured } from '@/lib/zoom';
+
+/** Everything the in-page Zoom client needs to join, for a user allowed to open this class now. */
+export async function POST(_request: Request, ctx: RouteContext<'/api/live/[id]/join'>) {
+  const user = await getCurrentUser();
+  if (!user) return Response.json({ ok: false, error: 'Sign in first.' }, { status: 401 });
+  const id = Number((await ctx.params).id);
+  const item = await openableActivity(user, id);
+  const live = item?.kind === 'live' ? await getLiveClass(id) : null;
+  if (!live) return Response.json({ ok: false, error: 'Class not found.' }, { status: 404 });
+  if (!zoomConfigured()) return Response.json({ ok: false, error: 'Zoom is not set up yet.' }, { status: 503 });
+
+  const state = liveState(live.start_at, live.duration_min);
+  if (user.role === 'student' && state !== 'open') {
+    const error = state === 'upcoming' ? 'The class has not opened yet. Join opens 15 minutes before.' : 'This class has ended.';
+    return Response.json({ ok: false, error }, { status: 403 });
+  }
+
+  return Response.json(
+    {
+      ok: true,
+      signature: sdkSignature(live.zoom_meeting_id, 0),
+      sdkKey: (process.env.ZOOM_SDK_CLIENT_ID || '').trim(),
+      meetingNumber: live.zoom_meeting_id,
+      passWord: live.zoom_passcode,
+      userName: user.name,
+      userEmail: user.email,
+      track: user.role === 'student',
+    },
+    { headers: { 'Cache-Control': 'private, no-store' } }
+  );
+}

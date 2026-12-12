@@ -159,3 +159,50 @@ export async function setEnrollmentStatus(id: number, status: 'allowed' | 'block
   revalidatePath('/dashboard');
   return { ok: true };
 }
+
+// ── Live Zoom classes ────────────────────────────────────────────────────────
+
+/** Schedules a Zoom meeting and adds it as a 'live' item in the section. `when` is Pakistan time from a datetime-local input. */
+export async function scheduleLiveClass(sectionId: number, title: string, when: string, durationMin: number): Promise<ActionResult> {
+  const admin = await requireUser('admin');
+  const { zoomConfigured, createMeeting } = await import('@/lib/zoom');
+  if (!zoomConfigured()) return { ok: false, error: 'Zoom keys are not set on the server yet.' };
+  const t = cleanTitle(title);
+  if (!t) return { ok: false, error: 'Write a title (up to 150 characters).' };
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(when || ''))) return { ok: false, error: 'Pick the date and time.' };
+  const start = new Date(`${when}:00+05:00`);
+  if (Number.isNaN(start.getTime())) return { ok: false, error: 'Pick the date and time.' };
+  if (start.getTime() < Date.now() - 10 * 60_000) return { ok: false, error: 'That time has already passed.' };
+  const dur = Math.round(Number(durationMin));
+  if (!Number.isFinite(dur) || dur < 10 || dur > 600) return { ok: false, error: 'Length must be 10 to 600 minutes.' };
+
+  const section = await queryOne<{ batch_id: string }>(
+    'SELECT s.batch_id FROM sections x JOIN subjects s ON s.id = x.subject_id WHERE x.id = $1 AND NOT x.archived',
+    [sectionId]
+  );
+  if (!section) return { ok: false, error: 'Section not found.' };
+
+  let meeting;
+  try {
+    meeting = await createMeeting(t, start.toISOString().replace(/\.\d{3}Z$/, 'Z'), dur);
+  } catch (e) {
+    console.error(e);
+    return { ok: false, error: 'Zoom did not accept the class. Check the Zoom keys and try again.' };
+  }
+
+  const row = await queryOne<{ id: string }>(
+    `INSERT INTO activities (section_id, kind, title, created_by, sort)
+     VALUES ($1, 'live', $2, $3, COALESCE((SELECT MAX(sort) + 1 FROM activities WHERE section_id = $1), 0))
+     RETURNING id`,
+    [sectionId, t, admin.id]
+  );
+  const id = Number(row!.id);
+  await query(
+    `INSERT INTO live_classes (activity_id, zoom_meeting_id, zoom_passcode, start_at, duration_min) VALUES ($1, $2, $3, $4, $5)`,
+    [id, String(meeting.id), meeting.password ?? '', start.toISOString(), dur]
+  );
+  await audit(admin.id, 'create', 'activity', id, { kind: 'live', title: t, start: start.toISOString(), duration: dur, meeting: String(meeting.id) });
+  refresh(Number(section.batch_id));
+  revalidatePath('/dashboard');
+  return { ok: true, id };
+}

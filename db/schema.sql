@@ -128,6 +128,32 @@ CREATE TABLE IF NOT EXISTS watch_progress (
   PRIMARY KEY (user_id, activity_id)
 );
 
+-- Item types grow over time; replace the type rule so old databases pick up new kinds.
+ALTER TABLE activities DROP CONSTRAINT IF EXISTS activities_kind_check;
+ALTER TABLE activities ADD CONSTRAINT activities_kind_check
+  CHECK (kind IN ('pdf', 'image', 'video', 'audio', 'document', 'link', 'live'));
+
+-- A live Zoom class is an item (kind 'live') in a section.
+CREATE TABLE IF NOT EXISTS live_classes (
+  activity_id     bigint PRIMARY KEY REFERENCES activities(id),
+  zoom_meeting_id text        NOT NULL,
+  zoom_passcode   text        NOT NULL DEFAULT '',
+  start_at        timestamptz NOT NULL,
+  duration_min    integer     NOT NULL CHECK (duration_min BETWEEN 10 AND 600)
+);
+
+-- One row per time a student opened the class inside our site; seconds are counted by heartbeats.
+CREATE TABLE IF NOT EXISTS live_attendance (
+  id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id     bigint      NOT NULL REFERENCES users(id),
+  activity_id bigint      NOT NULL REFERENCES activities(id),
+  joined_at   timestamptz NOT NULL DEFAULT now(),
+  last_seen   timestamptz NOT NULL DEFAULT now(),
+  left_at     timestamptz,
+  seconds     integer     NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS live_attendance_activity_idx ON live_attendance(activity_id, user_id);
+
 -- The database itself refuses hard deletes on real data (sessions may still be deleted).
 CREATE OR REPLACE FUNCTION forbid_delete() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
@@ -143,6 +169,8 @@ CREATE OR REPLACE TRIGGER sections_no_delete       BEFORE DELETE ON sections    
 CREATE OR REPLACE TRIGGER activities_no_delete     BEFORE DELETE ON activities     FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 CREATE OR REPLACE TRIGGER enrollments_no_delete    BEFORE DELETE ON enrollments    FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 CREATE OR REPLACE TRIGGER watch_progress_no_delete BEFORE DELETE ON watch_progress FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+CREATE OR REPLACE TRIGGER live_classes_no_delete    BEFORE DELETE ON live_classes    FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+CREATE OR REPLACE TRIGGER live_attendance_no_delete BEFORE DELETE ON live_attendance FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 
 CREATE TABLE IF NOT EXISTS audit_log (
   id        bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

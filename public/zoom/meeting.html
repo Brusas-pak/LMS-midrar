@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
+  <meta name="robots" content="noindex" />
+  <title>Live class</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #1f1f1f; font-family: system-ui, sans-serif; }
+    #msg { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #eee;
+           text-align: center; padding: 24px; font-size: 15px; line-height: 1.5; z-index: 1; }
+    #msg.hide { display: none; }
+    #wm { position: fixed; z-index: 2147483647; pointer-events: none; color: rgba(255,255,255,.28);
+          font-size: 13px; font-weight: 600; transition: top 1s, left 1s; display: none; }
+  </style>
+  <!-- Zoom Meeting SDK, Client View 6.10.5 (UMD build, all files from Zoom's own CDN). -->
+  <script src="https://source.zoom.us/6.10.5/lib/vendor/react.min.js"></script>
+  <script src="https://source.zoom.us/6.10.5/lib/vendor/react-dom.min.js"></script>
+  <script src="https://source.zoom.us/6.10.5/lib/vendor/redux.min.js"></script>
+  <script src="https://source.zoom.us/6.10.5/lib/vendor/redux-thunk.min.js"></script>
+  <script src="https://source.zoom.us/6.10.5/lib/vendor/react-redux.min.js"></script>
+  <script src="https://source.zoom.us/6.10.5/lib/vendor/lodash.min.js"></script>
+  <script src="https://source.zoom.us/zoom-meeting-6.10.5.min.js"></script>
+</head>
+<body>
+  <div id="msg">Opening the class…</div>
+  <div id="wm"></div>
+  <script>
+  (function () {
+    var id = Number(new URLSearchParams(location.search).get('a'));
+    var msg = document.getElementById('msg');
+    var wm = document.getElementById('wm');
+    var att = null, timer = null;
+    function say(t) { msg.textContent = t; msg.className = ''; }
+    function tell(type) { try { parent.postMessage({ source: 'lms-zoom', type: type }, location.origin); } catch (e) {} }
+    function attend(op, beacon) {
+      var body = JSON.stringify({ op: op, att: att });
+      var url = '/api/live/' + id + '/attend';
+      if (beacon && navigator.sendBeacon) return navigator.sendBeacon(url, new Blob([body], { type: 'text/plain' }));
+      return fetch(url, { method: 'POST', body: body, headers: { 'Content-Type': 'application/json' }, keepalive: true })
+        .then(function (r) { return r.json(); });
+    }
+    function leave() {
+      if (timer) clearInterval(timer);
+      timer = null;
+      if (att) attend('leave', true);
+      att = null;
+    }
+    if (!id) return say('Class not found.');
+    if (typeof ZoomMtg === 'undefined') return say('Zoom could not load. Check the internet and reload the page.');
+
+    fetch('/api/live/' + id + '/join', { method: 'POST', credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (c) {
+        if (!c.ok) return say(c.error || 'You cannot join this class.');
+        ZoomMtg.preLoadWasm();
+        ZoomMtg.prepareWebSDK();
+        ZoomMtg.i18n.load('en-US');
+        ZoomMtg.init({
+          leaveUrl: '/zoom/left.html',
+          patchJsMedia: true,
+          disableCORP: !window.crossOriginIsolated,
+          disableInvite: true,
+          disableRecord: true,
+          meetingInfo: ['topic', 'host', 'participant'],
+          success: function () {
+            msg.className = 'hide';
+            ZoomMtg.join({
+              signature: c.signature,
+              sdkKey: c.sdkKey,
+              meetingNumber: c.meetingNumber,
+              passWord: c.passWord,
+              userName: c.userName,
+              userEmail: c.userEmail,
+              success: function () {
+                tell('joined');
+                wm.textContent = c.userEmail;
+                wm.style.display = 'block';
+                var move = function () {
+                  wm.style.top = (10 + Math.random() * 75) + '%';
+                  wm.style.left = (5 + Math.random() * 60) + '%';
+                };
+                move();
+                setInterval(move, 8000);
+                if (c.track) {
+                  attend('join').then(function (r) {
+                    if (!r || !r.ok) return;
+                    att = r.att;
+                    timer = setInterval(function () { attend('ping'); }, 30000);
+                  });
+                }
+              },
+              error: function (e) {
+                console.error(e);
+                say('Could not join: ' + ((e && (e.errorMessage || e.reason)) || 'unknown error') + '. If the teacher has not started yet, wait and reload.');
+              }
+            });
+          },
+          error: function (e) { console.error(e); say('Zoom could not start in this browser.'); }
+        });
+      })
+      .catch(function () { say('Connection problem. Reload the page.'); });
+
+    window.addEventListener('pagehide', leave);
+  })();
+  </script>
+</body>
+</html>

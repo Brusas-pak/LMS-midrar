@@ -1,8 +1,10 @@
-import { FileText, Image as ImageIcon, Link2, Music, PlayCircle, Presentation } from 'lucide-react';
+import { FileText, Image as ImageIcon, Link2, Music, PlayCircle, Presentation, Video } from 'lucide-react';
 
 /** Icon and colour per item type, shared by the admin and student pages. */
 export function KindIcon({ kind, size = 18 }: { kind: string; size?: number }) {
   switch (kind) {
+    case 'live':
+      return <Video size={size} className="shrink-0 text-blue-600" />;
     case 'video':
       return <PlayCircle size={size} className="shrink-0 text-red-500" />;
     case 'audio':
@@ -25,6 +27,7 @@ export const KIND_LABEL: Record<string, string> = {
   audio: 'Audio',
   document: 'Document',
   link: 'Link',
+  live: 'Live class',
 };
 
 export function formatSize(bytes: number | string | null) {

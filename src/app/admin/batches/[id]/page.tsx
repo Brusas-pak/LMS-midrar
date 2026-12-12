@@ -8,6 +8,8 @@ import { EditableTitle, InlineAdd } from '@/components/tree';
 import { StatusBadge } from '@/components/StatusBadge';
 import { BatchForm } from './BatchForm';
 import { SectionItems, type Item } from './SectionItems';
+import { formatClassTime } from '@/lib/live';
+import { zoomConfigured } from '@/lib/zoom';
 import { Students, type Enrolled } from './Students';
 
 export const metadata = { title: 'Batch' };
@@ -57,9 +59,13 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
     ? await query<{
         id: string; section_id: string; kind: string; title: string; size_bytes: string | null;
         url: string | null; visible: boolean; allow_download: boolean;
+        start_at: Date | string | null; duration_min: number | null; attended: string | null;
       }>(
-        `SELECT id, section_id, kind, title, size_bytes, url, visible, allow_download
-           FROM activities WHERE section_id = ANY($1::bigint[]) AND NOT archived ORDER BY sort, id`,
+        `SELECT a.id, a.section_id, a.kind, a.title, a.size_bytes, a.url, a.visible, a.allow_download,
+                l.start_at, l.duration_min,
+                (SELECT count(DISTINCT t.user_id) FROM live_attendance t WHERE t.activity_id = a.id) AS attended
+           FROM activities a LEFT JOIN live_classes l ON l.activity_id = a.id
+          WHERE a.section_id = ANY($1::bigint[]) AND NOT a.archived ORDER BY a.sort, a.id`,
         [sections.map((s) => Number(s.id))]
       )
     : [];
@@ -69,6 +75,9 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
     list.push({
       id: Number(r.id), kind: r.kind, title: r.title, size: r.size_bytes ? Number(r.size_bytes) : null,
       url: r.url, visible: r.visible, allowDownload: r.allow_download,
+      live: r.start_at
+        ? { when: formatClassTime(r.start_at), minutes: Number(r.duration_min), attended: Number(r.attended ?? 0), batchId: id }
+        : undefined,
     });
     itemsBySection.set(String(r.section_id), list);
   }
@@ -147,7 +156,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
                       </h3>
                     </EditableTitle>
                   </div>
-                  <SectionItems sectionId={Number(sec.id)} items={itemsBySection.get(String(sec.id)) ?? []} canEdit={canEdit} />
+                  <SectionItems sectionId={Number(sec.id)} items={itemsBySection.get(String(sec.id)) ?? []} canEdit={canEdit} zoomReady={zoomConfigured()} />
                 </div>
               ))}
             {current && sections.length === 0 && <p className="text-sm text-muted">No sections in this subject yet.</p>}

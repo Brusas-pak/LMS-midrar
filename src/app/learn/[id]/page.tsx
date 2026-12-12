@@ -7,6 +7,7 @@ import { openableBatch } from '@/lib/access';
 import { query } from '@/lib/db';
 import { StudentShell } from '@/components/StudentShell';
 import { KindIcon, KIND_LABEL, formatSize } from '@/components/kinds';
+import { formatClassTime, liveState } from '@/lib/live';
 
 export const metadata = { title: 'Course' };
 
@@ -21,6 +22,8 @@ type Row = {
   seconds_watched: number | null;
   duration_sec: number | null;
   completed: boolean | null;
+  start_at: Date | string | null;
+  duration_min: number | null;
 };
 
 async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
@@ -44,9 +47,10 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
   const items = sections.length
     ? await query<Row>(
         `SELECT a.id, a.section_id, a.kind, a.title, a.size_bytes, a.url, a.allow_download,
-                w.seconds_watched, w.duration_sec, w.completed
+                w.seconds_watched, w.duration_sec, w.completed, l.start_at, l.duration_min
            FROM activities a
            LEFT JOIN watch_progress w ON w.activity_id = a.id AND w.user_id = $2
+           LEFT JOIN live_classes l ON l.activity_id = a.id
           WHERE a.section_id = ANY($1::bigint[]) AND NOT a.archived AND a.visible
           ORDER BY a.sort, a.id`,
         [sections.map((s) => Number(s.id)), user.id]
@@ -109,6 +113,7 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
 }
 
 function ItemRow({ batchId, it }: { batchId: number; it: Row }) {
+  if (it.kind === 'live' && it.start_at) return <LiveRow batchId={batchId} it={it} />;
   const playable = it.kind === 'video' || it.kind === 'audio';
   const href = it.kind === 'link' ? it.url! : playable ? `/learn/${batchId}/watch/${it.id}` : `/api/files/${it.id}`;
   const newTab = !playable;
@@ -134,6 +139,29 @@ function ItemRow({ batchId, it }: { batchId: number; it: Row }) {
         <a href={`/api/files/${it.id}?download=1`} title="Download" className="rounded-lg p-1.5 text-muted hover:bg-paper hover:text-brand-dark">
           <Download size={16} />
         </a>
+      )}
+    </li>
+  );
+}
+
+function LiveRow({ batchId, it }: { batchId: number; it: Row }) {
+  const state = liveState(it.start_at!, it.duration_min ?? 60);
+  return (
+    <li className="flex items-center gap-3 px-5 py-3">
+      <KindIcon kind="live" />
+      <div className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-medium">{it.title}</span>
+        <span className="text-xs text-muted">
+          Live class · {formatClassTime(it.start_at!)} · {it.duration_min} min
+          {state === 'ended' && ' · ended'}
+        </span>
+      </div>
+      {state === 'open' ? (
+        <Link href={`/learn/${batchId}/live/${it.id}`} className="btn-primary py-1.5">
+          Join now
+        </Link>
+      ) : (
+        <span className="rounded-full bg-paper px-3 py-1 text-xs text-muted">{state === 'upcoming' ? 'Upcoming' : 'Ended'}</span>
       )}
     </li>
   );

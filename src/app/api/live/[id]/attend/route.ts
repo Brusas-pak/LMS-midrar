@@ -1,0 +1,50 @@
+import { getCurrentUser } from '@/lib/auth';
+import { openableActivity } from '@/lib/access';
+import { queryOne } from '@/lib/db';
+import { getLiveClass, liveState } from '@/lib/live';
+
+/**
+ * Live attendance from our own page (works on a free Zoom account; Zoom's own report comes later).
+ * { op: 'join' } → a new row, returns its id.  { op: 'ping' | 'leave', att } every 30 s and on leaving.
+ * Each ping adds the real time since the last one, at most 45 seconds, so a closed tab stops counting.
+ */
+export async function POST(request: Request, ctx: RouteContext<'/api/live/[id]/attend'>) {
+  const user = await getCurrentUser();
+  if (!user) return Response.json({ ok: false }, { status: 401 });
+  if (user.role !== 'student') return Response.json({ ok: true });
+  const id = Number((await ctx.params).id);
+
+  let body: { op?: unknown; att?: unknown };
+  try {
+    body = JSON.parse(await request.text());
+  } catch {
+    return Response.json({ ok: false }, { status: 400 });
+  }
+  const item = await openableActivity(user, id);
+  const live = item?.kind === 'live' ? await getLiveClass(id) : null;
+  if (!live) return Response.json({ ok: false }, { status: 404 });
+  // Time only counts while the class is open (15 min before start to 30 min after the planned end).
+  if (liveState(live.start_at, live.duration_min) !== 'open' && body.op !== 'leave') {
+    return Response.json({ ok: false, error: 'Class is not open.' }, { status: 403 });
+  }
+
+  if (body.op === 'join') {
+    const row = await queryOne<{ id: string }>(
+      'INSERT INTO live_attendance (user_id, activity_id) VALUES ($1, $2) RETURNING id',
+      [user.id, id]
+    );
+    return Response.json({ ok: true, att: Number(row!.id) });
+  }
+  if (body.op !== 'ping' && body.op !== 'leave') return Response.json({ ok: false }, { status: 400 });
+  const att = Number(body.att);
+  const row = await queryOne(
+    `UPDATE live_attendance
+        SET seconds   = seconds + LEAST(45, GREATEST(0, CEIL(EXTRACT(EPOCH FROM now() - last_seen))::int)),
+            last_seen = now(),
+            left_at   = CASE WHEN $4 THEN now() ELSE left_at END
+      WHERE id = $1 AND user_id = $2 AND activity_id = $3 AND left_at IS NULL
+      RETURNING 1`,
+    [att, user.id, id, body.op === 'leave']
+  );
+  return Response.json({ ok: Boolean(row) });
+}
