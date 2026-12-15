@@ -2,6 +2,7 @@ import type { NextRequest } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { audit, queryOne } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth';
+import { hit, tooMany } from '@/lib/rateLimit';
 import { MAX_UPLOAD_BYTES, TooLarge, fileTypeOf, newKey, saveStream } from '@/lib/storage';
 
 const fail = (status: number, error: string) => Response.json({ ok: false, error }, { status });
@@ -13,6 +14,10 @@ const fail = (status: number, error: string) => Response.json({ ok: false, error
 export async function PUT(request: NextRequest) {
   const user = await getCurrentUser();
   if (!user || user.role !== 'admin') return fail(403, 'Only admins can upload.');
+  {
+    const v = await hit('upload', user.id);
+    if (!v.ok) return tooMany(v.retryAfter);
+  }
 
   const params = request.nextUrl.searchParams;
   const sectionId = Number(params.get('section'));

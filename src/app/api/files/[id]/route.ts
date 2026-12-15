@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
+import { hit, tooMany } from '@/lib/rateLimit';
 import { openableActivity } from '@/lib/access';
 import { readStream, statFile } from '@/lib/storage';
 
@@ -11,6 +12,10 @@ import { readStream, statFile } from '@/lib/storage';
 export async function GET(request: NextRequest, ctx: RouteContext<'/api/files/[id]'>) {
   const user = await getCurrentUser();
   if (!user) return new Response('Sign in first.', { status: 401 });
+  {
+    const v = await hit('fileDownload', user.id);
+    if (!v.ok) return tooMany(v.retryAfter);
+  }
   const item = await openableActivity(user, Number((await ctx.params).id));
   if (!item || !item.file_key) return new Response('Not found.', { status: 404 });
 

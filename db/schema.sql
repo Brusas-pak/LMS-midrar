@@ -255,3 +255,11 @@ CREATE TABLE IF NOT EXISTS audit_log (
   detail    jsonb       NOT NULL DEFAULT '{}'::jsonb,
   at        timestamptz NOT NULL DEFAULT now()
 );
+
+-- ── Rate limits: a counter per key (user, email or IP) for a short window ───
+-- Short-lived counters, not records: old rows are cleared, so no no-delete trigger here.
+CREATE TABLE IF NOT EXISTS rate_limits (
+  key          text PRIMARY KEY,
+  window_start timestamptz NOT NULL DEFAULT now(),
+  count        integer NOT NULL DEFAULT 0
+);

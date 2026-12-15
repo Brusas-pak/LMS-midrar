@@ -1,4 +1,5 @@
 import { getCurrentUser } from '@/lib/auth';
+import { hit, tooMany } from '@/lib/rateLimit';
 import { openableActivity } from '@/lib/access';
 import { queryOne } from '@/lib/db';
 
@@ -11,6 +12,10 @@ import { queryOne } from '@/lib/db';
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) return Response.json({ ok: false }, { status: 401 });
+  {
+    const v = await hit('videoProgress', user.id);
+    if (!v.ok) return tooMany(v.retryAfter);
+  }
   if (user.role !== 'student') return Response.json({ ok: true }); // staff views are not counted
 
   let body: { id?: unknown; position?: unknown; watched?: unknown; duration?: unknown };

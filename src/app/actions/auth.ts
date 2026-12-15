@@ -2,6 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import { audit, queryOne } from '@/lib/db';
+import { blocked, clientIp, hit, reset, waitText } from '@/lib/rateLimit';
 import {
   endSession,
   hasAnyAdmin,
@@ -15,18 +16,15 @@ import {
 
 export type FormState = { error?: string } | undefined;
 
-// Simple per-email brake on wrong passwords (in memory, per server process).
-const failures = new Map<string, { count: number; until: number }>();
-
 export async function login(_prev: FormState, form: FormData): Promise<FormState> {
   const email = String(form.get('email') || '').trim().toLowerCase();
   const password = String(form.get('password') || '');
   if (!email || !password) return { error: 'Enter your email and password.' };
 
-  const f = failures.get(email);
-  if (f && f.count >= 5 && Date.now() < f.until) {
-    return { error: 'Too many wrong attempts. Wait 10 minutes and try again.' };
-  }
+  // Brakes on wrong passwords, kept in the database: per email, and per IP when we sit behind our own proxy.
+  const ip = await clientIp();
+  const stop = (await blocked('loginEmail', email)).ok === false || (ip && (await blocked('loginIp', ip)).ok === false);
+  if (stop) return { error: 'Too many wrong attempts. Wait 10 minutes and try again.' };
 
   const user = await queryOne<{ id: string; role: Role; password_hash: string; active: boolean }>(
     'SELECT id, role, password_hash, active FROM users WHERE email = $1',
@@ -34,13 +32,13 @@ export async function login(_prev: FormState, form: FormData): Promise<FormState
   );
   const ok = user ? await verifyPassword(password, user.password_hash) : false;
   if (!user || !ok) {
-    const n = (f?.count ?? 0) + 1;
-    failures.set(email, { count: n, until: Date.now() + 10 * 60_000 });
+    await hit('loginEmail', email);
+    if (ip) await hit('loginIp', ip);
     return { error: 'Email or password is wrong.' };
   }
   if (!user.active) return { error: 'This account is disabled. Contact Al Midrar support.' };
 
-  failures.delete(email);
+  await reset('loginEmail', email);
   await startSession(Number(user.id));
   redirect(homeFor(user.role));
 }
@@ -53,6 +51,9 @@ export async function logout() {
 /** Creates the very first admin. Refuses once any admin exists. */
 export async function setupFirstAdmin(_prev: FormState, form: FormData): Promise<FormState> {
   if (await hasAnyAdmin()) return { error: 'An admin already exists. Please sign in.' };
+  const ip = await clientIp();
+  const v = await hit('setup', ip ?? 'all');
+  if (!v.ok) return { error: waitText(v.retryAfter) };
 
   const name = String(form.get('name') || '').trim();
   const email = String(form.get('email') || '').trim().toLowerCase();

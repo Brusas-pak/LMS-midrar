@@ -6,6 +6,7 @@ import { requireUser } from '@/lib/auth';
 import { openableActivity } from '@/lib/access';
 import { attemptsOf, closeExpired, examWindow, getExam, gradeAttempt, questionsOf, type Attempt } from '@/lib/exam';
 import type { ActionResult } from './courses';
+import { hit, waitText } from '@/lib/rateLimit';
 import { cleanStyle, type QuestionStyle } from '@/components/RichText';
 import { languageOf, translateConfigured, translateQuestion } from '@/lib/translate';
 
@@ -191,6 +192,10 @@ function shuffled<T>(a: T[]) {
 /** Starts (or resumes) an attempt. Every rule is checked here on the server, with the server's clock. */
 export async function startAttempt(examId: number): Promise<ActionResult> {
   const user = await requireUser('student');
+  {
+    const v = await hit('examStartSubmit', user.id);
+    if (!v.ok) return { ok: false, error: waitText(v.retryAfter) };
+  }
   const item = await openableActivity(user, examId);
   const exam = item?.kind === 'exam' ? await getExam(examId) : null;
   if (!exam) return { ok: false, error: 'Exam not found.' };
@@ -227,6 +232,10 @@ async function ownOpenAttempt(userId: number, attemptId: number) {
 /** Saves one answer. Refused after the deadline (plus a few seconds for the network). */
 export async function saveAnswer(attemptId: number, questionId: number, picked: number[]): Promise<ActionResult> {
   const user = await requireUser('student');
+  {
+    const v = await hit('examAnswer', user.id);
+    if (!v.ok) return { ok: false, error: waitText(v.retryAfter) };
+  }
   const att = await ownOpenAttempt(user.id, attemptId);
   if (!att) return { ok: false, error: 'This attempt is closed.' };
   if (!att.question_ids.map(Number).includes(Number(questionId))) return { ok: false, error: 'Unknown question.' };
@@ -245,6 +254,10 @@ export async function saveAnswer(attemptId: number, questionId: number, picked: 
 
 export async function submitAttempt(attemptId: number): Promise<ActionResult> {
   const user = await requireUser('student');
+  {
+    const v = await hit('examStartSubmit', user.id);
+    if (!v.ok) return { ok: false, error: waitText(v.retryAfter) };
+  }
   const att = await ownOpenAttempt(user.id, attemptId);
   if (!att) return { ok: true }; // already submitted (e.g. by the timer)
   const late = Date.now() > new Date(att.deadline).getTime() + 15_000;
@@ -292,6 +305,10 @@ function parseCsv(text: string): string[][] {
 
 export async function importQuestions(examId: number, csv: string): Promise<ActionResult & { count?: number }> {
   const admin = await requireUser('admin');
+  {
+    const v = await hit('importCsv', admin.id);
+    if (!v.ok) return { ok: false, error: waitText(v.retryAfter) };
+  }
   if (!(await getExam(examId))) return { ok: false, error: 'Exam not found.' };
   if (await examStarted(examId)) return { ok: false, error: 'Students have already started this exam, so its questions are locked.' };
   if (typeof csv !== 'string' || csv.length > 1_000_000) return { ok: false, error: 'The file is too big (1 MB at most).' };
@@ -349,7 +366,11 @@ export type DraftTranslation = { ok: true; prompt: string; options: string[]; to
 
 /** Translates the question being written; the admin checks and edits it before saving. Nothing is stored here. */
 export async function translateDraft(kind: QuestionInput['kind'], prompt: string, options: string[]): Promise<DraftTranslation> {
-  await requireUser('admin');
+  const admin = await requireUser('admin');
+  {
+    const v = await hit('translate', admin.id);
+    if (!v.ok) return { ok: false, error: waitText(v.retryAfter) };
+  }
   if (!translateConfigured()) return { ok: false, error: 'Automatic translation is not set up on the server yet (LibreTranslate). You can type the translation yourself.' };
   const p = String(prompt || '').trim();
   if (!p || p.length > 2000) return { ok: false, error: 'Write the question first.' };
@@ -363,6 +384,10 @@ export async function translateDraft(kind: QuestionInput['kind'], prompt: string
 /** Fills in the translation for every question that has none (e.g. after a CSV import). */
 export async function translateMissing(examId: number): Promise<ActionResult & { count?: number }> {
   const admin = await requireUser('admin');
+  {
+    const v = await hit('translateBulk', admin.id);
+    if (!v.ok) return { ok: false, error: waitText(v.retryAfter) };
+  }
   if (!translateConfigured()) return { ok: false, error: 'Automatic translation is not set up on the server yet.' };
   if (await examStarted(examId)) return { ok: false, error: 'Students have already started this exam, so its questions are locked.' };
   const qs = (await questionsOf(examId)).filter((q) => !q.prompt_tr);

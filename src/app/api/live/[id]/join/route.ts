@@ -1,4 +1,5 @@
 import { getCurrentUser } from '@/lib/auth';
+import { hit, tooMany } from '@/lib/rateLimit';
 import { openableActivity } from '@/lib/access';
 import { classStatus, getLiveClass } from '@/lib/live';
 import { hostZak, sdkSignature, zoomConfigured } from '@/lib/zoom';
@@ -7,6 +8,10 @@ import { hostZak, sdkSignature, zoomConfigured } from '@/lib/zoom';
 export async function POST(_request: Request, ctx: RouteContext<'/api/live/[id]/join'>) {
   const user = await getCurrentUser();
   if (!user) return Response.json({ ok: false, error: 'Sign in first.' }, { status: 401 });
+  {
+    const v = await hit('liveJoin', user.id);
+    if (!v.ok) return tooMany(v.retryAfter);
+  }
   const id = Number((await ctx.params).id);
   const item = await openableActivity(user, id);
   const live = item?.kind === 'live' ? await getLiveClass(id) : null;

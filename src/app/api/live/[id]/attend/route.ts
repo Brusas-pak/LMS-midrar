@@ -1,4 +1,5 @@
 import { getCurrentUser } from '@/lib/auth';
+import { hit, tooMany } from '@/lib/rateLimit';
 import { openableActivity } from '@/lib/access';
 import { queryOne } from '@/lib/db';
 import { canJoin, classStatus, getLiveClass } from '@/lib/live';
@@ -11,6 +12,10 @@ import { canJoin, classStatus, getLiveClass } from '@/lib/live';
 export async function POST(request: Request, ctx: RouteContext<'/api/live/[id]/attend'>) {
   const user = await getCurrentUser();
   if (!user) return Response.json({ ok: false }, { status: 401 });
+  {
+    const v = await hit('liveAttend', user.id);
+    if (!v.ok) return tooMany(v.retryAfter);
+  }
   if (user.role !== 'student') return Response.json({ ok: true });
   const id = Number((await ctx.params).id);
 

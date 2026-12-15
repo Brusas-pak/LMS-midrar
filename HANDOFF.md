@@ -33,7 +33,7 @@ The owner builds it together with Claude. This file lets a new session, on anoth
 
 GitHub holds the code only. Copy these by hand (USB or a private drive), never through GitHub:
 
-- `.env.local`: the Zoom SDK keys, and later `LIBRETRANSLATE_URL`.
+- `.env.local`: the Zoom SDK keys, and later `LIBRETRANSLATE_URL` and (on the server) `TRUST_PROXY=1`.
 - `.data/`: the local database and uploaded files.
 - `LOCAL_TEST_ACCOUNTS.md`: the local test logins.
 
@@ -51,14 +51,19 @@ Then run `npm install`.
    - Every question can be in Urdu and English: the translation is stored next to the question and can be edited.
    - Formatting: `**bold**`, size S to XL, RTL/LTR (`src/components/RichText.tsx`, built as React elements, never raw HTML).
    - Auto-translate uses a self-hosted **LibreTranslate** (`src/lib/translate.ts`, `LIBRETRANSLATE_URL`). Without it, the admin types the translation.
+5. **Rate limits** (`src/lib/rateLimit.ts`, counters in the `rate_limits` table, so they survive restarts):
+   - Limits are per person, never one limit shared by everybody.
+   - Sign-in: 5 wrong passwords per email in 10 minutes, and 30 per IP.
+   - Exam answers, start and submit; live class join, status and attendance; video progress; file downloads; admin uploads, CSV import and translation.
+   - API routes answer 429 with `Retry-After`; server actions return a "please wait" message.
+   - IP limits work only behind our own proxy: on the company server set `TRUST_PROXY=1`, with nginx sending `X-Real-IP`. Without that setting the IP header could be forged, so IP limits are skipped.
 
 ## Next steps (in order)
 
 1. Install LibreTranslate on drive F only (`F:\libretranslate`, a Python 3.11 venv, with the pip cache, TMP and the Argos models also on F), then test Urdu ⇄ English. The first install attempt was stopped halfway.
 2. Certificates: a template engine, issuing to chosen students or a whole batch, and hard-copy requests.
 3. Result card PDF with position and grade, publishing results, and email.
-4. Rate limiting per user for answers, uploads, joining and translating. Login already has a lockout.
-5. Admin dashboard charts: enrollment, live attendance against recording views, students at risk.
-6. Later: Zoom cloud recordings (phase 4: needs Zoom Pro and a public URL), Bunny storage, a mobile app, merging LoR into the LMS.
+4. Admin dashboard charts: enrollment, live attendance against recording views, students at risk.
+5. Later: Zoom cloud recordings (phase 4: needs Zoom Pro and a public URL), Bunny storage, a mobile app, merging LoR into the LMS.
 
 Reference plans: `LMS-clone-plan.md` and `LMS-admin-crawl.md` in the owner's `Lor midrar` folder.

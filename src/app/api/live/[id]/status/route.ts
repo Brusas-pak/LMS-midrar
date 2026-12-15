@@ -1,4 +1,5 @@
 import { getCurrentUser } from '@/lib/auth';
+import { hit, tooMany } from '@/lib/rateLimit';
 import { openableActivity } from '@/lib/access';
 import { classStatus, getLiveClass } from '@/lib/live';
 
@@ -6,6 +7,10 @@ import { classStatus, getLiveClass } from '@/lib/live';
 export async function GET(_request: Request, ctx: RouteContext<'/api/live/[id]/status'>) {
   const user = await getCurrentUser();
   if (!user) return Response.json({ ok: false }, { status: 401 });
+  {
+    const v = await hit('liveStatus', user.id);
+    if (!v.ok) return tooMany(v.retryAfter);
+  }
   const id = Number((await ctx.params).id);
   const item = await openableActivity(user, id);
   const live = item?.kind === 'live' ? await getLiveClass(id) : null;
