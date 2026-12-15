@@ -19,7 +19,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<'/api/files/[i
   const item = await openableActivity(user, Number((await ctx.params).id));
   if (!item || !item.file_key) return new Response('Not found.', { status: 404 });
 
-  const size = statFile(item.file_key);
+  const size = await statFile(item.file_key);
   if (size === null) return new Response('File missing.', { status: 404 });
 
   const wantsDownload = request.nextUrl.searchParams.get('download') === '1';
@@ -49,10 +49,10 @@ export async function GET(request: NextRequest, ctx: RouteContext<'/api/files/[i
     if (start > end || start >= size) {
       return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${size}` } });
     }
-    return new Response(readStream(item.file_key, { start, end }), {
+    return new Response(await readStream(item.file_key, { start, end }), {
       status: 206,
       headers: { ...headers, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': String(end - start + 1) },
     });
   }
-  return new Response(readStream(item.file_key), { headers: { ...headers, 'Content-Length': String(size) } });
+  return new Response(await readStream(item.file_key), { headers: { ...headers, 'Content-Length': String(size) } });
 }

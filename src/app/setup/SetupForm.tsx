@@ -4,10 +4,16 @@ import { useActionState } from 'react';
 import { setupFirstAdmin } from '@/app/actions/auth';
 import { FormError, SubmitButton } from '@/components/forms';
 
-export function SetupForm() {
+export function SetupForm({ needsCode }: { needsCode: boolean }) {
   const [state, action] = useActionState(setupFirstAdmin, undefined);
   return (
     <form action={action} className="space-y-4">
+      {needsCode && (
+        <div>
+          <label className="label" htmlFor="code">Setup code (from the server settings)</label>
+          <input id="code" name="code" type="password" autoComplete="off" required className="input" />
+        </div>
+      )}
       <div>
         <label className="label" htmlFor="name">Full name</label>
         <input id="name" name="name" required className="input" />

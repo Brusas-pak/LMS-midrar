@@ -263,3 +263,23 @@ CREATE TABLE IF NOT EXISTS rate_limits (
   window_start timestamptz NOT NULL DEFAULT now(),
   count        integer NOT NULL DEFAULT 0
 );
+
+-- ── Supabase only: close its automatic public API ───────────────────────────
+-- Supabase publishes every table in "public" through a web API for the roles anon/authenticated.
+-- This app talks to Postgres directly and never uses that API, so those roles get no rights at all,
+-- and row level security is on (with no policies) as a second lock. Plain Postgres has no such roles: skipped.
+DO $$
+DECLARE t record;
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    EXECUTE 'REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon, authenticated';
+    EXECUTE 'REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM anon, authenticated';
+    EXECUTE 'REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM anon, authenticated';
+    EXECUTE 'ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated';
+    EXECUTE 'ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM anon, authenticated';
+    EXECUTE 'ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM anon, authenticated';
+    FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' LOOP
+      EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t.tablename);
+    END LOOP;
+  END IF;
+END $$;

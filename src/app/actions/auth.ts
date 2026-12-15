@@ -1,6 +1,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
+import crypto from 'node:crypto';
 import { audit, queryOne } from '@/lib/db';
 import { blocked, clientIp, hit, reset, waitText } from '@/lib/rateLimit';
 import {
@@ -13,6 +14,12 @@ import {
   verifyPassword,
   type Role,
 } from '@/lib/auth';
+
+function safeEqual(a: string, b: string) {
+  const x = crypto.createHash('sha256').update(a).digest();
+  const y = crypto.createHash('sha256').update(b).digest();
+  return crypto.timingSafeEqual(x, y);
+}
 
 export type FormState = { error?: string } | undefined;
 
@@ -54,6 +61,11 @@ export async function setupFirstAdmin(_prev: FormState, form: FormData): Promise
   const ip = await clientIp();
   const v = await hit('setup', ip ?? 'all');
   if (!v.ok) return { error: waitText(v.retryAfter) };
+
+  // On a site anyone can reach, only someone holding SETUP_CODE (set in the host's env) may create the first admin.
+  const code = process.env.SETUP_CODE?.trim();
+  if (process.env.VERCEL && !code) return { error: 'Set SETUP_CODE on the server first.' };
+  if (code && !safeEqual(String(form.get('code') || '').trim(), code)) return { error: 'The setup code is wrong.' };
 
   const name = String(form.get('name') || '').trim();
   const email = String(form.get('email') || '').trim().toLowerCase();

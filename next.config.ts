@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   // Database drivers run as plain Node packages (PGlite ships WebAssembly files).
   serverExternalPackages: ['@electric-sql/pglite', 'postgres'],
+  // The schema is read at runtime: make sure it ships with the server code on hosts like Vercel.
+  outputFileTracingIncludes: { '/**': ['./db/schema.sql'] },
   turbopack: {
     root: __dirname,
     rules: {

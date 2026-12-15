@@ -8,13 +8,13 @@ import type { ActionResult } from './courses';
 
 export type InitiativeInput = { title: string; summary: string; details: string; imageKey: string | null; linkUrl: string };
 
-function clean(input: InitiativeInput): { ok: true; v: InitiativeInput } | { ok: false; error: string } {
+async function clean(input: InitiativeInput): Promise<{ ok: true; v: InitiativeInput } | { ok: false; error: string }> {
   const title = String(input.title || '').trim().replace(/\s+/g, ' ');
   if (!title || title.length > 120) return { ok: false, error: 'Write a title (up to 120 characters).' };
   const summary = String(input.summary || '').trim().slice(0, 300);
   const details = String(input.details || '').trim().slice(0, 5000);
   const imageKey = input.imageKey || null;
-  if (imageKey && (!IMAGE_KEY.test(imageKey) || statFile(imageKey) === null)) return { ok: false, error: 'Upload the picture again.' };
+  if (imageKey && (!IMAGE_KEY.test(imageKey) || (await statFile(imageKey)) === null)) return { ok: false, error: 'Upload the picture again.' };
   let linkUrl = String(input.linkUrl || '').trim();
   if (linkUrl) {
     try {
@@ -35,7 +35,7 @@ function refresh() {
 
 export async function saveInitiative(id: number | null, input: InitiativeInput): Promise<ActionResult> {
   const admin = await requireUser('admin');
-  const c = clean(input);
+  const c = await clean(input);
   if (!c.ok) return c;
   const { title, summary, details, imageKey, linkUrl } = c.v;
   if (id === null) {

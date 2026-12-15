@@ -6,14 +6,33 @@ import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
 /**
- * Where uploaded files live.
+ * Where uploaded files live. Pages never touch files directly: they go through these functions,
+ * so only this file changes when storage moves.
  *
- * Now: a folder on this computer (`.data/uploads`), so everything works without any account.
- * Later: Bunny Storage (PDFs, images) and Bunny Stream (videos), switched on by env variables.
- * Pages never touch files directly: they go through these functions, so only this file changes.
+ * - Default: a folder on this computer or server (`.data/uploads`). Used locally and on the company server.
+ * - Demo on Vercel (no disk there): Supabase Storage, switched on by SUPABASE_URL + SUPABASE_SECRET_KEY
+ *   (+ SUPABASE_BUCKET, default "lms"). The bucket must be private; files are only ever served through our routes.
+ * - Later: Bunny Storage / Stream, added the same way.
  */
 
 const ROOT = path.join(process.cwd(), '.data', 'uploads');
+
+const SB_URL = process.env.SUPABASE_URL?.trim().replace(/\/+$/, '') || '';
+const SB_KEY = process.env.SUPABASE_SECRET_KEY?.trim() || '';
+const SB_BUCKET = process.env.SUPABASE_BUCKET?.trim() || 'lms';
+const remote = Boolean(SB_URL && SB_KEY);
+const sbHeaders = () => ({ apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` });
+const sbObject = (key: string, kind: 'object' | 'authenticated' = 'object') =>
+  `${SB_URL}/storage/v1/object/${kind === 'authenticated' ? 'authenticated/' : ''}${SB_BUCKET}/${checkKey(key)}`;
+
+/** Keys are made by newKey(); anything else (.., odd characters) is refused. */
+function checkKey(key: string) {
+  if (!/^[a-z]+\/[0-9a-f]{32}\.[a-z0-9]{2,5}$/.test(key)) throw new Error('Bad storage key');
+  return key;
+}
+
+/** Biggest upload one request can carry. Vercel cuts request bodies at about 4.5 MB. */
+export const REQUEST_LIMIT = process.env.VERCEL ? 4 * 1024 * 1024 : Infinity;
 
 /** Allowed uploads: extension → kind and type. Anything else is refused. */
 export const FILE_TYPES: Record<string, { kind: 'pdf' | 'image' | 'video' | 'audio' | 'document'; mime: string }> = {
@@ -51,8 +70,9 @@ function fullPath(key: string) {
 
 export class TooLarge extends Error {}
 
-/** Streams the body to storage without holding it in memory. Returns the size in bytes. */
+/** Streams the body to storage without holding it in memory (on disk). Returns the size in bytes. */
 export async function saveStream(key: string, body: ReadableStream<Uint8Array>, maxBytes = MAX_UPLOAD_BYTES) {
+  if (remote) return saveRemote(key, body, Math.min(maxBytes, REQUEST_LIMIT));
   const target = fullPath(key);
   fs.mkdirSync(path.dirname(target), { recursive: true });
   let size = 0;
@@ -72,7 +92,36 @@ export async function saveStream(key: string, body: ReadableStream<Uint8Array>, 
   return size;
 }
 
-export function statFile(key: string) {
+async function saveRemote(key: string, body: ReadableStream<Uint8Array>, maxBytes: number) {
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  const reader = body.getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > maxBytes) {
+      await reader.cancel();
+      throw new TooLarge('File is too large');
+    }
+    parts.push(value);
+  }
+  const res = await fetch(sbObject(key), {
+    method: 'POST',
+    headers: { ...sbHeaders(), 'Content-Type': 'application/octet-stream', 'x-upsert': 'false' },
+    body: Buffer.concat(parts),
+  });
+  if (!res.ok) throw new Error(`Storage upload failed (${res.status})`);
+  return size;
+}
+
+/** File size in bytes, or null when the file is not there. */
+export async function statFile(key: string): Promise<number | null> {
+  if (remote) {
+    const res = await fetch(sbObject(key, 'authenticated'), { method: 'HEAD', headers: sbHeaders(), cache: 'no-store' });
+    const n = Number(res.headers.get('content-length'));
+    return res.ok && Number.isFinite(n) ? n : null;
+  }
   try {
     return fs.statSync(fullPath(key)).size;
   } catch {
@@ -81,7 +130,15 @@ export function statFile(key: string) {
 }
 
 /** A readable stream of the whole file or a byte range (for video seeking). */
-export function readStream(key: string, range?: { start: number; end: number }) {
+export async function readStream(key: string, range?: { start: number; end: number }): Promise<ReadableStream<Uint8Array>> {
+  if (remote) {
+    const res = await fetch(sbObject(key, 'authenticated'), {
+      headers: { ...sbHeaders(), ...(range ? { Range: `bytes=${range.start}-${range.end}` } : {}) },
+      cache: 'no-store',
+    });
+    if (!res.ok || !res.body) throw new Error(`Storage read failed (${res.status})`);
+    return res.body;
+  }
   return Readable.toWeb(fs.createReadStream(fullPath(key), range)) as ReadableStream<Uint8Array>;
 }
 
@@ -94,16 +151,21 @@ export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 export const IMAGE_KEY = /^images\/[0-9a-f]{32}\.(jpg|jpeg|png|webp)$/;
 
 /** True when the file's first bytes really are a JPEG, PNG or WebP (the extension alone is not trusted). */
-export function looksLikeImage(key: string) {
+export async function looksLikeImage(key: string): Promise<boolean> {
+  if (remote) {
+    try {
+      const res = await fetch(sbObject(key, 'authenticated'), { headers: { ...sbHeaders(), Range: 'bytes=0-11' }, cache: 'no-store' });
+      return res.ok && isImageHead(Buffer.from(await res.arrayBuffer()));
+    } catch {
+      return false;
+    }
+  }
   let fd: number | undefined;
   try {
     fd = fs.openSync(fullPath(key), 'r');
     const b = Buffer.alloc(12);
     fs.readSync(fd, b, 0, 12, 0);
-    const jpeg = b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
-    const png = b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
-    const webp = b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP';
-    return jpeg || png || webp;
+    return isImageHead(b);
   } catch {
     return false;
   } finally {
@@ -111,7 +173,20 @@ export function looksLikeImage(key: string) {
   }
 }
 
+function isImageHead(b: Buffer) {
+  {
+    const jpeg = b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+    const png = b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    const webp = b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP';
+    return jpeg || png || webp;
+  }
+}
+
 /** Removes a file that was refused right after upload (never one recorded in the database). */
-export function discardUpload(key: string) {
+export async function discardUpload(key: string) {
+  if (remote) {
+    await fetch(sbObject(key), { method: 'DELETE', headers: sbHeaders() }).catch(() => {});
+    return;
+  }
   fs.rmSync(fullPath(key), { force: true });
 }

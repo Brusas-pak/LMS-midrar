@@ -7,9 +7,9 @@ export async function GET(_request: Request, ctx: RouteContext<'/api/img/[name]'
   if (!(await getCurrentUser())) return new Response('Sign in first.', { status: 401 });
   const key = `images/${(await ctx.params).name}`;
   if (!IMAGE_KEY.test(key)) return new Response('Not found.', { status: 404 });
-  const size = statFile(key);
+  const size = await statFile(key);
   if (size === null) return new Response('Not found.', { status: 404 });
-  return new Response(readStream(key), {
+  return new Response(await readStream(key), {
     headers: {
       'Content-Type': IMAGE_TYPES[path.extname(key)],
       'Content-Length': String(size),

@@ -3,7 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { audit, queryOne } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth';
 import { hit, tooMany } from '@/lib/rateLimit';
-import { MAX_UPLOAD_BYTES, TooLarge, fileTypeOf, newKey, saveStream } from '@/lib/storage';
+import { MAX_UPLOAD_BYTES, REQUEST_LIMIT, TooLarge, fileTypeOf, newKey, saveStream } from '@/lib/storage';
 
 const fail = (status: number, error: string) => Response.json({ ok: false, error }, { status });
 
@@ -28,6 +28,7 @@ export async function PUT(request: NextRequest) {
   if (!type) return fail(400, 'This file type is not allowed. Use PDF, image, MP4/WebM video, MP3/M4A audio, or Word/PowerPoint/Excel.');
   const declared = Number(request.headers.get('content-length') || 0);
   if (declared > MAX_UPLOAD_BYTES) return fail(413, 'File is larger than 1 GB.');
+  if (declared > REQUEST_LIMIT) return fail(413, 'On this demo site files can be up to 4 MB. The real server takes up to 1 GB.');
   if (!request.body) return fail(400, 'No file received.');
 
   const section = await queryOne<{ batch_id: string }>(
@@ -42,7 +43,7 @@ export async function PUT(request: NextRequest) {
   try {
     size = await saveStream(key, request.body);
   } catch (e) {
-    if (e instanceof TooLarge) return fail(413, 'File is larger than 1 GB.');
+    if (e instanceof TooLarge) return fail(413, REQUEST_LIMIT < MAX_UPLOAD_BYTES ? 'On this demo site files can be up to 4 MB.' : 'File is larger than 1 GB.');
     return fail(500, 'Upload stopped before it finished. Try again.');
   }
   if (size === 0) return fail(400, 'The file is empty.');

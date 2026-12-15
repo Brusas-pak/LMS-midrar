@@ -144,7 +144,7 @@ export async function updateBatch(
 export async function setBatchCover(batchId: number, key: string | null): Promise<ActionResult> {
   const admin = await requireUser('admin');
   const { IMAGE_KEY, statFile } = await import('@/lib/storage');
-  if (key !== null && (!IMAGE_KEY.test(key) || statFile(key) === null)) return { ok: false, error: 'Upload the picture again.' };
+  if (key !== null && (!IMAGE_KEY.test(key) || (await statFile(key)) === null)) return { ok: false, error: 'Upload the picture again.' };
   const row = await queryOne<{ id: string }>('UPDATE batches SET cover_key = $2 WHERE id = $1 AND NOT archived RETURNING id', [batchId, key]);
   if (!row) return { ok: false, error: 'Batch not found.' };
   await audit(admin.id, 'update', 'batch', batchId, { cover: key });

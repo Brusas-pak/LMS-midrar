@@ -29,8 +29,8 @@ export async function PUT(request: NextRequest) {
   } catch (e) {
     return e instanceof TooLarge ? fail(413, 'Picture is larger than 5 MB.') : fail(500, 'Upload stopped. Try again.');
   }
-  if (!size || !looksLikeImage(key)) {
-    discardUpload(key);
+  if (!size || !(await looksLikeImage(key))) {
+    await discardUpload(key);
     return fail(400, 'This file is not a real picture.');
   }
   return Response.json({ ok: true, key });

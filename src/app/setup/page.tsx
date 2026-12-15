@@ -8,7 +8,7 @@ export const metadata = { title: 'First admin' };
 
 async function Gate() {
   if (await hasAnyAdmin()) redirect('/login');
-  return <SetupForm />;
+  return <SetupForm needsCode={Boolean(process.env.SETUP_CODE?.trim() || process.env.VERCEL)} />;
 }
 
 export default function SetupPage() {
