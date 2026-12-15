@@ -58,10 +58,17 @@ Then run `npm install`.
    - API routes answer 429 with `Retry-After`; server actions return a "please wait" message.
    - IP limits work only behind our own proxy: on the company server set `TRUST_PROXY=1`, with nginx sending `X-Real-IP`. Without that setting the IP header could be forged, so IP limits are skipped.
 
+6. **Certificates** (`src/app/actions/certificates.ts`, `src/components/CertificateCanvas.tsx`, `src/lib/certificateFields.ts`):
+   - Admin → Certificates: upload a finished design without the name (JPG/PNG up to 5 MB), drag dots to place name, course, date, verify code and an optional QR, and pick font (handwritten Great Vibes, Amiri serif, sans), size, width and colour. Positions are stored as fractions, so any picture size works.
+   - Give to chosen students of a batch (skips anyone who already has it), fix a misspelt name, revoke or make valid again.
+   - The certificate is drawn in the browser (so Urdu names join correctly), then wrapped into a PDF with pdf-lib. No server PDF library.
+   - Students: header link "Certificates" → `/dashboard/certificates`: download PDF, ask for a printed copy (name, phone, address), cancel while still new. Admin sees the requests with New / Printed / Posted / Cancelled and a note.
+   - Public `/verify/[code]` (codes like `AM-XXXX-XXXX`) shows valid, revoked or not found. Only what is printed on the certificate is shown.
+
 ## Next steps (in order)
 
 1. Install LibreTranslate on drive F only (`F:\libretranslate`, a Python 3.11 venv, with the pip cache, TMP and the Argos models also on F), then test Urdu ⇄ English. The first install attempt was stopped halfway.
-2. Certificates: a template engine, issuing to chosen students or a whole batch, and hard-copy requests.
+2. Vercel demo: the owner makes a free Supabase project (private bucket `lms`) and puts the env keys into Vercel, then deploy.
 3. Result card PDF with position and grade, publishing results, and email.
 4. Admin dashboard charts: enrollment, live attendance against recording views, students at risk.
 5. Later: Zoom cloud recordings (phase 4: needs Zoom Pro and a public URL), Bunny storage, a mobile app, merging LoR into the LMS.

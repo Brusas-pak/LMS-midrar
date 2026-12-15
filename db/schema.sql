@@ -264,6 +264,63 @@ CREATE TABLE IF NOT EXISTS rate_limits (
   count        integer NOT NULL DEFAULT 0
 );
 
+-- ── Certificates ────────────────────────────────────────────────────────────
+-- A template is a background picture (the designed certificate without a name) plus where the
+-- name, date and verify code go. Positions are fractions of the picture (0..1), so any size works.
+CREATE TABLE IF NOT EXISTS certificate_templates (
+  id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  title       text        NOT NULL,
+  image_key   text        NOT NULL,
+  width       integer     NOT NULL CHECK (width BETWEEN 200 AND 10000),
+  height      integer     NOT NULL CHECK (height BETWEEN 200 AND 10000),
+  fields      jsonb       NOT NULL DEFAULT '{}',
+  archived    boolean     NOT NULL DEFAULT false,
+  created_by  bigint      REFERENCES users(id),
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+
+-- One issued certificate. The name and course text are copied in, so later edits to a user or batch
+-- do not change a certificate already given. The code is what the public verify page looks up.
+CREATE TABLE IF NOT EXISTS certificates (
+  id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  template_id bigint      NOT NULL REFERENCES certificate_templates(id),
+  user_id     bigint      NOT NULL REFERENCES users(id),
+  batch_id    bigint      REFERENCES batches(id),
+  name_text   text        NOT NULL,
+  course_text text        NOT NULL DEFAULT '',
+  issued_on   date        NOT NULL DEFAULT CURRENT_DATE,
+  code        text        NOT NULL UNIQUE,
+  revoked     boolean     NOT NULL DEFAULT false,
+  issued_by   bigint      REFERENCES users(id),
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS certificates_user_idx ON certificates(user_id);
+-- A student gets a template once (a revoked one can be given again).
+CREATE UNIQUE INDEX IF NOT EXISTS certificates_one_per_template ON certificates(template_id, user_id) WHERE NOT revoked;
+
+-- A student asks for a printed copy to be posted.
+CREATE TABLE IF NOT EXISTS certificate_requests (
+  id             bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  certificate_id bigint      NOT NULL REFERENCES certificates(id),
+  user_id        bigint      NOT NULL REFERENCES users(id),
+  full_name      text        NOT NULL,
+  phone          text        NOT NULL,
+  address        text        NOT NULL,
+  city           text        NOT NULL,
+  country        text        NOT NULL DEFAULT 'Pakistan',
+  status         text        NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'printed', 'posted', 'cancelled')),
+  note           text        NOT NULL DEFAULT '',
+  created_at     timestamptz NOT NULL DEFAULT now(),
+  updated_at     timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS certificate_requests_status_idx ON certificate_requests(status);
+-- One open request per certificate.
+CREATE UNIQUE INDEX IF NOT EXISTS certificate_requests_open ON certificate_requests(certificate_id) WHERE status IN ('pending', 'printed');
+
+CREATE OR REPLACE TRIGGER certificate_templates_no_delete BEFORE DELETE ON certificate_templates FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+CREATE OR REPLACE TRIGGER certificates_no_delete          BEFORE DELETE ON certificates          FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+CREATE OR REPLACE TRIGGER certificate_requests_no_delete  BEFORE DELETE ON certificate_requests  FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+
 -- ── Supabase only: close its automatic public API ───────────────────────────
 -- Supabase publishes every table in "public" through a web API for the roles anon/authenticated.
 -- This app talks to Postgres directly and never uses that API, so those roles get no rights at all,

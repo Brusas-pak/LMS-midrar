@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { LogOut } from 'lucide-react';
+import { Award, LogOut } from 'lucide-react';
 import { logout } from '@/app/actions/auth';
 
 /** Header and page frame for the student side. */
@@ -13,9 +13,14 @@ export function StudentShell({ children }: { children: ReactNode }) {
           <Image src="/logo.png" alt="" width={44} height={31} style={{ height: 'auto' }} />
           <span className="text-sm font-bold tracking-tight">Al Midrar LMS</span>
         </Link>
-        <form action={logout}>
-          <button className="btn-ghost"><LogOut size={16} /> Sign out</button>
-        </form>
+        <div className="flex items-center gap-1">
+          <Link href="/dashboard/certificates" className="btn-ghost">
+            <Award size={16} /> <span className="hidden sm:inline">Certificates</span>
+          </Link>
+          <form action={logout}>
+            <button className="btn-ghost"><LogOut size={16} /> <span className="hidden sm:inline">Sign out</span></button>
+          </form>
+        </div>
       </header>
       <main className="mx-auto max-w-5xl p-4 sm:p-6">{children}</main>
     </div>
