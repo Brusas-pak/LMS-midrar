@@ -75,7 +75,7 @@ Then run `npm install`.
 ## Next steps (in order)
 
 1. Install LibreTranslate on drive F only (`F:\libretranslate`, a Python 3.11 venv, with the pip cache, TMP and the Argos models also on F), then test Urdu ⇄ English. The first install attempt was stopped halfway.
-2. Vercel demo: the owner makes a free Supabase project (private bucket `lms`) and puts the env keys into Vercel, then deploy.
+2. Vercel demo is live at https://almidrar-lms.vercel.app (project `almidrar-lms`, own free Supabase project, private bucket `lms`). Keys for it sit in the gitignored `.env.demo.local` (including `SETUP_CODE` for the first admin at /setup). Redeploy with `npx vercel --prod`; `.vercelignore` uploads only src, public, db and config.
 3. Test result emails with the institute's Gmail App Password (SMTP_USER / SMTP_PASS in .env.local).
 4. Admin dashboard charts: enrollment, live attendance against recording views, students at risk.
 5. Later: Zoom cloud recordings (phase 4: needs Zoom Pro and a public URL), Bunny storage, a mobile app, merging LoR into the LMS.

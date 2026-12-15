@@ -1,0 +1,12 @@
+# Upload ONLY what the site needs to build and run. Everything else stays on this computer:
+# .env files, the local database (.data), the owner's design folders, videos, notes and test accounts.
+/*
+!/src
+!/public
+!/db
+!/package.json
+!/package-lock.json
+!/next.config.ts
+!/tsconfig.json
+!/next-env.d.ts
+!/postcss.config.mjs

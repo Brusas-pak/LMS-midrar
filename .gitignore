@@ -100,3 +100,6 @@ Thumbs.db
 # Owner's design files (certificates with signatures, banners): keep off GitHub
 /Certificates/
 /lms-banners*/
+
+.vercel
+.env*
