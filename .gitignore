@@ -96,3 +96,7 @@ LOCAL_*.md
 !.vscode/extensions.json
 .idea/
 Thumbs.db
+
+# Owner's design files (certificates with signatures, banners): keep off GitHub
+/Certificates/
+/lms-banners*/
