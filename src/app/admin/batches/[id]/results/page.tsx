@@ -1,0 +1,45 @@
+import { Suspense } from 'react';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { ChevronLeft } from 'lucide-react';
+import { requireUser } from '@/lib/auth';
+import { query } from '@/lib/db';
+import { batchResult } from '@/lib/results';
+import { mailConfigured } from '@/lib/mail';
+import { ResultsBoard } from './ResultsBoard';
+
+export const metadata = { title: 'Results' };
+
+async function Content({ params }: { params: Promise<{ id: string }> }) {
+  const user = await requireUser('admin', 'trainer');
+  const id = Number((await params).id);
+  if (!Number.isInteger(id)) notFound();
+  const r = await batchResult(id);
+  if (!r) notFound();
+  // Last email per student, so the office sees who has been told.
+  const mails = await query<{ user_id: string; ok: boolean; created_at: string }>(
+    `SELECT DISTINCT ON (user_id) user_id, ok, created_at::text AS created_at FROM result_emails
+      WHERE batch_id = $1 ORDER BY user_id, id DESC`,
+    [id]
+  );
+  const lastMail: Record<number, { ok: boolean; at: string }> = {};
+  for (const m of mails) lastMail[Number(m.user_id)] = { ok: m.ok, at: m.created_at };
+  return (
+    <>
+      <Link href={`/admin/batches/${id}`} className="no-print mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
+        <ChevronLeft size={16} /> {r.batch}
+      </Link>
+      <ResultsBoard result={r} canEdit={user.role === 'admin'} mailReady={mailConfigured()} lastMail={lastMail} />
+    </>
+  );
+}
+
+export default function ResultsPage(props: PageProps<'/admin/batches/[id]/results'>) {
+  return (
+    <div className="mx-auto max-w-[1680px]">
+      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+        <Content params={props.params} />
+      </Suspense>
+    </div>
+  );
+}

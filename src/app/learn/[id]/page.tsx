@@ -1,10 +1,10 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { CheckCircle2, ChevronLeft, ClipboardCheck, Download, ExternalLink, FileText, PlayCircle, Video } from 'lucide-react';
+import { Award, CheckCircle2, ChevronLeft, ClipboardCheck, Download, ExternalLink, FileText, PlayCircle, Video } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
 import { openableBatch } from '@/lib/access';
-import { query } from '@/lib/db';
+import { query, queryOne } from '@/lib/db';
 import { StudentShell } from '@/components/StudentShell';
 import { BatchCover } from '@/components/BatchCover';
 import { KindIcon, KIND_LABEL, formatSize } from '@/components/kinds';
@@ -52,6 +52,7 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
     'SELECT id, title FROM subjects WHERE batch_id = $1 AND NOT archived ORDER BY sort, id',
     [id]
   );
+  const resultOut = Boolean(await queryOne('SELECT 1 FROM batch_results WHERE batch_id = $1 AND published', [id]));
   const current = subjects.find((s) => Number(s.id) === Number(sp.subject)) ?? subjects[0];
   const sections = current
     ? await query<{ id: string; title: string }>(
@@ -112,6 +113,11 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
         <div className="relative px-6 py-8 sm:px-8">
           <p className="text-xs font-semibold text-white/70">{batch.course}</p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{batch.title}</h1>
+          {resultOut && (
+            <Link href={`/learn/${id}/result`} className="btn mt-4 bg-white text-ink hover:bg-brand-soft">
+              <Award size={16} className="text-brand" /> My result card
+            </Link>
+          )}
           {recordings.length > 0 && (
             <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs backdrop-blur">
               <CheckCircle2 size={14} /> {watched} of {recordings.length} recordings watched in {current?.title}

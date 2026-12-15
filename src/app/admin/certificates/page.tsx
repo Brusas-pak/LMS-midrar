@@ -12,7 +12,8 @@ async function Content() {
             (SELECT COUNT(*) FROM certificates c WHERE c.template_id = t.id AND NOT c.revoked) AS issued
        FROM certificate_templates t WHERE NOT t.archived ORDER BY t.id DESC`
   );
-  const requests = await query<{
+  // Postal addresses and phone numbers: admins only, not trainers.
+  const requests = user.role !== 'admin' ? [] : await query<{
     id: string; status: RequestRow['status']; note: string; full_name: string; phone: string; address: string; city: string; country: string;
     created_at: string; code: string; template: string; student: string;
   }>(

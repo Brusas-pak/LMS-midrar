@@ -68,3 +68,16 @@ body {
   font-size: 1.2em;
   line-height: 1.9;
 }
+
+/* Printing a result card or result sheet: only the .print-area shows, on plain white paper. */
+@media print {
+  @page { margin: 12mm; }
+  body * { visibility: hidden; }
+  .print-area, .print-area * { visibility: visible; }
+  .print-area {
+    position: absolute; inset: 0 auto auto 0; width: 100%;
+    background: #fff !important; color: #111827 !important; box-shadow: none !important; border: 0 !important;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .no-print { display: none !important; }
+}

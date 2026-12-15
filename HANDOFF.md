@@ -65,11 +65,18 @@ Then run `npm install`.
    - Students: header link "Certificates" → `/dashboard/certificates`: download PDF, ask for a printed copy (name, phone, address), cancel while still new. Admin sees the requests with New / Printed / Posted / Cancelled and a note.
    - Public `/verify/[code]` (codes like `AM-XXXX-XXXX`) shows valid, revoked or not found. Only what is printed on the certificate is shown.
 
+7. **Results** (`src/lib/results.ts`, `src/app/actions/results.ts`, `src/components/ResultCard.tsx`), rules taken from the owner's old Exam Portal:
+   - A subject's marks are all its exams added up, each counted by the best submitted attempt. Pass = 33% of each subject by default (changeable per batch). Position by total; equal totals share a position. Grade A+ (80%) down to E, F if any subject failed.
+   - Admin → Results (or the "Results" button on a batch): master sheet with toppers, failed marks in red, print sheet, each student's card, "Release to students" and "Take back".
+   - Students: "My result card" on the course page once released → `/learn/[id]/result`, print or save as PDF from the browser. Only their own card.
+   - Email: "Email all" sends each student their marks and a link, through a free Gmail account. Needs `SMTP_USER` (the Gmail address) and `SMTP_PASS` (its App Password) in the server env, and `SITE_URL` (e.g. https://lms.almidrar.com) so links never come from a forged Host header. Every email is logged in `result_emails`. Not yet tested with a real mailbox.
+   - Printed-copy requests (addresses, phones) are shown to admins only, not trainers.
+
 ## Next steps (in order)
 
 1. Install LibreTranslate on drive F only (`F:\libretranslate`, a Python 3.11 venv, with the pip cache, TMP and the Argos models also on F), then test Urdu ⇄ English. The first install attempt was stopped halfway.
 2. Vercel demo: the owner makes a free Supabase project (private bucket `lms`) and puts the env keys into Vercel, then deploy.
-3. Result card PDF with position and grade, publishing results, and email.
+3. Test result emails with the institute's Gmail App Password (SMTP_USER / SMTP_PASS in .env.local).
 4. Admin dashboard charts: enrollment, live attendance against recording views, students at risk.
 5. Later: Zoom cloud recordings (phase 4: needs Zoom Pro and a public URL), Bunny storage, a mobile app, merging LoR into the LMS.
 

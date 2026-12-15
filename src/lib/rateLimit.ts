@@ -29,6 +29,7 @@ export const RULES = {
   // Admin work.
   upload: { limit: 120, windowSec: 600 },
   importCsv: { limit: 20, windowSec: 600 },
+  resultEmail: { limit: 5, windowSec: 3600 },
   translate: { limit: 60, windowSec: 600 },
   translateBulk: { limit: 5, windowSec: 600 },
 } satisfies Record<string, Rule>;

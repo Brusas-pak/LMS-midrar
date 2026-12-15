@@ -321,6 +321,33 @@ CREATE OR REPLACE TRIGGER certificate_templates_no_delete BEFORE DELETE ON certi
 CREATE OR REPLACE TRIGGER certificates_no_delete          BEFORE DELETE ON certificates          FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 CREATE OR REPLACE TRIGGER certificate_requests_no_delete  BEFORE DELETE ON certificate_requests  FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 
+-- ── Results ─────────────────────────────────────────────────────────────────
+-- Marks are worked out from exam attempts (src/lib/results.ts); this only keeps the batch's
+-- pass mark and whether students may see their result card yet.
+CREATE TABLE IF NOT EXISTS batch_results (
+  batch_id     bigint      PRIMARY KEY REFERENCES batches(id),
+  pass_percent integer     NOT NULL DEFAULT 33 CHECK (pass_percent BETWEEN 1 AND 100),
+  published    boolean     NOT NULL DEFAULT false,
+  published_at timestamptz,
+  published_by bigint      REFERENCES users(id),
+  updated_at   timestamptz NOT NULL DEFAULT now()
+);
+
+-- Each result email sent (or failed), so the office can see who was told.
+CREATE TABLE IF NOT EXISTS result_emails (
+  id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  batch_id   bigint      NOT NULL REFERENCES batches(id),
+  user_id    bigint      NOT NULL REFERENCES users(id),
+  ok         boolean     NOT NULL,
+  error      text        NOT NULL DEFAULT '',
+  sent_by    bigint      REFERENCES users(id),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS result_emails_batch_idx ON result_emails(batch_id, user_id);
+
+CREATE OR REPLACE TRIGGER batch_results_no_delete BEFORE DELETE ON batch_results FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+CREATE OR REPLACE TRIGGER result_emails_no_delete BEFORE DELETE ON result_emails FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+
 -- ── Supabase only: close its automatic public API ───────────────────────────
 -- Supabase publishes every table in "public" through a web API for the roles anon/authenticated.
 -- This app talks to Postgres directly and never uses that API, so those roles get no rights at all,

@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, ClipboardList } from 'lucide-react';
 import { query, queryOne } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { EditableTitle, InlineAdd } from '@/components/tree';
@@ -118,6 +118,9 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
             <h1 className="mt-1 text-2xl font-bold tracking-tight">{batch.title}</h1>
             <p className="mt-1 text-xs text-white/60">Batch ID {batch.id}</p>
           </div>
+          <Link href={`/admin/batches/${batch.id}/results`} className="btn bg-white/95 text-ink hover:bg-white">
+            <ClipboardList size={16} /> Results
+          </Link>
           <span className="rounded-full bg-white px-1 py-0.5">
             <StatusBadge status={batch.status} />
           </span>

@@ -2,12 +2,13 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Award, BookOpen, HeartHandshake, LayoutDashboard, Users } from 'lucide-react';
+import { Award, BookOpen, ClipboardList, HeartHandshake, LayoutDashboard, Users } from 'lucide-react';
 
 const ITEMS = [
   { href: '/admin', label: 'Overview', icon: LayoutDashboard, exact: true, also: '' },
   { href: '/admin/courses', label: 'Course Management', icon: BookOpen, exact: false, also: '/admin/batches' },
   { href: '/admin/users', label: 'Users', icon: Users, exact: false, also: '' },
+  { href: '/admin/results', label: 'Results', icon: ClipboardList, exact: false, also: '' },
   { href: '/admin/certificates', label: 'Certificates', icon: Award, exact: false, also: '' },
   { href: '/admin/initiatives', label: 'Welfare Initiatives', icon: HeartHandshake, exact: false, also: '' },
 ];
