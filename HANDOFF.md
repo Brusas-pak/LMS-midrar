@@ -1,0 +1,64 @@
+# Al Midrar LMS: where the work stands
+
+Al Midrar Institute's own LMS, built to replace the rented Learn360 LMS (lms.almidrar.com).
+The owner builds it together with Claude. This file lets a new session, on another Claude account or another computer, carry on.
+
+## Working rules (from the owner)
+
+- Reply briefly, in Roman Urdu.
+- Never delete data, files or records without asking first. Ask before changes that touch other parts.
+- Never change anything in the live Learn360 LMS.
+- No paid outside services: no paid AI API, and not the company's paid Zoom or Bunny accounts. Everything must work free or on the company's own server.
+- Production goes on the company's own server. Vercel or Supabase would only ever be a demo.
+- Keys live only in `.env.local`, which is never committed. Never print secret values; print key names only.
+- Keep student names, emails and other personal data out of docs, commits and chat.
+- The owner signs in to sites themselves. The local test accounts in `LOCAL_TEST_ACCOUNTS.md` (gitignored) are for localhost only.
+- Big downloads and tools go on drive F, never drive C.
+- UI headings use a sans font (Plus Jakarta Sans) with tight tracking, never serif. Urdu text uses Amiri.
+- Commit with explicit file paths, never `git add -A`: the owner's own folder `Portals Ex/` sits inside this one.
+- After each finished piece: type-check, lint, build, test in the browser as admin and as student, then commit and push to GitHub (`Brusas-pak/LMS-midrar`, branch `main`). Commits must be authored by `Brusas-pak`.
+
+## Stack and how to run
+
+- Next.js 16 (App Router, `cacheComponents` on, middleware in `src/proxy.ts`), React 19, Tailwind v4, TypeScript.
+  Read `AGENTS.md`: this Next.js differs from older versions. Request data is read inside `<Suspense>`.
+- Database: PGlite (Postgres in a folder) at `.data/pglite`, set up from `db/schema.sql` when the server starts.
+  Only one process can open it: stop the dev server before running scripts. If `DATABASE_URL` is set, a real Postgres is used instead.
+- Uploaded files: `.data/uploads` (a Bunny storage driver is planned).
+- Dev server: `npm run dev -- -p 3010` (configuration `lms-dev` in `.claude/launch.json`).
+- Checks: `npx next typegen`, then `npx tsc --noEmit`, `npx eslint src`, `npx next build`.
+- Demo data: `node scripts/seed-demo.mjs` (refuses to run against a real database).
+
+## Moving to another computer
+
+GitHub holds the code only. Copy these by hand (USB or a private drive), never through GitHub:
+
+- `.env.local`: the Zoom SDK keys, and later `LIBRETRANSLATE_URL`.
+- `.data/`: the local database and uploaded files.
+- `LOCAL_TEST_ACCOUNTS.md`: the local test logins.
+
+Then run `npm install`.
+
+## What is built
+
+1. **Phase 1–2:** sign in (hashed passwords, sessions as random httpOnly cookies with only a hash kept in the database, login lockout after wrong tries), programs, batches, subjects, sections, files and links, enrollment, the student dashboard and course pages, video watch tracking, the audit log, and no hard deletes (triggers block them).
+2. **Phase 3, Zoom live classes:** the Meeting SDK runs inside the site (`public/zoom/meeting.html`) on the owner's free Zoom account. Students wait on our page until the class has started. Attendance comes from our own heartbeat. Not yet tested with a real host starting a class.
+3. **Admin:** redesign with an Overview page, full-width pages, sliders (coming soon, welfare initiatives), a welfare initiatives admin, a reminders panel, and batch covers.
+4. **Exams** (`src/lib/exam.ts`, `src/app/actions/exams.ts`):
+   - All timing is enforced on the server, and the right answers never reach the browser.
+   - CSV question import.
+   - Results, attempts, and questions that lock once students start.
+   - Every question can be in Urdu and English: the translation is stored next to the question and can be edited.
+   - Formatting: `**bold**`, size S to XL, RTL/LTR (`src/components/RichText.tsx`, built as React elements, never raw HTML).
+   - Auto-translate uses a self-hosted **LibreTranslate** (`src/lib/translate.ts`, `LIBRETRANSLATE_URL`). Without it, the admin types the translation.
+
+## Next steps (in order)
+
+1. Install LibreTranslate on drive F only (`F:\libretranslate`, a Python 3.11 venv, with the pip cache, TMP and the Argos models also on F), then test Urdu ⇄ English. The first install attempt was stopped halfway.
+2. Certificates: a template engine, issuing to chosen students or a whole batch, and hard-copy requests.
+3. Result card PDF with position and grade, publishing results, and email.
+4. Rate limiting per user for answers, uploads, joining and translating. Login already has a lockout.
+5. Admin dashboard charts: enrollment, live attendance against recording views, students at risk.
+6. Later: Zoom cloud recordings (phase 4: needs Zoom Pro and a public URL), Bunny storage, a mobile app, merging LoR into the LMS.
+
+Reference plans: `LMS-clone-plan.md` and `LMS-admin-crawl.md` in the owner's `Lor midrar` folder.
