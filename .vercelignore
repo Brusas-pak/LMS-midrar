@@ -10,3 +10,6 @@
 !/tsconfig.json
 !/next-env.d.ts
 !/postcss.config.mjs
+!/scripts
+/scripts/*
+!/scripts/check-client-imports.mjs
