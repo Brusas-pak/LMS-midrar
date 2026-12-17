@@ -110,7 +110,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
       [id]
     )
   ).map<Enrolled>((r) => ({
-    id: Number(r.id), userId: Number(r.user_id), name: r.name, email: r.email, status: r.status, expires: day(r.expires_at),
+    id: Number(r.id), userId: Number(r.user_id), name: r.name, email: canEdit ? r.email : '', status: r.status, expires: day(r.expires_at),
     expired: r.expired, watched: Number(r.watched),
   }));
 

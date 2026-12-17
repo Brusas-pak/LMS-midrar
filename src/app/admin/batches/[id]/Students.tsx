@@ -34,13 +34,16 @@ export function Students({ rows, isAdmin }: { rows: Enrolled[]; isAdmin: boolean
               ) : (
                 <p className="truncate font-medium">{r.name}</p>
               )}
-              <p className="truncate text-xs text-muted">
-                {r.email}
-                {r.expires && ` · until ${r.expires}`}
-                {` · ${r.watched} video${r.watched === 1 ? '' : 's'} done`}
-              </p>
+              {/* Contact details and access dates are for the office only. */}
+              {isAdmin && (
+                <p className="truncate text-xs text-muted">
+                  {r.email}
+                  {r.expires && ` · until ${r.expires}`}
+                  {` · ${r.watched} video${r.watched === 1 ? '' : 's'} done`}
+                </p>
+              )}
             </div>
-            {r.status === 'blocked' ? (
+            {!isAdmin ? null : r.status === 'blocked' ? (
               <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700">Unenrolled</span>
             ) : r.expired ? (
               <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">Expired</span>

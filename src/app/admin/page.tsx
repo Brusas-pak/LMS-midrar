@@ -39,7 +39,7 @@ async function Overview() {
     `SELECT CASE WHEN $1::bigint IS NULL THEN (SELECT count(*) FROM users WHERE role = 'student' AND active)
                  ELSE (SELECT count(DISTINCT e.user_id) FROM enrollments e JOIN batches b ON b.id = e.batch_id
                         WHERE e.status = 'allowed' AND NOT b.archived AND ${MY_BATCH}) END AS students,
-            (SELECT count(*) FROM batches b WHERE b.status = 'published' AND NOT b.archived AND ${MY_BATCH}) AS batches,
+            (SELECT count(*) FROM batches b WHERE NOT b.archived AND ($1::bigint IS NOT NULL OR b.status = 'published') AND ${MY_BATCH}) AS batches,
             (SELECT count(*) ${IN_ITEM} AND a.kind IN ('video', 'audio')) AS recordings,
             (SELECT count(*) ${IN_ITEM} AND a.kind IN ('pdf', 'image', 'document')) AS files`,
     [mine]
@@ -70,7 +70,7 @@ async function Overview() {
 
   const cards = [
     { label: isAdmin ? 'Active students' : 'Your students', value: stats?.students, icon: GraduationCap, href: isAdmin ? '/admin/users' : '/admin/courses', tone: 'bg-brand-soft text-brand-dark' },
-    { label: 'Published batches', value: stats?.batches, icon: BookOpen, href: '/admin/courses', tone: 'bg-blue-50 text-blue-700' },
+    { label: isAdmin ? 'Published batches' : 'Your batches', value: stats?.batches, icon: BookOpen, href: '/admin/courses', tone: 'bg-blue-50 text-blue-700' },
     { label: 'Recordings', value: stats?.recordings, icon: PlayCircle, href: '/admin/courses', tone: 'bg-red-50 text-red-600' },
     { label: 'Notes & files', value: stats?.files, icon: FileText, href: '/admin/courses', tone: 'bg-emerald-50 text-emerald-700' },
   ];
@@ -79,7 +79,7 @@ async function Overview() {
     <div className="mx-auto max-w-[1680px]">
       <div className="mb-5">
         <h1 className="text-xl font-bold tracking-tight">Overview</h1>
-        <p className="text-sm text-muted">Al Midrar LMS today.</p>
+        <p className="text-sm text-muted">{isAdmin ? 'Al Midrar LMS today.' : 'The batches you teach.'}</p>
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
