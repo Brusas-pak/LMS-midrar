@@ -420,6 +420,41 @@ CREATE OR REPLACE TRIGGER tickets_no_delete BEFORE DELETE ON tickets FOR EACH RO
 CREATE OR REPLACE TRIGGER ticket_messages_no_delete BEFORE DELETE ON ticket_messages FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 
 
+-- Invoices and the payments made against them. The status (unpaid / partly / paid / over) is worked out
+-- from the payments, never typed in. Nothing is deleted: an invoice is cancelled, a wrong payment is voided.
+CREATE TABLE IF NOT EXISTS invoices (
+  id            bigint GENERATED ALWAYS AS IDENTITY (START WITH 5001) PRIMARY KEY,
+  user_id       bigint        NOT NULL REFERENCES users(id),
+  batch_id      bigint        REFERENCES batches(id),
+  title         text          NOT NULL CHECK (length(title) BETWEEN 2 AND 150),
+  amount        numeric(12,2) NOT NULL CHECK (amount > 0 AND amount <= 10000000),
+  currency      text          NOT NULL DEFAULT 'PKR' CHECK (currency IN ('PKR', 'USD')),
+  invoice_date  date          NOT NULL DEFAULT current_date,
+  due_date      date,
+  note          text          NOT NULL DEFAULT '',
+  cancelled     boolean       NOT NULL DEFAULT false,
+  cancel_reason text          NOT NULL DEFAULT '',
+  created_by    bigint        REFERENCES users(id),
+  created_at    timestamptz   NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS invoices_user ON invoices (user_id, id DESC);
+CREATE TABLE IF NOT EXISTS payments (
+  id          bigint GENERATED ALWAYS AS IDENTITY (START WITH 7001) PRIMARY KEY,
+  invoice_id  bigint        NOT NULL REFERENCES invoices(id),
+  amount      numeric(12,2) NOT NULL CHECK (amount > 0 AND amount <= 10000000),
+  method      text          NOT NULL CHECK (method IN ('bank', 'cash', 'card', 'other')),
+  reference   text          NOT NULL DEFAULT '',
+  paid_on     date          NOT NULL DEFAULT current_date,
+  voided      boolean       NOT NULL DEFAULT false,
+  void_reason text          NOT NULL DEFAULT '',
+  recorded_by bigint        REFERENCES users(id),
+  created_at  timestamptz   NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS payments_invoice ON payments (invoice_id);
+CREATE OR REPLACE TRIGGER invoices_no_delete BEFORE DELETE ON invoices FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+CREATE OR REPLACE TRIGGER payments_no_delete BEFORE DELETE ON payments FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+
+
 -- ── Supabase only: close its automatic public API ───────────────────────────
 -- Supabase publishes every table in "public" through a web API for the roles anon/authenticated.
 -- This app talks to Postgres directly and never uses that API, so those roles get no rights at all,

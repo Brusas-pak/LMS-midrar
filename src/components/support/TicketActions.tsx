@@ -1,19 +1,20 @@
 'use client';
 
-import { useActionState, useRef, useTransition, useState } from 'react';
+import { useRef, useTransition, useState } from 'react';
+import { useKeepForm } from '@/components/useKeepForm';
 import { Send } from 'lucide-react';
 import { createTicket, replyTicket, setTicketStatus } from '@/app/actions/tickets';
 import { FormError, SubmitButton } from '@/components/forms';
 
 export function ReplyBox({ id }: { id: number }) {
   const ref = useRef<HTMLFormElement>(null);
-  const [state, action] = useActionState(async (p: Awaited<ReturnType<typeof replyTicket>>, f: FormData) => {
+  const { state, onSubmit } = useKeepForm(async (p: Awaited<ReturnType<typeof replyTicket>>, f: FormData) => {
     const r = await replyTicket(p, f);
     if (!r?.error) ref.current?.reset();
     return r;
-  }, undefined);
+  });
   return (
-    <form ref={ref} action={action} className="card mt-6 space-y-3 p-4">
+    <form ref={ref} onSubmit={onSubmit} className="card mt-6 space-y-3 p-4">
       <input type="hidden" name="id" value={id} />
       <textarea name="body" required rows={4} maxLength={4000} dir="auto" placeholder="Write your reply…" className="input min-h-28" />
       <FormError message={state?.error} />
@@ -46,9 +47,9 @@ export function StatusButton({ id, to }: { id: number; to: 'open' | 'closed' }) 
 }
 
 export function NewTicketForm() {
-  const [state, action] = useActionState(createTicket, undefined);
+  const { state, onSubmit } = useKeepForm(createTicket);
   return (
-    <form action={action} className="card space-y-4 p-6">
+    <form onSubmit={onSubmit} className="card space-y-4 p-6">
       <div>
         <span className="label">What is it about?</span>
         <div className="grid gap-2 sm:grid-cols-3">

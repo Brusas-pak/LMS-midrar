@@ -1,15 +1,15 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useKeepForm } from '@/components/useKeepForm';
 import { LockKeyhole, Mail, Phone, UserRound } from 'lucide-react';
 import { signup } from '@/app/actions/auth';
 import { FormError, SubmitButton } from '@/components/forms';
 import { IconField } from '@/components/IconField';
 
 export function SignupForm() {
-  const [state, action] = useActionState(signup, undefined);
+  const { state, onSubmit } = useKeepForm(signup);
   return (
-    <form action={action} className="space-y-4">
+    <form onSubmit={onSubmit} className="space-y-4">
       <IconField icon={<UserRound size={19} />} name="name" autoComplete="name" required maxLength={100} placeholder="Full name" aria-label="Full name" />
       <IconField icon={<Mail size={19} />} name="email" type="email" autoComplete="email" required placeholder="Email" aria-label="Email" />
       <IconField icon={<Phone size={19} />} name="phone" type="tel" autoComplete="tel" placeholder="WhatsApp number" aria-label="WhatsApp number" />
