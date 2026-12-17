@@ -37,7 +37,10 @@ async function createBackend(): Promise<Backend> {
     // so a frozen function never wakes up holding a socket the pooler already cut.
     const { attachDatabasePool } = await import('@vercel/functions');
     const open = () => {
-      const s = postgres(url, { max: 4, idle_timeout: 5, max_lifetime: 120, connect_timeout: 5, prepare: false });
+      // max_pipeline 1: one query at a time per connection. Supabase's transaction pooler does not cope with
+      // several queries sent down one connection at once (postgres.js does that by default): parallel reads on
+      // a page then hung until the timeout. Measured: 9 parallel reads hung forever with pipelining, 0.5 s without.
+      const s = postgres(url, { max: 4, max_pipeline: 1, idle_timeout: 5, max_lifetime: 120, connect_timeout: 5, prepare: false });
       if (process.env.VERCEL) attachDatabasePool(s);
       return s;
     };
