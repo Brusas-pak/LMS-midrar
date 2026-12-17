@@ -17,6 +17,7 @@ function transporter() {
       host: process.env.SMTP_HOST || 'smtp.gmail.com',
       port,
       secure: port === 465,
+      requireTLS: port !== 465, // 587: insist on encryption (STARTTLS)
       auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
       pool: true,
       maxConnections: 2,
