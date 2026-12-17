@@ -6,6 +6,7 @@ import { logout } from '@/app/actions/auth';
 import { requireUser } from '@/lib/auth';
 import { Nav, NavFallback } from './NavLink';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { BackButton } from '@/components/BackButton';
 
 async function Who() {
   const user = await requireUser('admin', 'trainer');
@@ -16,7 +17,7 @@ async function Who() {
     .join('');
   return (
     <div className="flex items-center gap-3">
-              <ThemeToggle />
+      <ThemeToggle />
       <div className="text-right">
         <p className="text-sm font-semibold leading-tight">{user.name}</p>
         <p className="text-xs capitalize text-muted">{user.role}</p>
@@ -53,11 +54,13 @@ export default function AdminLayout({ children }: LayoutProps<'/admin'>) {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 border-b border-line bg-surface/85 backdrop-blur">
           <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6">
-            <Link href="/admin" className="flex items-center gap-2 md:hidden">
-              <Image className="logo-img" src="/logo.png" alt="" width={36} height={25} style={{ height: 'auto' }} />
-              <span className="text-sm font-bold tracking-tight">Al Midrar</span>
-            </Link>
-            <span className="hidden text-sm text-muted md:block">Admin panel</span>
+            <div className="flex min-w-0 items-center gap-3">
+              <Link href="/admin" className="flex items-center gap-2 md:hidden">
+                <Image className="logo-img" src="/logo.png" alt="" width={36} height={25} style={{ height: 'auto' }} />
+              </Link>
+              <BackButton />
+              <span className="hidden text-sm text-muted md:block">Admin panel</span>
+            </div>
             <div className="flex items-center gap-3">
               <Suspense fallback={null}>
                 <Who />

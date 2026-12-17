@@ -6,6 +6,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { logout } from '@/app/actions/auth';
 import { ThemeToggle } from './ThemeToggle';
 import { AccountMenu } from './AccountMenu';
+import { BackButton } from './BackButton';
 
 async function Account() {
   const user = await getCurrentUser();
@@ -20,8 +21,9 @@ export function StudentShell({ children }: { children: ReactNode }) {
       <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-line bg-surface/85 px-4 backdrop-blur sm:px-6">
         <Link href="/dashboard" className="flex items-center gap-2">
           <Image className="logo-img" src="/logo.png" alt="" width={44} height={31} style={{ height: 'auto' }} />
-          <span className="text-sm font-bold tracking-tight">Al Midrar LMS</span>
+          <span className="hidden text-sm font-bold tracking-tight sm:inline">Al Midrar LMS</span>
         </Link>
+        <BackButton className="ml-3 mr-auto" />
         <div className="flex items-center gap-2">
           <Link href="/dashboard" className="hidden text-sm font-semibold underline-offset-4 hover:text-brand-dark hover:underline sm:block">My courses</Link>
           <ThemeToggle />

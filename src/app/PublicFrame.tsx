@@ -6,6 +6,7 @@ import { getCurrentUser, homeFor } from '@/lib/auth';
 import { INSTITUTE } from '@/lib/institute';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { SocialIcon } from '@/components/SocialIcon';
+import { BackButton } from '@/components/BackButton';
 import { query } from '@/lib/db';
 import { NavMenu, type NavProgramme } from './NavMenu';
 
@@ -43,6 +44,7 @@ export function PublicHeader() {
               <span className="mt-1 block text-[9px] font-semibold tracking-[0.12em] text-muted">PURPOSE | PERCEPTION | PEACE</span>
             </span>
           </Link>
+          <BackButton />
           <Suspense fallback={<NavMenu programmes={[]} />}>
             <Nav />
           </Suspense>

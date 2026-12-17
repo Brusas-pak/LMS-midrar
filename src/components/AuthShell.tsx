@@ -1,10 +1,12 @@
 import Image from 'next/image';
 import type { ReactNode } from 'react';
 import { ThemeToggle } from './ThemeToggle';
+import { BackButton } from './BackButton';
 
 export function AuthShell({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   return (
     <main className="relative flex min-h-screen items-center justify-center px-4 py-12">
+      <BackButton className="absolute left-4 top-4" />
       <ThemeToggle className="absolute right-4 top-4" />
       <div className="w-full max-w-sm">
         <div className="mb-6 flex flex-col items-center text-center">
