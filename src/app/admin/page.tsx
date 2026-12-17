@@ -1,3 +1,4 @@
+import { Greeting } from '@/components/Greeting';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { BookOpen, ChevronRight, FileText, GraduationCap, PlayCircle, Video } from 'lucide-react';
@@ -64,10 +65,7 @@ async function Overview() {
 
   return (
     <div className="mx-auto max-w-[1680px]">
-      <div className="rise">
-        <p className="text-sm text-muted">Assalam u alaikum, {user.name.split(' ')[0]}</p>
-        <h1 className="text-2xl font-bold tracking-tight">Overview</h1>
-      </div>
+      <Greeting name={user.name} line="Here is how Al Midrar LMS looks today." />
 
       <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
         {cards.map((c, i) => (

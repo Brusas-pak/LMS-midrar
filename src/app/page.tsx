@@ -3,12 +3,13 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { ArrowRight, Award, CheckCircle2, ClipboardCheck, MessageCircle, Phone, PlayCircle, Radio } from 'lucide-react';
 import { hasAnyAdmin } from '@/lib/auth';
-import { query } from '@/lib/db';
+import { query, queryOne } from '@/lib/db';
 import { INSTITUTE } from '@/lib/institute';
 import { PublicFooter, PublicHeader } from './PublicFrame';
 import { HomeCourses, initialsOf, type PublicBatch } from './HomeCourses';
 import { HomeBanners } from './HomeBanners';
 import { HeroPromo } from './HeroPromo';
+import { Admissions, CountUp, type ScheduleItem } from './HomeSections';
 import { HomePopup } from './HomePopup';
 
 export const metadata = {
@@ -57,6 +58,41 @@ export default function Home() {
           </div>
         </section>
 
+        {/* About, like almidrar.com */}
+        <section className="relative overflow-hidden bg-night text-white">
+          <div className="pointer-events-none absolute -left-20 top-10 h-72 w-72 rounded-full bg-brand/25 blur-3xl" />
+          <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[1.2fr_1fr]">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.25em] text-brand">— About</p>
+              <h2 className="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">Al-Midrar Institute</h2>
+              <p className="mt-4 text-white/75">
+                More than an institute: a movement of meaningful change. Authentic Islamic knowledge, rooted in the Qur&apos;an and
+                Sunnah, taught for real life by qualified scholars, so today&apos;s Muslim learns with clarity, self-worth and purpose.
+              </p>
+              <a href={INSTITUTE.about} target="_blank" rel="noopener noreferrer" className="mt-6 inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-3 font-bold transition hover:-translate-y-0.5 hover:bg-brand-dark">
+                Discover more
+              </a>
+            </div>
+            <Suspense fallback={<div className="h-40" />}>
+              <Stats />
+            </Suspense>
+          </div>
+        </section>
+
+        {/* Admissions open: next batch with a countdown, and the schedule */}
+        <section className="mx-auto max-w-6xl px-4 pt-16 sm:px-6">
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.25em] text-brand">Admissions open</p>
+              <h2 className="text-3xl font-extrabold tracking-tight">Upcoming &amp; ongoing courses</h2>
+            </div>
+            <Link href="/#courses" className="inline-flex items-center gap-1 font-semibold text-brand-dark hover:underline">View all courses <ArrowRight size={15} /></Link>
+          </div>
+          <Suspense fallback={<div className="h-72 rounded-3xl bg-paper" />}>
+            <Schedule />
+          </Suspense>
+        </section>
+
         {/* Courses */}
         <section id="courses" className="mx-auto max-w-7xl scroll-mt-24 px-4 py-16 sm:px-6">
           <h2 className="text-center text-4xl font-bold tracking-tight">Our Courses</h2>
@@ -78,9 +114,9 @@ export default function Home() {
           </h2>
           <ol className="mt-10 grid gap-5 md:grid-cols-3">
             {[
-              ['Choose a course', 'Pick a programme above that fits you.'],
-              ['Enrol with Al Midrar', 'Message us on WhatsApp or call; we add you to the batch.'],
-              ['Sign in and learn', 'Use the email and password we send you. Classes, recordings and exams are waiting.'],
+              ['Create your account', 'Press Join LMS and register with your email. It takes a minute.'],
+              ['Choose a course', 'Pick a programme above and enrol with Al Midrar on WhatsApp or by phone.'],
+              ['Start learning', 'Once enrolled, your classes, recordings and exams open in your account.'],
             ].map(([t, d], i) => (
               <li key={t} className="card relative p-6 pt-8">
                 <span className="absolute -top-4 left-6 grid h-9 w-9 place-items-center rounded-full bg-brand text-sm font-bold text-white ring-4 ring-paper">
@@ -291,4 +327,46 @@ function CardsSkeleton() {
       ))}
     </div>
   );
+}
+
+/** Real numbers from the LMS, counted up like almidrar.com. */
+async function Stats() {
+  const r = await queryOne<{ courses: string; students: string; certs: string }>(
+    `SELECT (SELECT count(*) FROM courses WHERE NOT archived) AS courses,
+            (SELECT count(*) FROM users WHERE role = 'student' AND active) AS students,
+            (SELECT count(*) FROM certificates WHERE NOT revoked) AS certs`
+  );
+  const items = [
+    ['Courses', Number(r?.courses ?? 0)],
+    ['Students online', Number(r?.students ?? 0)],
+    ['Certificates issued', Number(r?.certs ?? 0)],
+  ] as const;
+  return (
+    <div className="grid grid-cols-3 gap-3">
+      {items.map(([k, v]) => (
+        <div key={k} className="rounded-2xl border border-white/10 bg-white/5 p-4 text-center">
+          <p className="text-3xl font-extrabold text-brand sm:text-4xl"><CountUp to={v} suffix="+" /></p>
+          <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-white/70">{k}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+async function Schedule() {
+  const rows = await query<{ id: string; course: string; title: string; status: string; start_date: string | Date | null; price: string; duration: string; sessions: number | null; delivery: string }>(
+    `SELECT b.id, c.title AS course, b.title, b.status, b.start_date, b.price, b.duration, b.sessions, b.delivery
+       FROM batches b JOIN courses c ON c.id = b.course_id JOIN qualifications q ON q.id = c.qualification_id
+      WHERE NOT b.archived AND NOT c.archived AND NOT q.archived AND b.status IN ('published', 'coming_soon')
+      ORDER BY (b.status = 'coming_soon') DESC, b.start_date ASC NULLS LAST, b.id DESC LIMIT 12`
+  );
+  const items: ScheduleItem[] = rows.map((r) => {
+    const iso = r.start_date ? new Date(r.start_date).toISOString().slice(0, 10) : null;
+    return {
+      id: Number(r.id), course: r.course, batch: r.title, upcoming: r.status === 'coming_soon',
+      start: iso ? `${iso}T00:00:00+05:00` : null, startLabel: day(r.start_date), price: r.price,
+      facts: [r.delivery === 'recorded' ? 'Recorded' : 'Live online', r.duration, r.sessions ? `${r.sessions} sessions` : ''].filter(Boolean).join(' · '),
+    };
+  });
+  return <Admissions items={items} />;
 }

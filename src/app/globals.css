@@ -104,6 +104,11 @@ body {
   @apply inline-block h-2 w-2 rounded-full bg-red-600;
   animation: live-pulse 1.6s infinite;
 }
+@keyframes wave {
+  0%, 100% { transform: rotate(0); }
+  20%, 60% { transform: rotate(16deg); }
+  40%, 80% { transform: rotate(-8deg); }
+}
 @keyframes slide-in {
   from { transform: translateX(100%); }
   to { transform: none; }

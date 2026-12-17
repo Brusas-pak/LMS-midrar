@@ -17,6 +17,11 @@ export const RULES = {
   loginIp: { limit: 30, windowSec: 600 }, // per IP: stops trying many emails from one place
   setup: { limit: 10, windowSec: 600 }, // first-admin form, per IP
   signup: { limit: 5, windowSec: 3600 }, // new student accounts, per IP
+  resetEmail: { limit: 3, windowSec: 3600 }, // reset emails, per address
+  resetIp: { limit: 10, windowSec: 3600 }, // reset requests, per IP
+  ticketNew: { limit: 5, windowSec: 3600 }, // new support tickets, per user
+  ticketReply: { limit: 30, windowSec: 600 }, // ticket replies, per user
+  profile: { limit: 20, windowSec: 600 }, // profile and password changes, per user
   signupAll: { limit: 100, windowSec: 3600 }, // when the IP is unknown: a ceiling for everyone together
   // Exams (students). An exam page saves each pick, so this is generous.
   examAnswer: { limit: 240, windowSec: 60 },

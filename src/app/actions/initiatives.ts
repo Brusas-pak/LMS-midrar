@@ -29,7 +29,7 @@ async function clean(input: InitiativeInput): Promise<{ ok: true; v: InitiativeI
 }
 
 function refresh() {
-  revalidatePath('/admin/initiatives');
+  revalidatePath('/admin/website');
   revalidatePath('/dashboard');
 }
 

@@ -5,6 +5,7 @@ import { CircleUser, GraduationCap, Mail, MapPin, Phone } from 'lucide-react';
 import { getCurrentUser, homeFor } from '@/lib/auth';
 import { INSTITUTE } from '@/lib/institute';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { SocialIcon } from '@/components/SocialIcon';
 import { query } from '@/lib/db';
 import { NavMenu, type NavProgramme } from './NavMenu';
 
@@ -23,9 +24,13 @@ export function PublicHeader() {
           <a href={`mailto:${INSTITUTE.email}`} className="flex shrink-0 items-center gap-1.5 hover:text-white">
             <Mail size={13} className="text-brand" /> {INSTITUTE.email}
           </a>
-          <a href={INSTITUTE.site} target="_blank" rel="noopener noreferrer" className="ml-auto hidden shrink-0 hover:text-white sm:block">
-            almidrar.com
-          </a>
+          <span className="ml-auto hidden shrink-0 items-center gap-3 sm:flex">
+            {INSTITUTE.social.map(([n, u]) => (
+              <a key={n} href={u} target="_blank" rel="noopener noreferrer" aria-label={n} className="transition hover:-translate-y-0.5 hover:text-brand">
+                <SocialIcon name={n} />
+              </a>
+            ))}
+          </span>
         </div>
       </div>
 

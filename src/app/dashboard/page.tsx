@@ -1,3 +1,4 @@
+import { Greeting } from '@/components/Greeting';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { CalendarDays, ChevronRight, HeartHandshake, Lock, PlayCircle, Sparkles, Video } from 'lucide-react';
@@ -131,18 +132,12 @@ async function Courses() {
   const liveNow = withStatus.filter((c) => c.status === 'live' || c.status === 'waiting');
   const upcoming = withStatus.filter((c) => c.status === 'upcoming');
   const past = withStatus.filter((c) => c.status === 'ended').reverse().slice(0, 5);
-  const firstName = user.name.split(' ')[0];
 
   return (
     <>
       {/* Greeting */}
-      <section className="rise relative overflow-hidden rounded-3xl bg-night px-6 py-8 text-white sm:px-8">
-        <div className="pointer-events-none absolute -right-10 -top-16 h-56 w-56 rounded-full bg-brand/30 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-20 right-24 h-40 w-40 rounded-full bg-brand/20 blur-3xl" />
-        <p className="text-sm text-white/60">Assalam u alaikum</p>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight">{firstName}</h1>
-        <div className="mt-5 flex flex-wrap gap-2 text-xs">
-          <span className="rounded-full bg-white/10 px-3 py-1">
+      <Greeting name={user.name}>
+          <span className="rounded-full bg-white/20 px-3 py-1">
             {current.length} course{current.length === 1 ? '' : 's'}
           </span>
           {liveNow.some((c) => c.status === 'live') && (
@@ -150,9 +145,8 @@ async function Courses() {
               <span className="live-dot bg-white" /> {liveNow.filter((c) => c.status === 'live').length} live now
             </span>
           )}
-          {upcoming.length > 0 && <span className="rounded-full bg-white/10 px-3 py-1">{upcoming.length} upcoming this week</span>}
-        </div>
-      </section>
+          {upcoming.length > 0 && <span className="rounded-full bg-white/20 px-3 py-1">{upcoming.length} upcoming this week</span>}
+      </Greeting>
 
       {/* Live now: the most important thing on the page */}
       {liveNow.map((c, i) => (

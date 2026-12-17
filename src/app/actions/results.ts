@@ -1,10 +1,10 @@
 'use server';
 
-import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { requireUser } from '@/lib/auth';
 import { audit, query } from '@/lib/db';
 import { batchResult, ordinal, type BatchResult, type ResultRow } from '@/lib/results';
+import { siteUrl } from '@/lib/siteUrl';
 import { esc, mailConfigured, sendMail } from '@/lib/mail';
 import { hit, waitText } from '@/lib/rateLimit';
 import type { ActionResult } from './courses';
@@ -84,14 +84,7 @@ export async function emailResults(batchId: number, userIds?: number[]): Promise
   if (!r) return { ok: false, error: 'Batch not found.' };
   if (!r.published) return { ok: false, error: 'Release the result first, so the link in the email opens.' };
 
-  // The site's own address. SITE_URL (e.g. https://lms.almidrar.com) wins, so a forged Host header can never
-  // put someone else's link in our emails; the request's host is only a fallback for local testing.
-  let base = process.env.SITE_URL?.trim().replace(/\/+$/, '') || '';
-  if (!/^https?:\/\/[^/\s]+$/.test(base)) {
-    const h = await headers();
-    const host = h.get('host') || 'localhost:3000';
-    base = `${host.startsWith('localhost') ? 'http' : 'https'}://${host}`;
-  }
+  const base = await siteUrl();
   const link = `${base}/learn/${batchId}/result`;
 
   const want = userIds?.length ? new Set(userIds.map(Number)) : null;

@@ -20,7 +20,7 @@ function cleanLink(raw: string): string | null {
 
 function done() {
   revalidatePath('/');
-  revalidatePath('/admin/homepage');
+  revalidatePath('/admin/website');
 }
 
 export async function addBanner(key: string, title: string, link: string): Promise<ActionResult> {

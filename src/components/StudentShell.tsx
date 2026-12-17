@@ -1,9 +1,17 @@
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Award, LogOut } from 'lucide-react';
+import { LogOut } from 'lucide-react';
+import { getCurrentUser } from '@/lib/auth';
 import { logout } from '@/app/actions/auth';
 import { ThemeToggle } from './ThemeToggle';
+import { AccountMenu } from './AccountMenu';
+
+async function Account() {
+  const user = await getCurrentUser();
+  if (!user) return null;
+  return <AccountMenu name={user.name} email={user.email} />;
+}
 
 /** Header and page frame for the student side. */
 export function StudentShell({ children }: { children: ReactNode }) {
@@ -14,14 +22,18 @@ export function StudentShell({ children }: { children: ReactNode }) {
           <Image className="logo-img" src="/logo.png" alt="" width={44} height={31} style={{ height: 'auto' }} />
           <span className="text-sm font-bold tracking-tight">Al Midrar LMS</span>
         </Link>
-        <div className="flex items-center gap-1">
-          <ThemeToggle className="mr-1" />
-          <Link href="/dashboard/certificates" className="btn-ghost">
-            <Award size={16} /> <span className="hidden sm:inline">Certificates</span>
-          </Link>
-          <form action={logout}>
-            <button className="btn-ghost"><LogOut size={16} /> <span className="hidden sm:inline">Sign out</span></button>
-          </form>
+        <div className="flex items-center gap-2">
+          <Link href="/dashboard" className="hidden text-sm font-semibold underline-offset-4 hover:text-brand-dark hover:underline sm:block">My courses</Link>
+          <ThemeToggle />
+          <Suspense
+            fallback={
+              <form action={logout}>
+                <button className="btn-ghost"><LogOut size={16} /></button>
+              </form>
+            }
+          >
+            <Account />
+          </Suspense>
         </div>
       </header>
       <main className="mx-auto max-w-5xl p-4 sm:p-6">{children}</main>

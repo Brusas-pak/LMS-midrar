@@ -7,4 +7,11 @@ export const INSTITUTE = {
   email: 'info@almidrar.com',
   address: 'Building # C6C, Khayaban-e-Saadi Lane 1, Phase 7, Karachi',
   site: 'https://almidrar.com',
+  about: 'https://almidrar.com/about-al-midrar-institute/',
+  social: [
+    ['Facebook', 'https://www.facebook.com/almidrarinstitutepakistan'],
+    ['Instagram', 'https://www.instagram.com/almidrarinstitute/'],
+    ['LinkedIn', 'https://www.linkedin.com/company/almidrarinstitute/'],
+    ['YouTube', 'https://www.youtube.com/@MidrarCorp'],
+  ] as [string, string][],
 };

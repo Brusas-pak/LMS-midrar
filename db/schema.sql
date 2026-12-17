@@ -378,6 +378,48 @@ CREATE TABLE IF NOT EXISTS home_banners (
 CREATE OR REPLACE TRIGGER home_banners_no_delete BEFORE DELETE ON home_banners FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 
 
+-- Password reset links: only the hash of the token is kept; a used or expired link is kept, never deleted.
+CREATE TABLE IF NOT EXISTS password_resets (
+  token_hash text        PRIMARY KEY,
+  user_id    bigint      NOT NULL REFERENCES users(id),
+  expires_at timestamptz NOT NULL,
+  used_at    timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS password_resets_user ON password_resets (user_id, created_at);
+CREATE OR REPLACE TRIGGER password_resets_no_delete BEFORE DELETE ON password_resets FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+
+
+-- Student card: a random code behind the QR on the profile (for attendance scans). Not guessable, so it cannot be forged.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS card_code text UNIQUE;
+
+-- Support tickets: a student opens one, staff and student write back and forth, staff close it.
+CREATE TABLE IF NOT EXISTS tickets (
+  id          bigint GENERATED ALWAYS AS IDENTITY (START WITH 1001) PRIMARY KEY,
+  user_id     bigint      NOT NULL REFERENCES users(id),
+  service     text        NOT NULL CHECK (service IN ('billing', 'academic', 'technical')),
+  subject     text        NOT NULL CHECK (length(subject) BETWEEN 3 AND 150),
+  status      text        NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed')),
+  last_by     bigint      REFERENCES users(id),
+  last_at     timestamptz NOT NULL DEFAULT now(),
+  closed_by   bigint      REFERENCES users(id),
+  closed_at   timestamptz,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS tickets_user ON tickets (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS tickets_status ON tickets (status, last_at DESC);
+CREATE TABLE IF NOT EXISTS ticket_messages (
+  id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  ticket_id  bigint      NOT NULL REFERENCES tickets(id),
+  user_id    bigint      NOT NULL REFERENCES users(id),
+  body       text        NOT NULL CHECK (length(body) BETWEEN 1 AND 4000),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ticket_messages_ticket ON ticket_messages (ticket_id, id);
+CREATE OR REPLACE TRIGGER tickets_no_delete BEFORE DELETE ON tickets FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+CREATE OR REPLACE TRIGGER ticket_messages_no_delete BEFORE DELETE ON ticket_messages FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+
+
 -- ── Supabase only: close its automatic public API ───────────────────────────
 -- Supabase publishes every table in "public" through a web API for the roles anon/authenticated.
 -- This app talks to Postgres directly and never uses that API, so those roles get no rights at all,

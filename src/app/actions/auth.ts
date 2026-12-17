@@ -2,7 +2,9 @@
 
 import { redirect } from 'next/navigation';
 import crypto from 'node:crypto';
-import { audit, queryOne } from '@/lib/db';
+import { audit, query, queryOne } from '@/lib/db';
+import { esc, mailConfigured, sendMail } from '@/lib/mail';
+import { siteUrl } from '@/lib/siteUrl';
 import { blocked, clientIp, hit, reset, waitText } from '@/lib/rateLimit';
 import {
   endSession,
@@ -115,4 +117,72 @@ export async function signup(_prev: FormState, form: FormData): Promise<FormStat
   await audit(Number(row.id), 'signup', 'user', Number(row.id), { email });
   await startSession(Number(row.id));
   redirect('/dashboard');
+}
+
+export type ResetState = { error?: string; sent?: boolean } | undefined;
+
+const tokenHash = (t: string) => crypto.createHash('sha256').update(t).digest('hex');
+
+/**
+ * Sends a password reset link. Always answers the same way, so nobody can learn which emails have accounts.
+ * The link works once, for 30 minutes.
+ */
+export async function requestReset(_prev: ResetState, form: FormData): Promise<ResetState> {
+  const email = String(form.get('email') || '').trim().toLowerCase().slice(0, 200);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'Email does not look right.' };
+  if (!mailConfigured()) return { error: 'Email is not set up yet. Please contact Al Midrar on WhatsApp.' };
+  const ip = await clientIp();
+  if (ip && !(await hit('resetIp', ip)).ok) return { error: 'Too many requests. Please wait and try again.' };
+  if (!(await hit('resetEmail', email)).ok) return { sent: true }; // quietly: no flood of mails to one inbox
+
+  const user = await queryOne<{ id: string; name: string; active: boolean }>('SELECT id, name, active FROM users WHERE email = $1', [email]);
+  if (user?.active) {
+    const token = crypto.randomBytes(32).toString('base64url');
+    await query(`INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES ($1, $2, now() + interval '30 minutes')`, [
+      tokenHash(token),
+      Number(user.id),
+    ]);
+    const link = `${await siteUrl()}/account/reset?t=${token}`;
+    const html = `<div style="font-family:Arial,Helvetica,sans-serif;color:#111827;max-width:520px;margin:auto;padding:16px">
+  <h2 style="margin:0 0 12px;color:#b45309">Reset your password</h2>
+  <p dir="auto">Assalam u alaikum ${esc(user.name)},</p>
+  <p>Someone asked to reset the password of your Al Midrar LMS account. Press the button to choose a new one.</p>
+  <p><a href="${esc(link)}" style="display:inline-block;background:#d97706;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold">Choose a new password</a></p>
+  <p style="color:#6b7280;font-size:13px">The link works once, for 30 minutes. If you did not ask for this, ignore this email; your password stays the same.</p>
+  <p style="color:#6b7280;font-size:12px">Al Midrar Institute</p>
+</div>`;
+    const text = `Assalam u alaikum ${user.name},\n\nChoose a new password for your Al Midrar LMS account:\n${link}\n\nThe link works once, for 30 minutes. If you did not ask for this, ignore this email.\n\nAl Midrar Institute`;
+    try {
+      await sendMail(email, 'Reset your Al Midrar LMS password', html, text);
+      await audit(Number(user.id), 'reset_requested', 'user', Number(user.id), {});
+    } catch {
+      return { error: 'The email could not be sent. Please try again in a few minutes.' };
+    }
+  }
+  return { sent: true };
+}
+
+/** Sets the new password from a reset link, then signs out every device and signs this one in. */
+export async function resetPassword(_prev: FormState, form: FormData): Promise<FormState> {
+  const token = String(form.get('t') || '');
+  const password = String(form.get('password') || '');
+  if (password !== String(form.get('confirm') || '')) return { error: 'The two passwords are not the same.' };
+  const problem = passwordProblem(password);
+  if (problem) return { error: problem };
+  // Marks the link used in the same step that checks it, so it can never work twice.
+  const row = await queryOne<{ user_id: string }>(
+    `UPDATE password_resets SET used_at = now()
+      WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now() RETURNING user_id`,
+    [tokenHash(token)]
+  );
+  if (!row) return { error: 'This link has expired or was already used. Ask for a new one.' };
+  const id = Number(row.user_id);
+  const user = await queryOne<{ role: Role; active: boolean }>('SELECT role, active FROM users WHERE id = $1', [id]);
+  if (!user?.active) return { error: 'This account is disabled. Contact Al Midrar support.' };
+  await query('UPDATE users SET password_hash = $1 WHERE id = $2', [await hashPassword(password), id]);
+  await query('UPDATE password_resets SET used_at = now() WHERE user_id = $1 AND used_at IS NULL', [id]);
+  await query('DELETE FROM sessions WHERE user_id = $1', [id]);
+  await audit(id, 'password_reset', 'user', id, {});
+  await startSession(id);
+  redirect(homeFor(user.role));
 }
