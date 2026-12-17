@@ -13,13 +13,13 @@
   --color-muted: #6b6560;
   --color-line: #e7e2dc;
   --color-paper: #f6f4f1;
-  --font-sans: var(--font-jakarta), var(--font-urdu), 'Sakkal Majalla', system-ui, sans-serif;
+  --font-sans: var(--font-ui), var(--font-urdu), 'Sakkal Majalla', system-ui, sans-serif;
 }
 
 body {
   background: var(--color-paper);
   color: var(--color-ink);
-  font-family: var(--font-jakarta), var(--font-urdu), 'Sakkal Majalla', system-ui, sans-serif;
+  font-family: var(--font-ui), var(--font-urdu), 'Sakkal Majalla', system-ui, sans-serif;
 }
 
 @utility btn {

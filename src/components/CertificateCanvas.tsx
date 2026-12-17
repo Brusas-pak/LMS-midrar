@@ -21,7 +21,7 @@ function family(font: FontName, text: string) {
   // Urdu/Arabic letters always use Amiri: the other fonts have no such letters.
   if (ARABIC.test(text)) return `${v('--font-urdu') || 'serif'}, serif`;
   if (font === 'script') return `${v('--font-script') || 'cursive'}, cursive`;
-  if (font === 'sans') return `${v('--font-jakarta') || 'sans-serif'}, sans-serif`;
+  if (font === 'sans') return `${v('--font-ui') || 'sans-serif'}, sans-serif`;
   return `${v('--font-urdu') || 'serif'}, serif`;
 }
 
