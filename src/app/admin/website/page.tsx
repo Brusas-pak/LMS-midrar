@@ -26,7 +26,7 @@ async function Body({ searchParams }: { searchParams: PageProps<'/admin/website'
 
   return (
     <>
-      <nav className="mt-6 flex gap-1 overflow-x-auto border-b border-line">
+      <nav className="mt-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {tabs.map(({ id, label, icon: Icon }) => (
           <Link
             key={id}

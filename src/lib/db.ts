@@ -22,7 +22,10 @@ interface Backend {
 }
 
 // A query that has not answered by then is treated as a dead connection (see query() below).
-const QUERY_TIMEOUT_MS = 20_000;
+// Reads answer in well under a second, so a read that waits 5 s is on a dead socket: it is retried on new
+// connections at once instead of making the visitor wait. Writes get longer, as they are never retried.
+const READ_TIMEOUT_MS = 5_000;
+const WRITE_TIMEOUT_MS = 20_000;
 
 async function createBackend(): Promise<Backend> {
   const url = (process.env.DATABASE_URL || '').trim();
@@ -34,7 +37,7 @@ async function createBackend(): Promise<Backend> {
     // so a frozen function never wakes up holding a socket the pooler already cut.
     const { attachDatabasePool } = await import('@vercel/functions');
     const open = () => {
-      const s = postgres(url, { max: 4, idle_timeout: 5, max_lifetime: 120, connect_timeout: 10, prepare: false });
+      const s = postgres(url, { max: 4, idle_timeout: 5, max_lifetime: 120, connect_timeout: 5, prepare: false });
       if (process.env.VERCEL) attachDatabasePool(s);
       return s;
     };
@@ -131,12 +134,13 @@ export async function query<T extends Row = Row>(text: string, params: unknown[]
     // outside a request (scripts): nothing to tell
   }
   // A frozen-and-thawed server can hold a dead connection, where a query would wait forever.
-  // After QUERY_TIMEOUT_MS the connections are thrown away; a read is then tried once more on fresh ones.
+  // After the timeout the connections are thrown away; a read is then tried once more on fresh ones.
+  const isRead = /^\s*SELECT\b/i.test(text);
   const run = async () => {
     const b = await backend();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new DbTimeout()), QUERY_TIMEOUT_MS);
+      timer = setTimeout(() => reject(new DbTimeout()), isRead ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS);
     });
     try {
       return await Promise.race([b.query<T>(text, params), timeout]);
@@ -156,7 +160,7 @@ export async function query<T extends Row = Row>(text: string, params: unknown[]
     // A read is safe to try again after a dead or cut connection; a write might have gone through, so it is not.
     const code = (e as { code?: string })?.code ?? '';
     const broken = e instanceof DbTimeout || /^(CONNECTION_|ECONNRESET|EPIPE|ETIMEDOUT)/.test(code);
-    if (broken && /^\s*SELECT\b/i.test(text)) {
+    if (broken && isRead) {
       if (!(e instanceof DbTimeout) && g.__lmsDb) g.__lmsDb = undefined; // start over on new connections
       return run();
     }
