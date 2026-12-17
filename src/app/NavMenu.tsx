@@ -71,6 +71,7 @@ export function NavMenu({ programmes }: { programmes: NavProgramme[] }) {
                 <a key={u} href={u} target="_blank" rel="noopener noreferrer" className="block rounded-lg px-3 py-2.5 hover:bg-paper">{t}</a>
               ))}
               <Link href="/login" className="mt-3 block rounded-lg border border-line px-3 py-2.5 text-center">Login</Link>
+              <Link href="/signup" className="block rounded-lg bg-brand px-3 py-2.5 text-center text-white">Join LMS</Link>
             </div>
           </div>
         </div>,

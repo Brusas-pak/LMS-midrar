@@ -83,3 +83,36 @@ export async function setupFirstAdmin(_prev: FormState, form: FormData): Promise
   await startSession(id);
   redirect('/admin/courses');
 }
+
+/**
+ * A visitor creates their own student account. It opens no course by itself: the office enrols
+ * the student in a batch after payment. Limited per IP; a hidden field catches simple bots.
+ */
+export async function signup(_prev: FormState, form: FormData): Promise<FormState> {
+  if (String(form.get('website') || '')) return { error: 'Please try again.' }; // bots fill every field
+  const ip = await clientIp();
+  const v = ip ? await hit('signup', ip) : await hit('signupAll', 'all');
+  if (!v.ok) return { error: waitText(v.retryAfter) };
+
+  const name = String(form.get('name') || '').trim().replace(/\s+/g, ' ').slice(0, 100);
+  const email = String(form.get('email') || '').trim().toLowerCase().slice(0, 200);
+  const phone = String(form.get('phone') || '').trim().slice(0, 30);
+  const password = String(form.get('password') || '');
+  if (name.length < 2) return { error: 'Write your full name.' };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'Email does not look right.' };
+  if (phone && !/^[+\d][\d\s-]{6,}$/.test(phone)) return { error: 'Phone number does not look right.' };
+  const problem = passwordProblem(password);
+  if (problem) return { error: problem };
+  if (await queryOne('SELECT 1 FROM users WHERE email = $1', [email])) {
+    return { error: 'An account with this email already exists. Please sign in.' };
+  }
+  const row = await queryOne<{ id: string }>(
+    `INSERT INTO users (name, email, phone, role, password_hash) VALUES ($1, $2, $3, 'student', $4)
+     ON CONFLICT (email) DO NOTHING RETURNING id`,
+    [name, email, phone, await hashPassword(password)]
+  );
+  if (!row) return { error: 'An account with this email already exists. Please sign in.' };
+  await audit(Number(row.id), 'signup', 'user', Number(row.id), { email });
+  await startSession(Number(row.id));
+  redirect('/dashboard');
+}

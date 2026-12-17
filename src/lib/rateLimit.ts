@@ -16,6 +16,8 @@ export const RULES = {
   loginEmail: { limit: 5, windowSec: 600 }, // per email
   loginIp: { limit: 30, windowSec: 600 }, // per IP: stops trying many emails from one place
   setup: { limit: 10, windowSec: 600 }, // first-admin form, per IP
+  signup: { limit: 5, windowSec: 3600 }, // new student accounts, per IP
+  signupAll: { limit: 100, windowSec: 3600 }, // when the IP is unknown: a ceiling for everyone together
   // Exams (students). An exam page saves each pick, so this is generous.
   examAnswer: { limit: 240, windowSec: 60 },
   examStartSubmit: { limit: 20, windowSec: 60 },

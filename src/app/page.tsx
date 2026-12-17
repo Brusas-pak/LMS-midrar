@@ -8,6 +8,7 @@ import { INSTITUTE } from '@/lib/institute';
 import { PublicFooter, PublicHeader } from './PublicFrame';
 import { HomeCourses, initialsOf, type PublicBatch } from './HomeCourses';
 import { HomeBanners } from './HomeBanners';
+import { HeroPromo } from './HeroPromo';
 import { HomePopup } from './HomePopup';
 
 export const metadata = {
@@ -112,6 +113,27 @@ async function Hero() {
     'SELECT id, title, link FROM home_banners WHERE visible AND NOT archived ORDER BY sort, id'
   );
   if (banners.length) return <HomeBanners banners={banners.map((b) => ({ id: Number(b.id), title: b.title, link: b.link }))} />;
+  // No pictures uploaded: a course banner made from the batches (coming soon first).
+  const promo = await query<{
+    id: string; title: string; course: string; programme: string; short_desc: string; start_date: string | Date | null; status: string;
+    cover_key: string | null; duration: string; sessions: number | null; delivery: string;
+  }>(
+    `SELECT b.id, b.title, c.title AS course, q.title AS programme, b.short_desc, b.start_date, b.status, b.cover_key,
+            b.duration, b.sessions, b.delivery
+       FROM batches b JOIN courses c ON c.id = b.course_id JOIN qualifications q ON q.id = c.qualification_id
+      WHERE NOT b.archived AND NOT c.archived AND NOT q.archived AND b.status IN ('published', 'coming_soon')
+      ORDER BY (b.status = 'coming_soon') DESC, b.in_popup DESC, b.start_date DESC NULLS LAST, b.id DESC LIMIT 5`
+  );
+  if (promo.length)
+    return (
+      <HeroPromo
+        slides={promo.map((r) => ({
+          id: Number(r.id), course: r.course, title: r.title, programme: r.programme, desc: r.short_desc, start: day(r.start_date),
+          comingSoon: r.status === 'coming_soon', hasCover: !!r.cover_key, duration: r.duration,
+          sessions: r.sessions === null ? null : Number(r.sessions), live: r.delivery !== 'recorded',
+        }))}
+      />
+    );
   return (
         <section className="dark bg-paper text-ink"><div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] items-center gap-10 px-4 pb-16 pt-12 sm:px-6 lg:grid-cols-[1.1fr_1fr] lg:pt-20">
           <div className="rise">

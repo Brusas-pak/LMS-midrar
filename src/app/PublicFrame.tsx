@@ -102,14 +102,12 @@ function GuestButtons() {
       <Link href="/login" className={`${pill} hidden border-2 border-ink text-ink hover:border-brand hover:text-brand sm:inline-flex`}>
         <CircleUser size={16} /> Login
       </Link>
-      <a
-        href={`https://wa.me/${INSTITUTE.whatsapp}`}
-        target="_blank"
-        rel="noopener noreferrer"
+      <Link
+        href="/signup"
         className={`${pill} bg-brand text-white shadow-lg shadow-brand/25 hover:bg-brand-dark`}
       >
         <GraduationCap size={17} /> Join LMS
-      </a>
+      </Link>
     </>
   );
 }

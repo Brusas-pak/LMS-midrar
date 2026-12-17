@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getCurrentUser, hasAnyAdmin, homeFor } from '@/lib/auth';
-import { AuthShell } from '@/components/AuthShell';
+import { AuthTabs } from '@/components/AuthTabs';
 import { LoginForm } from './LoginForm';
 
 export const metadata = { title: 'Sign in' };
@@ -25,11 +25,11 @@ async function AlreadySignedIn() {
 
 export default function LoginPage() {
   return (
-    <AuthShell title="Welcome back" subtitle="Sign in to Al Midrar LMS">
+    <AuthTabs tab="login" heading="Login to your account">
       <LoginForm />
       <Suspense fallback={null}>
         <AlreadySignedIn />
       </Suspense>
-    </AuthShell>
+    </AuthTabs>
   );
 }
