@@ -99,7 +99,7 @@ async function Overview() {
         ))}
       </div>
 
-      <div className={`mt-6 grid gap-6 ${isAdmin ? 'lg:grid-cols-[minmax(0,1fr)_400px]' : ''}`}>
+      <div className={`mt-6 grid items-start gap-6 ${isAdmin ? 'lg:grid-cols-[minmax(0,1fr)_400px]' : ''}`}>
         <section className="card rise overflow-hidden" style={{ animationDelay: '200ms' }}>
           <div className="flex items-center justify-between border-b border-line px-5 py-4">
             <h2 className="font-bold tracking-tight">Live classes this week</h2>
