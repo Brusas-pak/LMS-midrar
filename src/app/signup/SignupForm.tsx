@@ -1,5 +1,6 @@
 'use client';
 
+import { PHONE_INPUT } from '@/lib/phone';
 import { useKeepForm } from '@/components/useKeepForm';
 import { LockKeyhole, Mail, Phone, UserRound } from 'lucide-react';
 import { signup } from '@/app/actions/auth';
@@ -12,7 +13,7 @@ export function SignupForm() {
     <form onSubmit={onSubmit} className="space-y-4">
       <IconField icon={<UserRound size={19} />} name="name" autoComplete="name" required maxLength={100} placeholder="Full name" aria-label="Full name" />
       <IconField icon={<Mail size={19} />} name="email" type="email" autoComplete="email" required placeholder="Email" aria-label="Email" />
-      <IconField icon={<Phone size={19} />} name="phone" type="tel" autoComplete="tel" placeholder="WhatsApp number" aria-label="WhatsApp number" />
+      <IconField icon={<Phone size={19} />} name="phone" autoComplete="tel" aria-label="WhatsApp number" {...PHONE_INPUT} placeholder="WhatsApp number (+92 300 1234567)" />
       <IconField icon={<LockKeyhole size={19} />} name="password" type="password" autoComplete="new-password" required placeholder="Password" aria-label="Password" />
       {/* Hidden from people; bots fill it in. */}
       <input name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 opacity-0" />

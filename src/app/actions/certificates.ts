@@ -1,5 +1,6 @@
 'use server';
 
+import { normalizePhone, PHONE_ERROR } from '@/lib/phone';
 import crypto from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { requireUser } from '@/lib/auth';
@@ -159,12 +160,12 @@ export async function requestHardCopy(certificateId: number, input: HardCopyInpu
   }
   const t = (v: unknown, max: number) => String(v || '').trim().replace(/\s+/g, ' ').slice(0, max);
   const fullName = t(input.fullName, 120);
-  const phone = t(input.phone, 30);
+  const phone = normalizePhone(String(input.phone ?? ''));
   const address = String(input.address || '').trim().slice(0, 500);
   const city = t(input.city, 80);
   const country = t(input.country, 80) || 'Pakistan';
   if (!fullName || !address || !city) return { ok: false, error: 'Fill in your name, address and city.' };
-  if (!/^[+0-9 ()-]{7,30}$/.test(phone)) return { ok: false, error: 'Write a phone number we can call.' };
+  if (!phone) return { ok: false, error: PHONE_ERROR };
 
   const cert = await queryOne('SELECT id FROM certificates WHERE id = $1 AND user_id = $2 AND NOT revoked', [certificateId, user.id]);
   if (!cert) return { ok: false, error: 'Certificate not found.' };

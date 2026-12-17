@@ -1,5 +1,6 @@
 'use client';
 
+import { PHONE_INPUT } from '@/lib/phone';
 import { useActionState } from 'react';
 import { KeyRound, UserRoundPen } from 'lucide-react';
 import { changePassword, updateProfile } from '@/app/actions/profile';
@@ -14,7 +15,7 @@ export function ProfileForms(p: { name: string; phone: string; city: string; cou
         <h2 className="flex items-center gap-2 text-lg font-bold tracking-tight"><UserRoundPen size={19} className="text-brand" /> Edit profile</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <Field label="Full name" name="name" defaultValue={p.name} required className="sm:col-span-2" />
-          <Field label="WhatsApp number" name="phone" type="tel" defaultValue={p.phone} />
+          <Field label="WhatsApp number" name="phone" defaultValue={p.phone} {...PHONE_INPUT} />
           <Field label="City" name="city" defaultValue={p.city} />
           <Field label="Country" name="country" defaultValue={p.country} />
         </div>

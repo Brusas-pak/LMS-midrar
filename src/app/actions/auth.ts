@@ -1,5 +1,6 @@
 'use server';
 
+import { normalizePhone, PHONE_ERROR } from '@/lib/phone';
 import { redirect } from 'next/navigation';
 import crypto from 'node:crypto';
 import { audit, query, queryOne } from '@/lib/db';
@@ -98,11 +99,11 @@ export async function signup(_prev: FormState, form: FormData): Promise<FormStat
 
   const name = String(form.get('name') || '').trim().replace(/\s+/g, ' ').slice(0, 100);
   const email = String(form.get('email') || '').trim().toLowerCase().slice(0, 200);
-  const phone = String(form.get('phone') || '').trim().slice(0, 30);
+  const phone = normalizePhone(String(form.get('phone') || ''));
   const password = String(form.get('password') || '');
   if (name.length < 2) return { error: 'Write your full name.' };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'Email does not look right.' };
-  if (phone && !/^[+\d][\d\s-]{6,}$/.test(phone)) return { error: 'Phone number does not look right.' };
+  if (phone === null) return { error: PHONE_ERROR };
   const problem = passwordProblem(password);
   if (problem) return { error: problem };
   if (await queryOne('SELECT 1 FROM users WHERE email = $1', [email])) {

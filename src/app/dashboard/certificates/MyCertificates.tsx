@@ -1,5 +1,6 @@
 'use client';
 
+import { PHONE_INPUT } from '@/lib/phone';
 import { useMemo, useRef, useState, useTransition } from 'react';
 import { Award, Download, Printer, ShieldCheck } from 'lucide-react';
 import { cancelHardCopy, requestHardCopy } from '@/app/actions/certificates';
@@ -151,7 +152,7 @@ function HardCopyForm({ c, onDone }: { c: MyCert; onDone: () => void }) {
     >
       <p className="text-sm font-semibold sm:col-span-2">Where should we post it?</p>
       <label className="text-xs text-muted">Name<input className="input mt-1" dir="auto" value={form.fullName} onChange={set('fullName')} required /></label>
-      <label className="text-xs text-muted">Phone<input className="input mt-1" inputMode="tel" value={form.phone} onChange={set('phone')} required /></label>
+      <label className="text-xs text-muted">Phone<input className="input mt-1" {...PHONE_INPUT} value={form.phone} onChange={set('phone')} required /></label>
       <label className="text-xs text-muted sm:col-span-2">Address<textarea className="input mt-1 min-h-16" dir="auto" value={form.address} onChange={set('address')} required /></label>
       <label className="text-xs text-muted">City<input className="input mt-1" value={form.city} onChange={set('city')} required /></label>
       <label className="text-xs text-muted">Country<input className="input mt-1" value={form.country} onChange={set('country')} /></label>

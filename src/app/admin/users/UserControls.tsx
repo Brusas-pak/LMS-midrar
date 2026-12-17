@@ -1,5 +1,6 @@
 'use client';
 
+import { PHONE_INPUT } from '@/lib/phone';
 import { useActionState, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { createUser, setUserActive } from '@/app/actions/users';
@@ -19,7 +20,7 @@ export function AddUserForm() {
       </div>
       <div>
         <label className="label" htmlFor="phone">Phone</label>
-        <input id="phone" name="phone" className="input" placeholder="+92…" />
+        <input id="phone" name="phone" className="input" {...PHONE_INPUT} />
       </div>
       <div>
         <label className="label" htmlFor="role">Role</label>

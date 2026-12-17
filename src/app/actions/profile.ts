@@ -1,5 +1,6 @@
 'use server';
 
+import { normalizePhone, PHONE_ERROR } from '@/lib/phone';
 import { revalidatePath } from 'next/cache';
 import { audit, query, queryOne } from '@/lib/db';
 import { endSession, hashPassword, passwordProblem, requireUser, startSession, verifyPassword } from '@/lib/auth';
@@ -13,11 +14,11 @@ export async function updateProfile(_prev: ProfileState, form: FormData): Promis
   const v = await hit('profile', user.id);
   if (!v.ok) return { error: waitText(v.retryAfter) };
   const name = String(form.get('name') || '').trim().replace(/\s+/g, ' ').slice(0, 100);
-  const phone = String(form.get('phone') || '').trim().slice(0, 30);
+  const phone = normalizePhone(String(form.get('phone') || ''));
   const city = String(form.get('city') || '').trim().slice(0, 60);
   const country = String(form.get('country') || '').trim().slice(0, 60);
   if (name.length < 2) return { error: 'Write your full name.' };
-  if (phone && !/^[+\d][\d\s-]{6,}$/.test(phone)) return { error: 'Phone number does not look right.' };
+  if (phone === null) return { error: PHONE_ERROR };
   await query('UPDATE users SET name = $1, phone = $2, city = $3, country = $4 WHERE id = $5', [name, phone, city, country, user.id]);
   await audit(user.id, 'update_profile', 'user', user.id, {});
   revalidatePath('/dashboard', 'layout');
