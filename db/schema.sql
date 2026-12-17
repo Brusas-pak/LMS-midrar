@@ -348,6 +348,36 @@ CREATE INDEX IF NOT EXISTS result_emails_batch_idx ON result_emails(batch_id, us
 CREATE OR REPLACE TRIGGER batch_results_no_delete BEFORE DELETE ON batch_results FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 CREATE OR REPLACE TRIGGER result_emails_no_delete BEFORE DELETE ON result_emails FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 
+-- ── Public home page ────────────────────────────────────────────────────────
+-- Course card details shown before sign-in (all optional, free text so the office writes "Rs 15,000").
+ALTER TABLE batches ADD COLUMN IF NOT EXISTS price    text    NOT NULL DEFAULT '';
+ALTER TABLE batches ADD COLUMN IF NOT EXISTS duration text    NOT NULL DEFAULT '';
+ALTER TABLE batches ADD COLUMN IF NOT EXISTS sessions integer CHECK (sessions IS NULL OR sessions BETWEEN 1 AND 1000);
+ALTER TABLE batches ADD COLUMN IF NOT EXISTS delivery text    NOT NULL DEFAULT 'live';
+-- Coming-soon batches ticked here are announced in the home page popup.
+ALTER TABLE batches ADD COLUMN IF NOT EXISTS in_popup boolean NOT NULL DEFAULT false;
+DO $$ BEGIN
+  ALTER TABLE batches ADD CONSTRAINT batches_delivery_chk CHECK (delivery IN ('live', 'recorded'));
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- Teachers of a batch: taking one off switches the row off, it is never deleted.
+ALTER TABLE batch_trainers ADD COLUMN IF NOT EXISTS active boolean NOT NULL DEFAULT true;
+
+-- Big pictures in the slider at the top of the home page.
+CREATE TABLE IF NOT EXISTS home_banners (
+  id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  image_key  text        NOT NULL,
+  title      text        NOT NULL DEFAULT '',
+  link       text        NOT NULL DEFAULT '',
+  sort       integer     NOT NULL DEFAULT 0,
+  visible    boolean     NOT NULL DEFAULT true,
+  archived   boolean     NOT NULL DEFAULT false,
+  created_by bigint      REFERENCES users(id),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE OR REPLACE TRIGGER home_banners_no_delete BEFORE DELETE ON home_banners FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+
+
 -- ── Supabase only: close its automatic public API ───────────────────────────
 -- Supabase publishes every table in "public" through a web API for the roles anon/authenticated.
 -- This app talks to Postgres directly and never uses that API, so those roles get no rights at all,

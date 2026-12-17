@@ -12,6 +12,8 @@ import { formatClassTime } from '@/lib/live';
 import { zoomConfigured } from '@/lib/zoom';
 import { Students, type Enrolled } from './Students';
 import { CoverEditor } from './CoverEditor';
+import { SectionFold } from './SectionFold';
+import { Trainers } from './Trainers';
 import { BatchCover } from '@/components/BatchCover';
 
 export const metadata = { title: 'Batch' };
@@ -26,6 +28,11 @@ type Batch = {
   course: string;
   qualification: string;
   cover_key: string | null;
+  price: string;
+  duration: string;
+  sessions: number | null;
+  delivery: string;
+  in_popup: boolean;
 };
 
 const day = (d: string | Date | null) => (d ? new Date(d).toISOString().slice(0, 10) : '');
@@ -38,6 +45,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
 
   const batch = await queryOne<Batch>(
     `SELECT b.id, b.title, b.status, b.start_date, b.end_date, b.short_desc, b.cover_key,
+            b.price, b.duration, b.sessions, b.delivery, b.in_popup,
             c.title AS course, q.title AS qualification
        FROM batches b JOIN courses c ON c.id = b.course_id JOIN qualifications q ON q.id = c.qualification_id
       WHERE b.id = $1 AND NOT b.archived`,
@@ -104,6 +112,14 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
     id: Number(r.id), name: r.name, email: r.email, status: r.status, expires: day(r.expires_at),
     expired: r.expired, watched: Number(r.watched),
   }));
+
+  const trainers = editing
+    ? await query<{ id: string; name: string; on: boolean }>(
+        `SELECT u.id, u.name, EXISTS (SELECT 1 FROM batch_trainers t WHERE t.batch_id = $1 AND t.user_id = u.id AND t.active) AS on
+           FROM users u WHERE u.role = 'trainer' AND u.active ORDER BY u.name`,
+        [id]
+      )
+    : [];
 
   return (
     <div className="mx-auto max-w-[1680px]">
@@ -172,17 +188,18 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
               sections.map((sec, i) => {
                 const items = itemsBySection.get(String(sec.id)) ?? [];
                 return editing ? (
-                  <div key={sec.id} className="rounded-xl border border-line">
-                    <div className="flex items-center px-4 py-3">
+                  <SectionFold
+                    key={sec.id}
+                    defaultOpen={i === 0}
+                    count={items.length}
+                    title={
                       <EditableTitle kind="section" id={Number(sec.id)} title={sec.title} canEdit>
-                        <h3 className="truncate font-semibold">
-                          <span className="mr-2 text-xs font-normal text-muted">{sec.id}</span>
-                          {sec.title}
-                        </h3>
+                        <h3 className="truncate font-semibold">{sec.title}</h3>
                       </EditableTitle>
-                    </div>
+                    }
+                  >
                     <SectionItems sectionId={Number(sec.id)} items={items} canEdit zoomReady={zoomConfigured()} />
-                  </div>
+                  </SectionFold>
                 ) : (
                   // View mode: each section folds; the first one starts open.
                   <details key={sec.id} open={i === 0} className="group/sec rounded-xl border border-line">
@@ -214,7 +231,20 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
                     start_date: day(batch.start_date),
                     end_date: day(batch.end_date),
                     short_desc: batch.short_desc,
+                    price: batch.price,
+                    duration: batch.duration,
+                    sessions: batch.sessions ? String(batch.sessions) : '',
+                    delivery: batch.delivery,
+                    in_popup: batch.in_popup,
                   }}
+                />
+              </aside>
+              <aside className="card h-fit p-4">
+                <h2 className="mb-3 text-sm font-bold tracking-tight">Teachers</h2>
+                <Trainers
+                  batchId={id}
+                  all={trainers.map((t) => ({ id: Number(t.id), name: t.name }))}
+                  chosen={trainers.filter((t) => t.on).map((t) => Number(t.id))}
                 />
               </aside>
               <aside className="card h-fit p-4">

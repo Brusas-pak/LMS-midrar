@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useState } from 'react';
 import { updateBatch } from '@/app/actions/courses';
 import { FormError, SubmitButton } from '@/components/forms';
 
@@ -11,10 +11,14 @@ const STATUSES = [
   ['private', 'Private', 'Hidden from everyone except staff.'],
 ] as const;
 
-type B = { id: number; title: string; status: string; start_date: string; end_date: string; short_desc: string };
+type B = {
+  id: number; title: string; status: string; start_date: string; end_date: string; short_desc: string;
+  price: string; duration: string; sessions: string; delivery: string; in_popup: boolean;
+};
 
 export function BatchForm({ batch, canEdit }: { batch: B; canEdit: boolean }) {
   const [state, action] = useActionState(updateBatch, undefined);
+  const [status, setStatus] = useState(batch.status);
   return (
     <form action={action} className="space-y-3">
       <input type="hidden" name="id" value={batch.id} />
@@ -28,7 +32,7 @@ export function BatchForm({ batch, canEdit }: { batch: B; canEdit: boolean }) {
           <div className="space-y-1.5">
             {STATUSES.map(([value, label, hint]) => (
               <label key={value} className="flex cursor-pointer items-start gap-2 rounded-xl border border-line p-2 text-sm has-[:checked]:border-brand has-[:checked]:bg-brand-soft/50">
-                <input type="radio" name="status" value={value} defaultChecked={batch.status === value} className="mt-1 accent-[#f48a33]" />
+                <input type="radio" name="status" value={value} defaultChecked={batch.status === value} onChange={() => setStatus(value)} className="mt-1 accent-[#f48a33]" />
                 <span>
                   <span className="font-semibold">{label}</span>
                   <span className="block text-xs text-muted">{hint}</span>
@@ -36,6 +40,15 @@ export function BatchForm({ batch, canEdit }: { batch: B; canEdit: boolean }) {
               </label>
             ))}
           </div>
+          {status === 'coming_soon' && (
+            <label className="mt-2 flex cursor-pointer items-start gap-2 rounded-xl bg-brand-soft/60 p-2 text-sm">
+              <input type="checkbox" name="in_popup" defaultChecked={batch.in_popup} className="mt-1 accent-[#f48a33]" />
+              <span>
+                <span className="font-semibold">Show in the home page popup</span>
+                <span className="block text-xs text-muted">Visitors see it once per visit. With more than one ticked, the popup slides between them.</span>
+              </span>
+            </label>
+          )}
         </div>
         <div className="grid grid-cols-2 gap-2">
           <div>
@@ -50,6 +63,28 @@ export function BatchForm({ batch, canEdit }: { batch: B; canEdit: boolean }) {
         <div>
           <label className="label" htmlFor="short_desc">Short description</label>
           <textarea id="short_desc" name="short_desc" rows={3} maxLength={300} defaultValue={batch.short_desc} className="input" />
+        </div>
+        <p className="border-t border-line pt-3 text-xs font-semibold text-muted">Shown on the public home page</p>
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <label className="label" htmlFor="price">Fee</label>
+            <input id="price" name="price" maxLength={40} defaultValue={batch.price} placeholder="Rs 15,000" className="input" />
+          </div>
+          <div>
+            <label className="label" htmlFor="duration">Duration</label>
+            <input id="duration" name="duration" maxLength={40} defaultValue={batch.duration} placeholder="2 months" className="input" />
+          </div>
+          <div>
+            <label className="label" htmlFor="sessions">Sessions</label>
+            <input id="sessions" name="sessions" type="number" min={1} max={1000} defaultValue={batch.sessions} placeholder="8" className="input" />
+          </div>
+          <div>
+            <label className="label" htmlFor="delivery">Classes</label>
+            <select id="delivery" name="delivery" defaultValue={batch.delivery} className="input">
+              <option value="live">Live</option>
+              <option value="recorded">Recorded</option>
+            </select>
+          </div>
         </div>
       </fieldset>
       <FormError message={state?.error} />

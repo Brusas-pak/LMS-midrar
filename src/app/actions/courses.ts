@@ -124,19 +124,29 @@ export async function updateBatch(
   const start = String(form.get('start_date') || '') || null;
   const end = String(form.get('end_date') || '') || null;
   const desc = String(form.get('short_desc') || '').trim().slice(0, 300);
+  const price = String(form.get('price') || '').trim().slice(0, 40);
+  const duration = String(form.get('duration') || '').trim().slice(0, 40);
+  const sessionsRaw = String(form.get('sessions') || '').trim();
+  const sessions = sessionsRaw ? Number(sessionsRaw) : null;
+  const delivery = String(form.get('delivery') || 'live');
+  const inPopup = form.get('in_popup') === 'on' && status === 'coming_soon';
   if (!id) return { error: 'Missing batch.' };
+  if (sessions !== null && (!Number.isInteger(sessions) || sessions < 1 || sessions > 1000)) return { error: 'Sessions must be a number from 1 to 1000.' };
+  if (delivery !== 'live' && delivery !== 'recorded') return { error: 'Pick live or recorded.' };
   if (!title) return { error: 'Write a title (up to 150 characters).' };
   if (!STATUSES.includes(status as (typeof STATUSES)[number])) return { error: 'Pick a status.' };
   if (start && end && end < start) return { error: 'End date is before the start date.' };
 
   const row = await queryOne(
-    `UPDATE batches SET title = $2, status = $3, start_date = $4, end_date = $5, short_desc = $6
+    `UPDATE batches SET title = $2, status = $3, start_date = $4, end_date = $5, short_desc = $6,
+            price = $7, duration = $8, sessions = $9, delivery = $10, in_popup = $11
       WHERE id = $1 RETURNING id`,
-    [id, title, status, start, end, desc]
+    [id, title, status, start, end, desc, price, duration, sessions, delivery, inPopup]
   );
   if (!row) return { error: 'Batch not found.' };
-  await audit(admin.id, 'update', 'batch', id, { title, status, start, end });
+  await audit(admin.id, 'update', 'batch', id, { title, status, start, end, price, duration, sessions, delivery, inPopup });
   refresh(id);
+  revalidatePath('/');
   return { saved: true };
 }
 
@@ -150,5 +160,28 @@ export async function setBatchCover(batchId: number, key: string | null): Promis
   await audit(admin.id, 'update', 'batch', batchId, { cover: key });
   refresh(batchId);
   revalidatePath('/dashboard');
+  return { ok: true };
+}
+
+/** Sets who teaches a batch. Trainers taken off are switched off (the row stays, nothing is deleted). */
+export async function setBatchTrainers(batchId: number, userIds: number[]): Promise<ActionResult> {
+  const admin = await requireUser('admin');
+  const ids = [...new Set(userIds.filter((n) => Number.isInteger(n) && n > 0))].slice(0, 30);
+  const batch = await queryOne('SELECT id FROM batches WHERE id = $1 AND NOT archived', [batchId]);
+  if (!batch) return { ok: false, error: 'Batch not found.' };
+  const valid = ids.length
+    ? await query<{ id: string }>("SELECT id FROM users WHERE id = ANY($1::bigint[]) AND role = 'trainer' AND active", [ids])
+    : [];
+  if (valid.length !== ids.length) return { ok: false, error: 'Pick trainers from the list.' };
+  await query('UPDATE batch_trainers SET active = false WHERE batch_id = $1 AND active AND NOT (user_id = ANY($2::bigint[]))', [batchId, ids]);
+  if (ids.length)
+    await query(
+      `INSERT INTO batch_trainers (batch_id, user_id, active) SELECT $1, unnest($2::bigint[]), true
+       ON CONFLICT (batch_id, user_id) DO UPDATE SET active = true`,
+      [batchId, ids]
+    );
+  await audit(admin.id, 'update', 'batch', batchId, { trainers: ids });
+  refresh(batchId);
+  revalidatePath('/');
   return { ok: true };
 }
