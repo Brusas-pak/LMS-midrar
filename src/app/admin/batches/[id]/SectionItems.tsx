@@ -348,6 +348,13 @@ function AddBar({ sectionId, zoomReady }: { sectionId: number; zoomReady: boolea
             onFiles(e.dataTransfer.files);
           }}
         >
+          {zoomReady && (
+            <button type="button" onClick={() => setLiveOpen(true)} className="add-tile">
+              <ArtLive />
+              <span className="add-tile-label"><Video size={14} /> Live class</span>
+              <span className="add-tile-hint">Zoom, inside the portal</span>
+            </button>
+          )}
           <label className={`add-tile ${drag ? 'add-tile-on' : ''}`} title="PDF, images, video, audio, Word / PowerPoint / Excel">
             <ArtFiles />
             <span className="add-tile-label"><Upload size={14} /> {drag ? 'Drop here' : 'Upload'}</span>
@@ -366,13 +373,6 @@ function AddBar({ sectionId, zoomReady }: { sectionId: number; zoomReady: boolea
             <span className="add-tile-label"><Link2 size={14} /> Link</span>
             <span className="add-tile-hint">YouTube, Drive, website</span>
           </button>
-          {zoomReady && (
-            <button type="button" onClick={() => setLiveOpen(true)} className="add-tile">
-              <ArtLive />
-              <span className="add-tile-label"><Video size={14} /> Live class</span>
-              <span className="add-tile-hint">Zoom, inside the portal</span>
-            </button>
-          )}
           <button type="button" onClick={() => setExamOpen(true)} className="add-tile">
             <ArtExam />
             <span className="add-tile-label"><ClipboardCheck size={14} /> Exam</span>
