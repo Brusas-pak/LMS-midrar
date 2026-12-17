@@ -1,0 +1,10 @@
+/** Public contact details shown on the home page (the same ones on Al Midrar's own banners and site). */
+export const INSTITUTE = {
+  name: 'Al Midrar Institute',
+  tagline: 'Purpose · Perception · Peace',
+  phones: ['0331-4153322', '0335-4643727'],
+  whatsapp: '923314153322',
+  email: 'info@almidrar.com',
+  address: 'Building # C6C, Khayaban-e-Saadi Lane 1, Phase 7, Karachi',
+  site: 'https://almidrar.com',
+};

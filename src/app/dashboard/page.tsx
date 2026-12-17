@@ -136,7 +136,7 @@ async function Courses() {
   return (
     <>
       {/* Greeting */}
-      <section className="rise relative overflow-hidden rounded-3xl bg-ink px-6 py-8 text-white sm:px-8">
+      <section className="rise relative overflow-hidden rounded-3xl bg-night px-6 py-8 text-white sm:px-8">
         <div className="pointer-events-none absolute -right-10 -top-16 h-56 w-56 rounded-full bg-brand/30 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-20 right-24 h-40 w-40 rounded-full bg-brand/20 blur-3xl" />
         <p className="text-sm text-white/60">Assalam u alaikum</p>
@@ -159,7 +159,7 @@ async function Courses() {
         <Link
           key={c.id}
           href={`/learn/${c.batch_id}/live/${c.id}`}
-          className={`rise group mt-4 flex items-center gap-4 rounded-2xl border bg-white p-4 transition hover:shadow-md ${
+          className={`rise group mt-4 flex items-center gap-4 rounded-2xl border bg-surface p-4 transition hover:shadow-md ${
             c.status === 'live' ? 'border-red-200 hover:border-red-400' : 'border-amber-200 hover:border-amber-400'
           }`}
           style={{ animationDelay: `${80 + i * 60}ms` }}

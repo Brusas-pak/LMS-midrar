@@ -302,7 +302,7 @@ function QuestionForm({ examId, initial, onDone, translateReady }: { examId: num
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-line bg-paper/60 p-1.5">
-        <button type="button" title="Bold: select words, then press" onMouseDown={keep} onClick={boldSelection} className="rounded-lg px-2 py-1 hover:bg-white">
+        <button type="button" title="Bold: select words, then press" onMouseDown={keep} onClick={boldSelection} className="rounded-lg px-2 py-1 hover:bg-surface">
           <Bold size={15} />
         </button>
         <span className="mx-1 h-5 w-px bg-line" />
@@ -313,7 +313,7 @@ function QuestionForm({ examId, initial, onDone, translateReady }: { examId: num
             title="Text size for students"
             onMouseDown={keep}
             onClick={() => setStyle({ ...style, size: z })}
-            className={`rounded-lg px-2 py-1 text-xs font-semibold ${style.size === z ? 'bg-white text-brand-dark shadow-sm' : 'text-muted hover:bg-white'}`}
+            className={`rounded-lg px-2 py-1 text-xs font-semibold ${style.size === z ? 'bg-surface text-brand-dark shadow-sm' : 'text-muted hover:bg-surface'}`}
           >
             {['S', 'M', 'L', 'XL'][i]}
           </button>
@@ -326,7 +326,7 @@ function QuestionForm({ examId, initial, onDone, translateReady }: { examId: num
             title={d === 'auto' ? 'Direction from the text' : d === 'rtl' ? 'Right to left (Urdu / Arabic)' : 'Left to right (English)'}
             onMouseDown={keep}
             onClick={() => setStyle({ ...style, dir: d })}
-            className={`rounded-lg px-2 py-1 text-xs font-semibold ${style.dir === d ? 'bg-white text-brand-dark shadow-sm' : 'text-muted hover:bg-white'}`}
+            className={`rounded-lg px-2 py-1 text-xs font-semibold ${style.dir === d ? 'bg-surface text-brand-dark shadow-sm' : 'text-muted hover:bg-surface'}`}
           >
             {d === 'auto' ? 'Auto' : d.toUpperCase()}
           </button>

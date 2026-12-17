@@ -114,7 +114,7 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
           <p className="text-xs font-semibold text-white/70">{batch.course}</p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{batch.title}</h1>
           {resultOut && (
-            <Link href={`/learn/${id}/result`} className="btn mt-4 bg-white text-ink hover:bg-brand-soft">
+            <Link href={`/learn/${id}/result`} className="btn mt-4 bg-white text-night hover:bg-brand-soft">
               <Award size={16} className="text-brand" /> My result card
             </Link>
           )}
@@ -147,7 +147,7 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
       )}
 
       {/* Type tabs */}
-      <nav className="mt-3 grid grid-cols-3 gap-1 rounded-2xl border border-line bg-white p-1">
+      <nav className="mt-3 grid grid-cols-3 gap-1 rounded-2xl border border-line bg-surface p-1">
         {TABS.map((t) => {
           const active = t.key === tab;
           const Icon = t.icon;
@@ -270,7 +270,7 @@ function ItemRow({ batchId, it, index }: { batchId: number; it: Row; index: numb
   return (
     <li className="rise group relative" style={{ animationDelay: `${index * 40}ms` }}>
       <div className="flex items-center gap-3 px-5 py-3.5 transition group-hover:bg-paper/60">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-paper transition group-hover:bg-white">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-paper transition group-hover:bg-surface">
           <KindIcon kind={it.kind} size={20} />
         </span>
         <a
@@ -303,7 +303,7 @@ function ItemRow({ batchId, it, index }: { batchId: number; it: Row; index: numb
           <a
             href={`/api/files/${it.id}?download=1`}
             title="Download"
-            className="relative z-10 shrink-0 rounded-lg p-1.5 text-muted hover:bg-white hover:text-brand-dark"
+            className="relative z-10 shrink-0 rounded-lg p-1.5 text-muted hover:bg-surface hover:text-brand-dark"
           >
             <Download size={16} />
           </a>

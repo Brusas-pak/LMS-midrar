@@ -5,6 +5,7 @@ import { LogOut } from 'lucide-react';
 import { logout } from '@/app/actions/auth';
 import { requireUser } from '@/lib/auth';
 import { Nav, NavFallback } from './NavLink';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 async function Who() {
   const user = await requireUser('admin', 'trainer');
@@ -15,6 +16,7 @@ async function Who() {
     .join('');
   return (
     <div className="flex items-center gap-3">
+              <ThemeToggle />
       <div className="text-right">
         <p className="text-sm font-semibold leading-tight">{user.name}</p>
         <p className="text-xs capitalize text-muted">{user.role}</p>
@@ -27,7 +29,7 @@ async function Who() {
 export default function AdminLayout({ children }: LayoutProps<'/admin'>) {
   return (
     <div className="flex min-h-screen">
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col bg-ink p-4 text-white md:flex">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col bg-night p-4 text-white md:flex">
         <Link href="/admin" className="mb-8 flex items-center gap-2.5 px-2 pt-1">
           <span className="grid h-10 w-10 place-items-center rounded-xl bg-white">
             <Image src="/logo.png" alt="" width={32} height={23} style={{ height: 'auto' }} />
@@ -49,10 +51,10 @@ export default function AdminLayout({ children }: LayoutProps<'/admin'>) {
         </form>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 border-b border-line bg-white/85 backdrop-blur">
+        <header className="sticky top-0 z-20 border-b border-line bg-surface/85 backdrop-blur">
           <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6">
             <Link href="/admin" className="flex items-center gap-2 md:hidden">
-              <Image src="/logo.png" alt="" width={36} height={25} style={{ height: 'auto' }} />
+              <Image className="logo-img" src="/logo.png" alt="" width={36} height={25} style={{ height: 'auto' }} />
               <span className="text-sm font-bold tracking-tight">Al Midrar</span>
             </Link>
             <span className="hidden text-sm text-muted md:block">Admin panel</span>
@@ -68,7 +70,7 @@ export default function AdminLayout({ children }: LayoutProps<'/admin'>) {
             </div>
           </div>
           {/* Phones: the sidebar becomes a scrolling strip */}
-          <nav className="flex gap-2 overflow-x-auto bg-ink px-4 py-2 [scrollbar-width:none] md:hidden">
+          <nav className="flex gap-2 overflow-x-auto bg-night px-4 py-2 [scrollbar-width:none] md:hidden">
             <Suspense fallback={<NavFallback compact />}>
               <Nav compact />
             </Suspense>

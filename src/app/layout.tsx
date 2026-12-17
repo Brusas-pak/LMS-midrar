@@ -15,9 +15,15 @@ export const metadata: Metadata = {
   description: 'Al Midrar Institute learning portal',
 };
 
+const THEME_SCRIPT = `try{if(localStorage.getItem('theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}`;
+
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
-    <html lang="en" className={`${ui.variable} ${amiri.variable} ${script.variable} h-full antialiased`}>
+    <html lang="en" suppressHydrationWarning className={`${ui.variable} ${amiri.variable} ${script.variable} h-full antialiased`}>
+      <head>
+        {/* Apply the saved theme before the first paint, so a dark page never flashes white. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="min-h-full">{children}</body>
     </html>
   );

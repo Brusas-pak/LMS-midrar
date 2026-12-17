@@ -95,7 +95,7 @@ function CourseRow({ c, canEdit }: { c: BoardCourse; canEdit: boolean }) {
       {open && (
         <div className="space-y-1 border-t border-line bg-paper/60 p-2">
           {c.batches.map((b) => (
-            <div key={b.id} className="flex items-center rounded-lg bg-white px-2 py-1">
+            <div key={b.id} className="flex items-center rounded-lg bg-surface px-2 py-1">
               <EditableTitle kind="batch" id={b.id} title={b.title} canEdit={canEdit}>
                 <Link href={`/admin/batches/${b.id}`} className="flex items-center gap-2 text-sm hover:text-brand-dark">
                   <span className="truncate">{b.title}</span>

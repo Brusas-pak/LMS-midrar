@@ -183,7 +183,7 @@ export function ResultsBoard({
           <div className="mx-auto max-w-3xl" onClick={(e) => e.stopPropagation()}>
             <div className="no-print mb-2 flex justify-end gap-2">
               <button type="button" className="btn-primary" onClick={() => print('card')}><Printer size={16} /> Print / save PDF</button>
-              <button type="button" className="btn-ghost bg-white" onClick={() => setCard(null)}><X size={16} /> Close</button>
+              <button type="button" className="btn-ghost bg-surface" onClick={() => setCard(null)}><X size={16} /> Close</button>
             </div>
             <ResultCard
               course={r.course} batch={r.batch} qualification={r.qualification} subjects={r.subjects} total={r.total}

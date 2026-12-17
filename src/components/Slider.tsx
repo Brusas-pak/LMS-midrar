@@ -49,10 +49,10 @@ export function Slider({ children, title, subtitle, auto = 6000 }: { children: R
         </div>
         {children.length > 1 && (
           <div className="hidden gap-1 sm:flex">
-            <button type="button" aria-label="Previous" disabled={edge.start} onClick={() => step(-1)} className="rounded-full border border-line bg-white p-1.5 transition hover:border-brand disabled:opacity-40">
+            <button type="button" aria-label="Previous" disabled={edge.start} onClick={() => step(-1)} className="rounded-full border border-line bg-surface p-1.5 transition hover:border-brand disabled:opacity-40">
               <ChevronLeft size={16} />
             </button>
-            <button type="button" aria-label="Next" onClick={() => step(1)} className="rounded-full border border-line bg-white p-1.5 transition hover:border-brand">
+            <button type="button" aria-label="Next" onClick={() => step(1)} className="rounded-full border border-line bg-surface p-1.5 transition hover:border-brand">
               <ChevronRight size={16} />
             </button>
           </div>

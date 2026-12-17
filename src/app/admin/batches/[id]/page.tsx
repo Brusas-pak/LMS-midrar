@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ChevronLeft, ClipboardList } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft, ClipboardList, Pencil } from 'lucide-react';
 import { query, queryOne } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { EditableTitle, InlineAdd } from '@/components/tree';
@@ -49,7 +49,10 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
     'SELECT id, title FROM subjects WHERE batch_id = $1 AND NOT archived ORDER BY sort, id',
     [id]
   );
-  const wanted = Number((await searchParams).subject);
+  const sp = await searchParams;
+  const wanted = Number(sp.subject);
+  // A published batch opens as a clean read-only view; "Edit content" shows every tool. Drafts open in edit mode.
+  const editing = canEdit && (sp.edit === '1' || (sp.edit !== '0' && batch.status === 'draft'));
   const current = subjects.find((s) => Number(s.id) === wanted) ?? subjects[0];
   const sections = current
     ? await query<{ id: string; title: string }>(
@@ -118,10 +121,18 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
             <h1 className="mt-1 text-2xl font-bold tracking-tight">{batch.title}</h1>
             <p className="mt-1 text-xs text-white/60">Batch ID {batch.id}</p>
           </div>
-          <Link href={`/admin/batches/${batch.id}/results`} className="btn bg-white/95 text-ink hover:bg-white">
+          {canEdit && (
+            <Link
+              href={`/admin/batches/${batch.id}?${current ? `subject=${current.id}&` : ''}edit=${editing ? 0 : 1}`}
+              className={`btn ${editing ? 'bg-brand text-white hover:bg-brand-dark' : 'bg-white/95 text-night hover:bg-white'}`}
+            >
+              {editing ? <><Check size={16} /> Done editing</> : <><Pencil size={16} /> Edit content</>}
+            </Link>
+          )}
+          <Link href={`/admin/batches/${batch.id}/results`} className="btn bg-white/95 text-night hover:bg-white">
             <ClipboardList size={16} /> Results
           </Link>
-          <span className="rounded-full bg-white px-1 py-0.5">
+          <span className="rounded-full bg-surface px-1 py-0.5">
             <StatusBadge status={batch.status} />
           </span>
         </div>
@@ -137,12 +148,12 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
                 <div
                   key={s.id}
                   className={`-mb-px flex items-center rounded-t-xl border px-1 ${
-                    active ? 'border-line border-b-white bg-white' : 'border-transparent'
+                    active ? 'border-line border-b-surface bg-surface' : 'border-transparent'
                   }`}
                 >
-                  <EditableTitle kind="subject" id={Number(s.id)} title={s.title} canEdit={canEdit && !!active}>
+                  <EditableTitle kind="subject" id={Number(s.id)} title={s.title} canEdit={editing && !!active}>
                     <Link
-                      href={`/admin/batches/${id}?subject=${s.id}`}
+                      href={`/admin/batches/${id}?subject=${s.id}${editing ? '&edit=1' : sp.edit === '0' ? '&edit=0' : ''}`}
                       className={`block px-2 py-2 text-sm ${active ? 'font-semibold text-brand-dark' : 'text-muted hover:text-ink'}`}
                     >
                       {s.title}
@@ -151,54 +162,95 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
                 </div>
               );
             })}
-            {canEdit && <InlineAdd kind="subject" parentId={id} className="px-2 py-2" />}
+            {editing && <InlineAdd kind="subject" parentId={id} className="px-2 py-2" />}
           </div>
 
           {/* Sections of the chosen subject */}
           <div className="space-y-3 p-4">
             {!current && <p className="text-sm text-muted">Add a subject first (for example “Grammar”).</p>}
             {current &&
-              sections.map((sec) => (
-                <div key={sec.id} className="rounded-xl border border-line">
-                  <div className="flex items-center px-4 py-3">
-                    <EditableTitle kind="section" id={Number(sec.id)} title={sec.title} canEdit={canEdit}>
-                      <h3 className="truncate font-semibold">
-                        <span className="mr-2 text-xs font-normal text-muted">{sec.id}</span>
-                        {sec.title}
-                      </h3>
-                    </EditableTitle>
+              sections.map((sec, i) => {
+                const items = itemsBySection.get(String(sec.id)) ?? [];
+                return editing ? (
+                  <div key={sec.id} className="rounded-xl border border-line">
+                    <div className="flex items-center px-4 py-3">
+                      <EditableTitle kind="section" id={Number(sec.id)} title={sec.title} canEdit>
+                        <h3 className="truncate font-semibold">
+                          <span className="mr-2 text-xs font-normal text-muted">{sec.id}</span>
+                          {sec.title}
+                        </h3>
+                      </EditableTitle>
+                    </div>
+                    <SectionItems sectionId={Number(sec.id)} items={items} canEdit zoomReady={zoomConfigured()} />
                   </div>
-                  <SectionItems sectionId={Number(sec.id)} items={itemsBySection.get(String(sec.id)) ?? []} canEdit={canEdit} zoomReady={zoomConfigured()} />
-                </div>
-              ))}
+                ) : (
+                  // View mode: each section folds; the first one starts open.
+                  <details key={sec.id} open={i === 0} className="group/sec rounded-xl border border-line">
+                    <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+                      <ChevronDown size={17} className="shrink-0 -rotate-90 text-muted transition group-open/sec:rotate-0" />
+                      <h3 className="min-w-0 flex-1 truncate font-semibold">{sec.title}</h3>
+                      <span className="shrink-0 text-xs text-muted">{items.length} {items.length === 1 ? 'item' : 'items'}</span>
+                    </summary>
+                    <SectionItems sectionId={Number(sec.id)} items={items} canEdit={false} zoomReady={false} />
+                  </details>
+                );
+              })}
             {current && sections.length === 0 && <p className="text-sm text-muted">No sections in this subject yet.</p>}
-            {current && canEdit && <InlineAdd kind="section" parentId={Number(current.id)} />}
+            {current && editing && <InlineAdd kind="section" parentId={Number(current.id)} />}
           </div>
         </div>
 
         <div className="space-y-5">
-        <aside className="card h-fit p-4">
-          <h2 className="mb-3 text-sm font-bold tracking-tight">Batch settings</h2>
-          <BatchForm
-            canEdit={canEdit}
-            batch={{
-              id: Number(batch.id),
-              title: batch.title,
-              status: batch.status,
-              start_date: day(batch.start_date),
-              end_date: day(batch.end_date),
-              short_desc: batch.short_desc,
-            }}
-          />
-        </aside>
-        <aside className="card h-fit p-4">
-          <h2 className="mb-3 text-sm font-bold tracking-tight">Cover picture</h2>
-          <CoverEditor batchId={Number(batch.id)} coverKey={batch.cover_key} canEdit={canEdit} />
-        </aside>
-        <aside className="card h-fit p-4">
-          <h2 className="mb-3 text-sm font-bold tracking-tight">Students ({enrolled.length})</h2>
-          <Students batchId={id} rows={enrolled} canEdit={canEdit} />
-        </aside>
+          {editing ? (
+            <>
+              <aside className="card h-fit p-4">
+                <h2 className="mb-3 text-sm font-bold tracking-tight">Batch settings</h2>
+                <BatchForm
+                  canEdit
+                  batch={{
+                    id: Number(batch.id),
+                    title: batch.title,
+                    status: batch.status,
+                    start_date: day(batch.start_date),
+                    end_date: day(batch.end_date),
+                    short_desc: batch.short_desc,
+                  }}
+                />
+              </aside>
+              <aside className="card h-fit p-4">
+                <h2 className="mb-3 text-sm font-bold tracking-tight">Cover picture</h2>
+                <CoverEditor batchId={Number(batch.id)} coverKey={batch.cover_key} canEdit />
+              </aside>
+            </>
+          ) : (
+            <aside className="card h-fit p-4">
+              <h2 className="mb-3 text-sm font-bold tracking-tight">About this batch</h2>
+              <dl className="space-y-2 text-sm">
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted">Starts</dt>
+                  <dd className="font-medium">{day(batch.start_date) || '—'}</dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted">Ends</dt>
+                  <dd className="font-medium">{day(batch.end_date) || '—'}</dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted">Subjects</dt>
+                  <dd className="font-medium">{subjects.length}</dd>
+                </div>
+              </dl>
+              {batch.short_desc && <p className="mt-3 border-t border-line pt-3 text-sm text-muted">{batch.short_desc}</p>}
+            </aside>
+          )}
+          <details className="group/st card h-fit" open={editing}>
+            <summary className="flex cursor-pointer list-none items-center gap-2 p-4 [&::-webkit-details-marker]:hidden">
+              <h2 className="flex-1 text-sm font-bold tracking-tight">Students ({enrolled.length})</h2>
+              <ChevronDown size={17} className="text-muted transition group-open/st:rotate-180" />
+            </summary>
+            <div className="px-4 pb-4">
+              <Students batchId={id} rows={enrolled} canEdit={editing} />
+            </div>
+          </details>
         </div>
       </div>
     </div>

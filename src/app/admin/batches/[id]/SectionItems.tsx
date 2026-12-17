@@ -101,7 +101,7 @@ function Row({ item, canEdit, first, last }: { item: Item; canEdit: boolean; fir
           </a>
         )}
         {canEdit && !editing && (
-          <span className="flex shrink-0 gap-0.5 opacity-60 transition group-hover:opacity-100">
+          <span className="flex shrink-0 gap-0.5 transition [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-within:opacity-100">
             <IconBtn label="Move up" onClick={() => run(() => moveActivity(item.id, 'up'))} disabled={pending || first}>
               <ArrowUp size={14} />
             </IconBtn>

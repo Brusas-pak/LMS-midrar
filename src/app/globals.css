@@ -4,17 +4,63 @@
 @source not "../../*.pdf";
 @source not "../../*.pptx";
 
-/* Al Midrar brand: orange, near-black, white, warm beige (from almidrar.com). */
+/* Al Midrar brand: orange, near-black, white, warm beige (from almidrar.com).
+   Surfaces and text come from variables, so the dark theme only swaps the variables. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --ink: #1d1b19;
+  --muted: #6b6560;
+  --line: #e7e2dc;
+  --paper: #f6f4f1;
+  --surface: #ffffff;
+  --brand-soft: #fdeedf;
+  --night: #1d1b19;
+  color-scheme: light;
+}
+/* Dark: deep navy-black page, slightly lighter cards, warm text; the orange stays. */
+.dark {
+  --ink: #ece8e3;
+  --muted: #a19a93;
+  --line: #2b303a;
+  --paper: #0e1116;
+  --surface: #171b22;
+  --brand-soft: #3a2616;
+  --night: #0a0c10;
+  color-scheme: dark;
+  /* Status colours: soft tints become deep, dark text becomes light, so badges stay readable. */
+  --color-red-50: #3b1517; --color-red-100: #4a1a1d; --color-red-200: #6b2226;
+  --color-red-600: #f87171; --color-red-700: #fca5a5;
+  --color-emerald-50: #0f2e25; --color-emerald-100: #123a2e;
+  --color-emerald-600: #34d399; --color-emerald-700: #6ee7b7; --color-emerald-800: #a7f3d0;
+  --color-green-50: #0f2e1a; --color-green-700: #86efac;
+  --color-amber-50: #33260c; --color-amber-100: #3f2f0e; --color-amber-200: #5c4413;
+  --color-amber-600: #fbbf24; --color-amber-700: #fcd34d; --color-amber-800: #fde68a;
+  --color-blue-50: #111f3a; --color-blue-600: #60a5fa; --color-blue-700: #93c5fd;
+  --color-sky-100: #0f2a3a; --color-sky-600: #38bdf8; --color-sky-800: #bae6fd;
+  --color-violet-50: #231a3d; --color-violet-600: #a78bfa; --color-violet-700: #c4b5fd;
+  --color-gray-100: #232833; --color-gray-600: #a1a1aa; --color-gray-700: #d4d4d8;
+}
+
 @theme inline {
   --color-brand: #f48a33;
   --color-brand-dark: #d9701c;
-  --color-brand-soft: #fdeedf;
-  --color-ink: #1d1b19;
-  --color-muted: #6b6560;
-  --color-line: #e7e2dc;
-  --color-paper: #f6f4f1;
+  --color-brand-soft: var(--brand-soft);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-night: var(--night);
   --font-sans: var(--font-ui), var(--font-urdu), 'Sakkal Majalla', system-ui, sans-serif;
 }
+
+/* The logo is dark ink: on the dark theme it sits on a small white tile. */
+.dark .logo-img { background: #fff; border-radius: 10px; padding: 3px; }
+
+/* The theme switch: the new theme spreads out from the button like light (where the browser can). */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+.dark .hover\:text-brand-dark:hover { color: var(--color-brand); }
 
 body {
   background: var(--color-paper);
@@ -29,13 +75,13 @@ body {
   @apply btn bg-brand text-white hover:bg-brand-dark;
 }
 @utility btn-ghost {
-  @apply btn border border-line bg-white text-ink hover:border-brand hover:text-brand-dark;
+  @apply btn border border-line bg-surface text-ink hover:border-brand hover:text-brand-dark;
 }
 @utility input {
-  @apply w-full rounded-xl border border-line bg-white px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20;
+  @apply w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20;
 }
 @utility card {
-  @apply rounded-2xl border border-line bg-white;
+  @apply rounded-2xl border border-line bg-surface;
 }
 @utility label {
   @apply mb-1 block text-xs font-semibold text-muted;

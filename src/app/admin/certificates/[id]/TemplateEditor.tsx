@@ -426,7 +426,7 @@ export function Viewer({ template, c, onClose }: { template: { imageUrl: string;
   );
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4" onClick={onClose}>
-      <div className="w-full max-w-5xl rounded-2xl bg-white p-4" onClick={(e) => e.stopPropagation()}>
+      <div className="w-full max-w-5xl rounded-2xl bg-surface p-4" onClick={(e) => e.stopPropagation()}>
         <CertificateCanvas ref={ref} template={template} values={values} />
         <div className="mt-3 flex justify-end gap-2">
           <button type="button" className="btn-ghost" onClick={onClose}>Close</button>

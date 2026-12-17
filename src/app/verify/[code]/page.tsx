@@ -53,7 +53,7 @@ export default function VerifyPage(props: PageProps<'/verify/[code]'>) {
     <main className="flex min-h-screen items-center justify-center px-4 py-12">
       <div className="w-full max-w-md">
         <Link href="/" className="mb-6 flex justify-center">
-          <Image src="/logo.png" alt="Al Midrar Institute" width={110} height={78} style={{ height: 'auto' }} />
+          <Image className="logo-img" src="/logo.png" alt="Al Midrar Institute" width={110} height={78} style={{ height: 'auto' }} />
         </Link>
         <div className="card p-7">
           <Suspense fallback={<p className="text-center text-sm text-muted">Checking…</p>}>

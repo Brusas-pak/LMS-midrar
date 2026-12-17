@@ -11,7 +11,7 @@ export function ResultCard({
   return (
     <div className="print-area card overflow-hidden">
       <div className="flex flex-wrap items-center gap-4 border-b-4 border-brand bg-brand-soft/50 px-6 py-5">
-        <Image src="/logo.png" alt="Al Midrar Institute" width={86} height={61} style={{ height: 'auto' }} />
+        <Image className="logo-img" src="/logo.png" alt="Al Midrar Institute" width={86} height={61} style={{ height: 'auto' }} />
         <div className="min-w-0 flex-1">
           <p className="text-xs font-semibold uppercase tracking-widest text-brand-dark">Result card</p>
           <h2 className="text-xl font-bold tracking-tight" dir="auto">{course}</h2>
