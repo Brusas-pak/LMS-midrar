@@ -104,8 +104,15 @@ body {
   @apply inline-block h-2 w-2 rounded-full bg-red-600;
   animation: live-pulse 1.6s infinite;
 }
+@keyframes slide-in {
+  from { transform: translateX(100%); }
+  to { transform: none; }
+}
+@utility slide-in {
+  animation: slide-in 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
 @media (prefers-reduced-motion: reduce) {
-  .rise, .live-dot { animation: none; }
+  .rise, .live-dot, .slide-in { animation: none; }
 }
 
 /* Urdu runs inside exam text: Amiri reads small next to Latin, so give it room. */

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { CalendarDays, Clock, PlayCircle, RotateCcw } from 'lucide-react';
 import { BatchCover } from '@/components/BatchCover';
 
@@ -36,7 +37,14 @@ export const initialsOf = (name: string) =>
 
 /** Course catalogue with filters (programme, teacher, live or recorded), like almidrar.com. */
 export function HomeCourses({ batches }: { batches: PublicBatch[] }) {
-  const [quals, setQuals] = useState<number[]>([]);
+  // ?programme=ID (from the Courses menu) picks that programme; it follows the menu as it changes.
+  const fromUrl = Number(useSearchParams().get('programme')) || 0;
+  const [seen, setSeen] = useState(fromUrl);
+  const [quals, setQuals] = useState<number[]>(fromUrl ? [fromUrl] : []);
+  if (seen !== fromUrl) {
+    setSeen(fromUrl);
+    setQuals(fromUrl ? [fromUrl] : []);
+  }
   const [teachers, setTeachers] = useState<string[]>([]);
   const [modes, setModes] = useState<string[]>([]);
 

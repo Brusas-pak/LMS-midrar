@@ -1,10 +1,12 @@
 import { Suspense } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowRight, GraduationCap, LogIn, Mail, MapPin, Phone } from 'lucide-react';
+import { CircleUser, GraduationCap, Mail, MapPin, Phone } from 'lucide-react';
 import { getCurrentUser, homeFor } from '@/lib/auth';
 import { INSTITUTE } from '@/lib/institute';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { query } from '@/lib/db';
+import { NavMenu, type NavProgramme } from './NavMenu';
 
 /** Contact strip and header of the public pages (home, course pages). */
 export function PublicHeader() {
@@ -36,13 +38,10 @@ export function PublicHeader() {
               <span className="mt-1 block text-[9px] font-semibold tracking-[0.12em] text-muted">PURPOSE | PERCEPTION | PEACE</span>
             </span>
           </Link>
-          <nav className="ml-auto hidden gap-6 text-[13px] font-semibold uppercase tracking-wide text-ink/80 lg:flex">
-            <Link href="/#courses" className="hover:text-brand">Courses</Link>
-            <Link href="/#teachers" className="hover:text-brand">Teachers</Link>
-            <Link href="/#join" className="hover:text-brand">How to join</Link>
-            <a href={INSTITUTE.site} target="_blank" rel="noopener noreferrer" className="hover:text-brand">About us</a>
-          </nav>
-          <div className="ml-auto flex items-center gap-2 lg:ml-6">
+          <Suspense fallback={<NavMenu programmes={[]} />}>
+            <Nav />
+          </Suspense>
+          <div className="ml-auto flex items-center gap-2 lg:ml-4">
             <ThemeToggle />
             <Suspense fallback={<GuestButtons />}>
               <AccountButton />
@@ -95,14 +94,21 @@ export function PublicFooter() {
   );
 }
 
+const pill = 'inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-[13px] font-bold uppercase tracking-wide transition';
+
 function GuestButtons() {
   return (
     <>
-      <Link href="/login" className="btn hidden rounded-full border-2 border-ink px-4 py-1.5 text-ink hover:border-brand hover:text-brand sm:inline-flex">
-        <LogIn size={15} /> Login
+      <Link href="/login" className={`${pill} hidden border-2 border-ink text-ink hover:border-brand hover:text-brand sm:inline-flex`}>
+        <CircleUser size={16} /> Login
       </Link>
-      <a href={`https://wa.me/${INSTITUTE.whatsapp}`} target="_blank" rel="noopener noreferrer" className="btn-primary rounded-full px-4 py-2">
-        <GraduationCap size={16} /> Join LMS
+      <a
+        href={`https://wa.me/${INSTITUTE.whatsapp}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={`${pill} bg-brand text-white shadow-lg shadow-brand/25 hover:bg-brand-dark`}
+      >
+        <GraduationCap size={17} /> Join LMS
       </a>
     </>
   );
@@ -111,10 +117,28 @@ function GuestButtons() {
 async function AccountButton() {
   const user = await getCurrentUser();
   if (!user) return <GuestButtons />;
+  const initials = user.name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('');
   return (
-    <Link href={homeFor(user.role)} className="btn-primary rounded-full px-4 py-2">
-      {user.role === 'student' ? 'My courses' : 'Admin panel'} <ArrowRight size={15} />
+    <Link href={homeFor(user.role)} className={`${pill} border-2 border-ink py-1.5 pl-1.5 text-ink hover:border-brand hover:text-brand`} title={user.name}>
+      <span className="grid h-7 w-7 place-items-center rounded-full bg-brand text-[11px] text-white">{initials}</span>
+      {user.role === 'student' ? 'My courses' : 'Dashboard'}
     </Link>
   );
 }
 
+/** Programmes and their public courses for the Courses dropdown. */
+async function Nav() {
+  const rows = await query<{ qid: string; qual: string; bid: string; course: string }>(
+    `SELECT q.id AS qid, q.title AS qual, b.id AS bid, c.title AS course
+       FROM batches b JOIN courses c ON c.id = b.course_id JOIN qualifications q ON q.id = c.qualification_id
+      WHERE NOT b.archived AND NOT c.archived AND NOT q.archived AND b.status IN ('published', 'coming_soon')
+      ORDER BY q.sort, q.id, c.sort, c.id, b.sort, b.id`
+  );
+  const map = new Map<number, NavProgramme>();
+  for (const r of rows) {
+    const p = map.get(Number(r.qid)) ?? { id: Number(r.qid), title: r.qual, courses: [] };
+    p.courses.push({ id: Number(r.bid), title: r.course });
+    map.set(p.id, p);
+  }
+  return <NavMenu programmes={[...map.values()]} />;
+}
