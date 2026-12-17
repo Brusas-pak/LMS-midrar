@@ -30,7 +30,14 @@ async function createBackend(): Promise<Backend> {
     const { default: postgres } = await import('postgres');
     // Serverless hosts freeze the process between requests, and the pooler may drop a connection meanwhile.
     // Short idle and life times keep few stale sockets around; connect_timeout stops endless waits on connect.
-    const open = () => postgres(url, { max: 4, idle_timeout: 5, max_lifetime: 120, connect_timeout: 10, prepare: false });
+    // On Vercel, attachDatabasePool keeps the function awake until idle connections are closed properly,
+    // so a frozen function never wakes up holding a socket the pooler already cut.
+    const { attachDatabasePool } = await import('@vercel/functions');
+    const open = () => {
+      const s = postgres(url, { max: 4, idle_timeout: 5, max_lifetime: 120, connect_timeout: 10, prepare: false });
+      if (process.env.VERCEL) attachDatabasePool(s);
+      return s;
+    };
     // A pause of more than FRESH_AFTER_MS with nothing running most likely means the host froze us; the
     // pooler may have dropped those sockets meanwhile. Then the next query starts on new connections and the
     // old ones are let go gently (never cut while a query is still on them).
