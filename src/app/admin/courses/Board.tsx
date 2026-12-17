@@ -15,8 +15,14 @@ export function Board({ data, canEdit }: { data: BoardQualification[]; canEdit: 
     <div>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold tracking-tight">Course Management</h1>
-          <p className="text-sm text-muted">Qualification → Course → Batch. Open a batch to add subjects and sections.</p>
+          <h1 className="text-xl font-bold tracking-tight">{canEdit ? 'Course Management' : 'My courses'}</h1>
+          <p className="text-sm text-muted">
+            {canEdit
+              ? 'Qualification → Course → Batch. Open a batch to add subjects and sections.'
+              : data.length
+                ? 'The batches you teach. Open one to see its content, start a live class or prepare the result.'
+                : 'You are not teaching a batch yet. The office adds you to one.'}
+          </p>
         </div>
         {canEdit && (
           <div className="card px-3 py-2">

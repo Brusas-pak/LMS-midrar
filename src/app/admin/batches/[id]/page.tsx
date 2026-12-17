@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { Check, ChevronDown, ChevronLeft, ClipboardList, Pencil } from 'lucide-react';
 import { query, queryOne } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
+import { staffCanSeeBatch } from '@/lib/access';
 import { EditableTitle, InlineAdd } from '@/components/tree';
 import { StatusBadge } from '@/components/StatusBadge';
 import { BatchForm } from './BatchForm';
@@ -41,7 +42,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
   const user = await requireUser('admin', 'trainer');
   const canEdit = user.role === 'admin';
   const id = Number((await params).id);
-  if (!Number.isInteger(id)) notFound();
+  if (!Number.isInteger(id) || !(await staffCanSeeBatch(user, id))) notFound();
 
   const batch = await queryOne<Batch>(
     `SELECT b.id, b.title, b.status, b.start_date, b.end_date, b.short_desc, b.cover_key,
@@ -124,7 +125,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
   return (
     <div className="mx-auto max-w-[1680px]">
       <Link href="/admin/courses" className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
-        <ChevronLeft size={16} /> Course Management
+        <ChevronLeft size={16} /> {canEdit ? 'Course Management' : 'My courses'}
       </Link>
       <div className="rise relative mb-5 overflow-hidden rounded-2xl text-white">
         <BatchCover id={batch.id} title={batch.course} coverKey={batch.cover_key} className="absolute inset-0 h-full w-full" />

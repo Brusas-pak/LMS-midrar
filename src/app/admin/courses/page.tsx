@@ -3,17 +3,22 @@ import { query } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { Board, type BoardQualification } from './Board';
 
-export const metadata = { title: 'Course Management' };
+export const metadata = { title: 'Courses' };
 
 type R = { id: string; title: string; parent: string | null; status?: string };
 
-async function loadBoard(): Promise<BoardQualification[]> {
+async function loadBoard(trainerId: number | null): Promise<BoardQualification[]> {
   const [quals, courses, batches] = await Promise.all([
     query<R>('SELECT id, title, NULL AS parent FROM qualifications WHERE NOT archived ORDER BY sort, id'),
     query<R>('SELECT id, title, qualification_id AS parent FROM courses WHERE NOT archived ORDER BY sort, id'),
-    query<R>('SELECT id, title, course_id AS parent, status FROM batches WHERE NOT archived ORDER BY sort, id'),
+    query<R>(
+      `SELECT b.id, b.title, b.course_id AS parent, b.status FROM batches b
+        WHERE NOT b.archived AND ($1::bigint IS NULL OR b.id IN (SELECT batch_id FROM batch_trainers WHERE user_id = $1 AND active))
+        ORDER BY b.sort, b.id`,
+      [trainerId]
+    ),
   ]);
-  return quals.map((q) => ({
+  const board = quals.map((q) => ({
     id: Number(q.id),
     title: q.title,
     courses: courses
@@ -26,11 +31,15 @@ async function loadBoard(): Promise<BoardQualification[]> {
           .map((b) => ({ id: Number(b.id), title: b.title, status: b.status ?? 'draft' })),
       })),
   }));
+  if (trainerId === null) return board;
+  return board
+    .map((q) => ({ ...q, courses: q.courses.filter((c) => c.batches.length) }))
+    .filter((q) => q.courses.length);
 }
 
 async function Content() {
   const user = await requireUser('admin', 'trainer');
-  const data = await loadBoard();
+  const data = await loadBoard(user.role === 'admin' ? null : user.id);
   return <Board data={data} canEdit={user.role === 'admin'} />;
 }
 

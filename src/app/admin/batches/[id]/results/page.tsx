@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
+import { staffCanSeeBatch } from '@/lib/access';
 import { query } from '@/lib/db';
 import { batchResult } from '@/lib/results';
 import { mailConfigured } from '@/lib/mail';
@@ -13,7 +14,7 @@ export const metadata = { title: 'Results' };
 async function Content({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser('admin', 'trainer');
   const id = Number((await params).id);
-  if (!Number.isInteger(id)) notFound();
+  if (!Number.isInteger(id) || !(await staffCanSeeBatch(user, id))) notFound();
   const r = await batchResult(id);
   if (!r) notFound();
   // Last email per student, so the office sees who has been told.
@@ -29,7 +30,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
       <Link href={`/admin/batches/${id}`} className="no-print mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> {r.batch}
       </Link>
-      <ResultsBoard result={r} canEdit={user.role === 'admin'} mailReady={mailConfigured()} lastMail={lastMail} />
+      <ResultsBoard result={r} canEdit mailReady={mailConfigured()} lastMail={lastMail} />
     </>
   );
 }

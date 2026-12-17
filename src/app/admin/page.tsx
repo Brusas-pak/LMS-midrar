@@ -127,13 +127,13 @@ async function Overview() {
                       {c.batch} · {formatClassTime(c.start_at)} · {c.duration_min} min · {Number(c.joined)} joined
                     </p>
                   </div>
-                  {c.status === 'live' ? (
-                    <span className="rounded-full bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-600">Live</span>
-                  ) : (
-                    <Link href={`/learn/${c.batch_id}/live/${c.id}`} className="btn-ghost shrink-0 py-1.5 text-xs">
-                      Start
-                    </Link>
-                  )}
+                  {/* Staff always enter as host: start it, or rejoin after a drop. */}
+                  <Link
+                    href={`/learn/${c.batch_id}/live/${c.id}`}
+                    className={`shrink-0 py-1.5 text-xs ${c.status === 'live' ? 'btn-primary' : 'btn-ghost'}`}
+                  >
+                    {c.status === 'live' ? 'Rejoin as host' : 'Start as host'}
+                  </Link>
                 </li>
               ))}
             </ul>

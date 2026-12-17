@@ -61,7 +61,7 @@ function Row({ item, canEdit, first, last }: { item: Item; canEdit: boolean; fir
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(item.title);
   const { pending, error, run } = useRun();
-  const href = item.kind === 'link' ? item.url! : item.kind === 'live' ? `/api/live/${item.id}/start` : item.kind === 'exam' ? `/admin/exams/${item.id}` : `/api/files/${item.id}`;
+  const href = item.kind === 'link' ? item.url! : item.kind === 'live' && item.live ? `/learn/${item.live.batchId}/live/${item.id}` : item.kind === 'exam' ? `/admin/exams/${item.id}` : `/api/files/${item.id}`;
 
   return (
     <li className={`group px-4 py-2.5 ${item.visible ? '' : 'bg-paper/60'}`}>
@@ -88,11 +88,12 @@ function Row({ item, canEdit, first, last }: { item: Item; canEdit: boolean; fir
             </IconBtn>
           </div>
         ) : (
-          <a href={href} target={item.kind === 'exam' ? undefined : '_blank'} rel="noopener noreferrer" className="min-w-0 flex-1 hover:text-brand-dark">
+          <a href={href} target={item.kind === 'exam' || item.kind === 'live' ? undefined : '_blank'} rel="noopener noreferrer" className="min-w-0 flex-1 hover:text-brand-dark">
             <span className="block truncate text-sm font-medium">{item.title}</span>
             <span className="text-xs text-muted">
               {KIND_LABEL[item.kind]}
-              {item.live && ` · ${item.live.when} · ${item.live.minutes} min · ${item.live.attended} joined · click to start in Zoom`}
+              {item.live && ` · ${item.live.when} · ${item.live.minutes} min · ${item.live.attended} joined · `}
+              {item.live && <span className="ml-1 rounded-full bg-brand px-2 py-0.5 text-[11px] font-semibold text-white">Start as host</span>}
               {item.size ? ` · ${formatSize(item.size)}` : ''}
               {!item.visible && ' · hidden from students'}
               {item.kind === 'exam' && ' · open to add questions, times and see results'}
@@ -117,8 +118,10 @@ function Row({ item, canEdit, first, last }: { item: Item; canEdit: boolean; fir
             </IconBtn>
             {item.live && (
               <a
-                href={`/learn/${item.live.batchId}/live/${item.id}`}
-                title="Open the class inside the site"
+                href={`/api/live/${item.id}/start`}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Start as host in the Zoom app instead"
                 className="rounded-lg p-1.5 text-muted hover:bg-paper hover:text-brand-dark"
               >
                 <Video size={14} />

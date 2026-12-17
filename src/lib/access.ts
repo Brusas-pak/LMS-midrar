@@ -9,6 +9,9 @@ const OPEN_ENROLLMENT = `
              AND (e.expires_at IS NULL OR e.expires_at >= CURRENT_DATE))
   AND b.status = 'published' AND NOT b.archived`;
 
+/** SQL condition: this trainer is assigned to the batch. Uses $1 = user id, b = batches alias. */
+export const TEACHES = `EXISTS (SELECT 1 FROM batch_trainers t WHERE t.user_id = $1 AND t.batch_id = b.id AND t.active)`;
+
 export type Activity = {
   id: string;
   section_id: string;
@@ -25,7 +28,8 @@ export type Activity = {
 
 /**
  * The item if this user may open it, else null.
- * Staff: any item that is not archived. Students: visible items in a published batch they are enrolled in.
+ * Admins: any item that is not archived. Trainers: items in batches they teach. Students: visible items in a
+ * published batch they are enrolled in.
  */
 export async function openableActivity(user: CurrentUser, activityId: number): Promise<Activity | null> {
   if (!Number.isInteger(activityId)) return null;
@@ -36,8 +40,11 @@ export async function openableActivity(user: CurrentUser, activityId: number): P
       JOIN sections x ON x.id = a.section_id AND NOT x.archived
       JOIN subjects s ON s.id = x.subject_id AND NOT s.archived
       JOIN batches b ON b.id = s.batch_id`;
-  if (user.role !== 'student') {
+  if (user.role === 'admin') {
     return queryOne<Activity>(`${base} WHERE a.id = $1 AND NOT a.archived`, [activityId]);
+  }
+  if (user.role === 'trainer') {
+    return queryOne<Activity>(`${base} WHERE a.id = $2 AND NOT a.archived AND ${TEACHES}`, [user.id, activityId]);
   }
   return queryOne<Activity>(`${base} WHERE a.id = $2 AND NOT a.archived AND a.visible AND ${OPEN_ENROLLMENT}`, [
     user.id,
@@ -49,8 +56,14 @@ export async function openableActivity(user: CurrentUser, activityId: number): P
 export async function openableBatch(user: CurrentUser, batchId: number) {
   if (!Number.isInteger(batchId)) return null;
   const sql = `SELECT b.id, b.title, c.title AS course, b.cover_key FROM batches b JOIN courses c ON c.id = b.course_id`;
-  if (user.role !== 'student') {
+  if (user.role === 'admin') {
     return queryOne<{ id: string; title: string; course: string; cover_key: string | null }>(`${sql} WHERE b.id = $1 AND NOT b.archived`, [batchId]);
+  }
+  if (user.role === 'trainer') {
+    return queryOne<{ id: string; title: string; course: string; cover_key: string | null }>(`${sql} WHERE b.id = $2 AND NOT b.archived AND ${TEACHES}`, [
+      user.id,
+      batchId,
+    ]);
   }
   return queryOne<{ id: string; title: string; course: string; cover_key: string | null }>(`${sql} WHERE b.id = $2 AND ${OPEN_ENROLLMENT}`, [
     user.id,
@@ -83,4 +96,11 @@ export async function myBatches(userId: number) {
       ORDER BY e.created_at DESC`,
     [userId]
   );
+}
+
+/** Admins reach every batch; a trainer only the batches they are assigned to. */
+export async function staffCanSeeBatch(user: CurrentUser, batchId: number): Promise<boolean> {
+  if (user.role === 'admin') return true;
+  if (user.role !== 'trainer' || !Number.isInteger(batchId)) return false;
+  return Boolean(await queryOne(`SELECT 1 FROM batches b WHERE b.id = $2 AND ${TEACHES}`, [user.id, batchId]));
 }

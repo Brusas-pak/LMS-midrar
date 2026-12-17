@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
+import { staffCanSeeBatch } from '@/lib/access';
 import { query, queryOne } from '@/lib/db';
 import { examWindow, formatExamTime, getExam, questionsOf, toPkInput } from '@/lib/exam';
 import { ExamEditor } from './ExamEditor';
@@ -21,6 +22,7 @@ async function Content({ params }: PageProps<'/admin/exams/[id]'>) {
       WHERE a.id = $1 AND a.kind = 'exam' AND NOT a.archived`,
     [id]
   );
+  if (item && !(await staffCanSeeBatch(user, Number(item.batch_id)))) notFound();
   const exam = item ? await getExam(id) : null;
   if (!item || !exam) notFound();
   const questions = await questionsOf(id);

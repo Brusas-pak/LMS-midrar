@@ -19,7 +19,9 @@ const ITEMS = [
 function Items({ path, compact, isAdmin }: { path: string; compact?: boolean; isAdmin: boolean }) {
   return (
     <>
-      {ITEMS.filter((i) => isAdmin || !i.admin).map(({ href, label, icon: Icon, exact, also }) => {
+      {ITEMS.filter((i) => isAdmin || !i.admin).map(({ href, label: name, icon: Icon, exact, also }) => {
+        // Trainers teach, they do not manage courses.
+        const label = !isAdmin && href === '/admin/courses' ? 'My courses' : name;
         const active = exact ? path === href : path === href || path.startsWith(href + '/') || (!!also && path.startsWith(also));
         return compact ? (
           <Link
