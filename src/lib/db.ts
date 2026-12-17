@@ -30,14 +30,40 @@ async function createBackend(): Promise<Backend> {
     const { default: postgres } = await import('postgres');
     // Serverless hosts freeze the process between requests, and the pooler may drop a connection meanwhile.
     // Short idle and life times keep few stale sockets around; connect_timeout stops endless waits on connect.
-    const sql = postgres(url, { max: 4, idle_timeout: 5, max_lifetime: 120, connect_timeout: 10, prepare: false });
+    const open = () => postgres(url, { max: 4, idle_timeout: 5, max_lifetime: 120, connect_timeout: 10, prepare: false });
+    // A pause of more than FRESH_AFTER_MS with nothing running most likely means the host froze us; the
+    // pooler may have dropped those sockets meanwhile. Then the next query starts on new connections and the
+    // old ones are let go gently (never cut while a query is still on them).
+    const FRESH_AFTER_MS = 10_000;
+    let sql = open();
+    let busy = 0;
+    let lastDone = Date.now();
+    const client = () => {
+      if (busy === 0 && Date.now() - lastDone > FRESH_AFTER_MS) {
+        const old = sql;
+        sql = open();
+        old.end({ timeout: 5 }).catch(() => {});
+      }
+      return sql;
+    };
+    const run = async <T,>(fn: (s: ReturnType<typeof open>) => Promise<T>) => {
+      const s = client();
+      busy++;
+      try {
+        return await fn(s);
+      } finally {
+        busy--;
+        lastDone = Date.now();
+      }
+    };
     return {
-      query: async <T extends Row>(text: string, params: unknown[] = []) =>
-        (await sql.unsafe(text, params as never[])) as unknown as T[],
-      exec: async (text) => {
-        await sql.unsafe(text);
-      },
-      close: () => sql.end({ timeout: 0 }),
+      query: <T extends Row>(text: string, params: unknown[] = []) =>
+        run(async (s) => (await s.unsafe(text, params as never[])) as unknown as T[]),
+      exec: (text) =>
+        run(async (s) => {
+          await s.unsafe(text);
+        }),
+      close: () => sql.end({ timeout: 5 }),
     };
   }
   const { PGlite } = await import('@electric-sql/pglite');
@@ -120,7 +146,13 @@ export async function query<T extends Row = Row>(text: string, params: unknown[]
   try {
     return await run();
   } catch (e) {
-    if (e instanceof DbTimeout && /^\s*SELECT\b/i.test(text)) return run();
+    // A read is safe to try again after a dead or cut connection; a write might have gone through, so it is not.
+    const code = (e as { code?: string })?.code ?? '';
+    const broken = e instanceof DbTimeout || /^(CONNECTION_|ECONNRESET|EPIPE|ETIMEDOUT)/.test(code);
+    if (broken && /^\s*SELECT\b/i.test(text)) {
+      if (!(e instanceof DbTimeout) && g.__lmsDb) g.__lmsDb = undefined; // start over on new connections
+      return run();
+    }
     throw e;
   }
 }
