@@ -4,7 +4,8 @@ import { notFound } from 'next/navigation';
 import { BookOpen, CalendarDays, ChevronLeft, Clock, MessageCircle, PlayCircle, Radio } from 'lucide-react';
 import { query, queryOne } from '@/lib/db';
 import { INSTITUTE } from '@/lib/institute';
-import { CoverImage, initialsOf } from '../../HomeCourses';
+import { CoverImage } from '../../HomeCourses';
+import { initialsOf } from '@/lib/initials';
 import { PublicFooter, PublicHeader } from '../../PublicFrame';
 
 export const metadata = { title: 'Course' };

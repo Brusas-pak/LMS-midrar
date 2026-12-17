@@ -1,5 +1,6 @@
 'use client';
 
+import { initialsOf } from '@/lib/initials';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -32,8 +33,6 @@ export function CoverImage({ b, className = '' }: { b: Pick<PublicBatch, 'id' | 
   );
 }
 
-export const initialsOf = (name: string) =>
-  name.split(/\s+/).filter((w) => /^\p{L}/u.test(w)).slice(-2).map((w) => w[0]!.toUpperCase()).join('');
 
 /** Course catalogue with filters (programme, teacher, live or recorded), like almidrar.com. */
 export function HomeCourses({ batches }: { batches: PublicBatch[] }) {
