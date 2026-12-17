@@ -36,7 +36,8 @@ export function NavMenu({ programmes }: { programmes: NavProgramme[] }) {
             </div>
           ))}
         </Drop>
-        <Link href="/#teachers" className={item}>Teachers</Link>
+        <Link href="/#teachers" className={item}>Instructors</Link>
+        <Link href="/#welfare" className={item}>Welfare</Link>
         <Link href="/#join" className={item}>How to join</Link>
         <Drop label="About">
           {ABOUT.map(([t, u]) => (
@@ -65,7 +66,8 @@ export function NavMenu({ programmes }: { programmes: NavProgramme[] }) {
                   {p.title}
                 </Link>
               ))}
-              <Link href="/#teachers" className="block rounded-lg px-3 py-2.5 hover:bg-paper">Teachers</Link>
+              <Link href="/#teachers" className="block rounded-lg px-3 py-2.5 hover:bg-paper">Instructors</Link>
+              <Link href="/#welfare" className="block rounded-lg px-3 py-2.5 hover:bg-paper">Welfare</Link>
               <Link href="/#join" className="block rounded-lg px-3 py-2.5 hover:bg-paper">How to join</Link>
               {ABOUT.map(([t, u]) => (
                 <a key={u} href={u} target="_blank" rel="noopener noreferrer" className="block rounded-lg px-3 py-2.5 hover:bg-paper">{t}</a>

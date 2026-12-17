@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { ArrowRight, Award, CheckCircle2, ClipboardCheck, MessageCircle, Phone, PlayCircle, Radio } from 'lucide-react';
+import { ArrowRight, Award, ChevronRight, HeartHandshake, CheckCircle2, ClipboardCheck, MessageCircle, Phone, PlayCircle, Radio } from 'lucide-react';
 import { hasAnyAdmin } from '@/lib/auth';
 import { query, queryOne } from '@/lib/db';
 import { INSTITUTE } from '@/lib/institute';
@@ -103,9 +103,14 @@ export default function Home() {
           </Suspense>
         </section>
 
-        {/* Teachers */}
+        {/* Instructors */}
         <Suspense fallback={null}>
           <Teachers />
+        </Suspense>
+
+        {/* Welfare initiatives */}
+        <Suspense fallback={null}>
+          <Welfare />
         </Suspense>
 
         {/* How to join */}
@@ -298,7 +303,7 @@ async function Teachers() {
   return (
     <section id="teachers" className="scroll-mt-20 bg-brand">
       <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-        <h2 className="text-3xl font-bold tracking-tight text-white">Our teachers</h2>
+        <h2 className="text-3xl font-bold tracking-tight text-white">Our instructors</h2>
         <p className="mb-8 mt-1 text-white/80">Qualified scholars who teach every class themselves.</p>
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {rows.map((t) => {
@@ -316,6 +321,45 @@ async function Teachers() {
           })}
         </ul>
       </div>
+    </section>
+  );
+}
+
+/** Welfare initiatives switched on in Website settings. Public: title, summary and picture only. */
+async function Welfare() {
+  const rows = await query<{ id: string; title: string; summary: string; image_key: string | null }>(
+    'SELECT id, title, summary, image_key FROM initiatives WHERE visible AND NOT archived ORDER BY sort, id LIMIT 12'
+  );
+  if (!rows.length) return null;
+  return (
+    <section id="welfare" className="mx-auto max-w-6xl scroll-mt-20 px-4 pt-16 sm:px-6">
+      <h2 className="text-3xl font-bold tracking-tight">Our welfare initiatives</h2>
+      <p className="mb-8 mt-1 text-muted">Touching lives through meaningful projects.</p>
+      <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {rows.map((w) => (
+          <li key={w.id}>
+            <Link href={`/welfare/${w.id}`} className="card group block h-full overflow-hidden transition hover:-translate-y-0.5 hover:shadow-md">
+              <div className="relative h-44 overflow-hidden bg-paper">
+                {w.image_key ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={`/api/welfare/${w.id}`} alt="" loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+                ) : (
+                  <div className="grid h-full place-items-center text-brand">
+                    <HeartHandshake size={36} />
+                  </div>
+                )}
+              </div>
+              <div className="p-4">
+                <p className="font-bold tracking-tight">{w.title}</p>
+                {w.summary && <p className="mt-1 line-clamp-2 text-sm text-muted">{w.summary}</p>}
+                <p className="mt-3 flex items-center gap-0.5 text-xs font-semibold text-brand-dark transition-all group-hover:gap-1.5">
+                  View details <ChevronRight size={14} />
+                </p>
+              </div>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
