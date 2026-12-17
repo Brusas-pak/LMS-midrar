@@ -17,7 +17,7 @@ const TABS = [
 type Tab = (typeof TABS)[number]['id'];
 
 async function Body({ searchParams }: { searchParams: PageProps<'/admin/website'>['searchParams'] }) {
-  const user = await requireUser('admin', 'trainer');
+  const user = await requireUser('admin');
   const raw = (await searchParams).tab;
   const tab: Tab = TABS.some((t) => t.id === raw) ? (raw as Tab) : user.role === 'admin' ? 'banners' : 'welfare';
   if (user.role !== 'admin' && tab !== 'welfare') redirect('/admin/website?tab=welfare');

@@ -168,6 +168,7 @@ function AddBar({ sectionId, zoomReady }: { sectionId: number; zoomReady: boolea
   const [liveMin, setLiveMin] = useState('60');
   const [examOpen, setExamOpen] = useState(false);
   const [exam, setExam] = useState({ title: '', opens: '', closes: '', minutes: '30' });
+  const [drag, setDrag] = useState(false);
   const { pending, error, run } = useRun();
 
   const uploadOne = (file: File, index: number) =>
@@ -331,9 +332,23 @@ function AddBar({ sectionId, zoomReady }: { sectionId: number; zoomReady: boolea
           {error && <p className="text-xs text-red-600">{error}</p>}
         </div>
       ) : (
-        <div className="flex flex-wrap gap-4 text-sm">
-          <label className="flex cursor-pointer items-center gap-1 text-muted hover:text-brand-dark">
-            <Upload size={15} /> Upload files
+        <div
+          className={`grid grid-cols-2 gap-2.5 sm:grid-cols-4 ${zoomReady ? '' : 'sm:grid-cols-3'}`}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDrag(true);
+          }}
+          onDragLeave={() => setDrag(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDrag(false);
+            onFiles(e.dataTransfer.files);
+          }}
+        >
+          <label className={`add-tile ${drag ? 'add-tile-on' : ''}`} title="PDF, images, video, audio, Word / PowerPoint / Excel">
+            <ArtFiles />
+            <span className="add-tile-label"><Upload size={14} /> {drag ? 'Drop here' : 'Upload'}</span>
+            <span className="add-tile-hint">or drag files here</span>
             <input
               ref={fileRef}
               type="file"
@@ -343,20 +358,80 @@ function AddBar({ sectionId, zoomReady }: { sectionId: number; zoomReady: boolea
               onChange={(e) => onFiles(e.target.files)}
             />
           </label>
-          <button type="button" onClick={() => setLinkOpen(true)} className="flex items-center gap-1 text-muted hover:text-brand-dark">
-            <Link2 size={15} /> Add link
+          <button type="button" onClick={() => setLinkOpen(true)} className="add-tile">
+            <ArtLink />
+            <span className="add-tile-label"><Link2 size={14} /> Link</span>
+            <span className="add-tile-hint">YouTube, Drive, website</span>
           </button>
           {zoomReady && (
-            <button type="button" onClick={() => setLiveOpen(true)} className="flex items-center gap-1 text-muted hover:text-brand-dark">
-              <Video size={15} /> Live class
+            <button type="button" onClick={() => setLiveOpen(true)} className="add-tile">
+              <ArtLive />
+              <span className="add-tile-label"><Video size={14} /> Live class</span>
+              <span className="add-tile-hint">Zoom, inside the portal</span>
             </button>
           )}
-          <button type="button" onClick={() => setExamOpen(true)} className="flex items-center gap-1 text-muted hover:text-brand-dark">
-            <ClipboardCheck size={15} /> Exam
+          <button type="button" onClick={() => setExamOpen(true)} className="add-tile">
+            <ArtExam />
+            <span className="add-tile-label"><ClipboardCheck size={14} /> Exam</span>
+            <span className="add-tile-hint">Timed, marked for you</span>
           </button>
-          <span className="text-xs text-muted">PDF, images, video, audio, Word/PowerPoint/Excel · up to 1 GB</span>
         </div>
       )}
     </div>
+  );
+}
+
+/* Small flat drawings for the add tiles: shapes of the real thing (files, a browser, a call, a paper), no text. */
+function ArtFiles() {
+  return (
+    <svg viewBox="0 0 88 52" className="add-tile-art" aria-hidden>
+      <rect x="10" y="10" width="26" height="34" rx="4" className="fill-paper stroke-line" transform="rotate(-8 23 27)" />
+      <rect x="31" y="6" width="26" height="34" rx="4" className="fill-surface stroke-line" />
+      <rect x="35" y="27" width="14" height="7" rx="2" fill="#e5484d" />
+      <path d="M36 13h16M36 18h12" className="stroke-line" strokeWidth="2.5" strokeLinecap="round" />
+      <rect x="53" y="12" width="26" height="34" rx="4" className="fill-surface stroke-line" transform="rotate(8 66 29)" />
+      <path d="M62 25l9 5-9 5z" fill="#f48a33" transform="rotate(8 66 29)" />
+    </svg>
+  );
+}
+function ArtLink() {
+  return (
+    <svg viewBox="0 0 88 52" className="add-tile-art" aria-hidden>
+      <rect x="12" y="8" width="64" height="38" rx="5" className="fill-surface stroke-line" />
+      <path d="M12 17h64" className="stroke-line" />
+      <circle cx="18" cy="12.5" r="1.6" fill="#e5484d" /><circle cx="23" cy="12.5" r="1.6" fill="#f5b83d" /><circle cx="28" cy="12.5" r="1.6" fill="#30a46c" />
+      <rect x="34" y="10.5" width="36" height="4" rx="2" className="fill-paper" />
+      <g fill="none" stroke="#f48a33" strokeWidth="3" strokeLinecap="round">
+        <path d="M40 34l-3 3a5 5 0 01-7-7l5-5a5 5 0 017 0" />
+        <path d="M48 26l3-3a5 5 0 017 7l-5 5a5 5 0 01-7 0" />
+      </g>
+    </svg>
+  );
+}
+function ArtLive() {
+  return (
+    <svg viewBox="0 0 88 52" className="add-tile-art" aria-hidden>
+      <rect x="10" y="7" width="68" height="40" rx="5" className="fill-night" />
+      <rect x="14" y="11" width="29" height="16" rx="3" fill="#3a4256" /><rect x="45" y="11" width="29" height="16" rx="3" fill="#3a4256" />
+      <rect x="14" y="29" width="29" height="14" rx="3" fill="#3a4256" /><rect x="45" y="29" width="29" height="14" rx="3" fill="#3a4256" />
+      <circle cx="28.5" cy="17" r="3" fill="#9aa3b5" /><path d="M22 26a6.5 5 0 0113 0z" fill="#9aa3b5" />
+      <circle cx="59.5" cy="17" r="3" fill="#f48a33" /><path d="M53 26a6.5 5 0 0113 0z" fill="#f48a33" />
+      <rect x="15" y="4" width="17" height="7" rx="3.5" fill="#e5484d" /><circle cx="19" cy="7.5" r="1.4" fill="#fff" className="live-dot" />
+    </svg>
+  );
+}
+function ArtExam() {
+  return (
+    <svg viewBox="0 0 88 52" className="add-tile-art" aria-hidden>
+      <rect x="24" y="5" width="40" height="44" rx="4" className="fill-surface stroke-line" />
+      <rect x="36" y="2" width="16" height="7" rx="2.5" fill="#f48a33" />
+      {[16, 26, 36].map((y, i) => (
+        <g key={y}>
+          <rect x="30" y={y} width="6" height="6" rx="1.5" className={i < 2 ? '' : 'fill-paper stroke-line'} fill={i < 2 ? '#30a46c' : undefined} />
+          {i < 2 && <path d={`M31.5 ${y + 3}l1.5 1.5 2.5-3`} stroke="#fff" strokeWidth="1.4" fill="none" strokeLinecap="round" />}
+          <path d={`M40 ${y + 3}h${i === 1 ? 12 : 17}`} className="stroke-line" strokeWidth="2.5" strokeLinecap="round" />
+        </g>
+      ))}
+    </svg>
   );
 }

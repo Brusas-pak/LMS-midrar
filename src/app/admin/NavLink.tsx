@@ -5,20 +5,21 @@ import { usePathname } from 'next/navigation';
 import { Award, BookOpen, ClipboardList, Globe, LayoutDashboard, LifeBuoy, ReceiptText, Users } from 'lucide-react';
 
 const ITEMS = [
-  { href: '/admin', label: 'Overview', icon: LayoutDashboard, exact: true, also: '' },
-  { href: '/admin/courses', label: 'Course Management', icon: BookOpen, exact: false, also: '/admin/batches' },
-  { href: '/admin/users', label: 'Users', icon: Users, exact: false, also: '' },
-  { href: '/admin/results', label: 'Results', icon: ClipboardList, exact: false, also: '' },
-  { href: '/admin/certificates', label: 'Certificates', icon: Award, exact: false, also: '' },
-  { href: '/admin/invoices', label: 'Invoices', icon: ReceiptText, exact: false, also: '' },
-  { href: '/admin/support', label: 'Support Tickets', icon: LifeBuoy, exact: false, also: '' },
-  { href: '/admin/website', label: 'Website', icon: Globe, exact: false, also: '' },
+  { href: '/admin', label: 'Overview', icon: LayoutDashboard, exact: true, also: '', admin: false },
+  { href: '/admin/courses', label: 'Course Management', icon: BookOpen, exact: false, also: '/admin/batches', admin: false },
+  { href: '/admin/users', label: 'Users', icon: Users, exact: false, also: '', admin: true },
+  { href: '/admin/results', label: 'Results', icon: ClipboardList, exact: false, also: '', admin: false },
+  { href: '/admin/certificates', label: 'Certificates', icon: Award, exact: false, also: '', admin: true },
+  { href: '/admin/invoices', label: 'Invoices', icon: ReceiptText, exact: false, also: '', admin: true },
+  { href: '/admin/support', label: 'Support Tickets', icon: LifeBuoy, exact: false, also: '', admin: true },
+  { href: '/admin/website', label: 'Website', icon: Globe, exact: false, also: '', admin: true },
 ];
 
-function Items({ path, compact }: { path: string; compact?: boolean }) {
+// Trainers see only what they use: overview, their courses and results. The pages check the role too.
+function Items({ path, compact, isAdmin }: { path: string; compact?: boolean; isAdmin: boolean }) {
   return (
     <>
-      {ITEMS.map(({ href, label, icon: Icon, exact, also }) => {
+      {ITEMS.filter((i) => isAdmin || !i.admin).map(({ href, label, icon: Icon, exact, also }) => {
         const active = exact ? path === href : path === href || path.startsWith(href + '/') || (!!also && path.startsWith(also));
         return compact ? (
           <Link
@@ -49,11 +50,11 @@ function Items({ path, compact }: { path: string; compact?: boolean }) {
 }
 
 /** Nav with the current page highlighted (needs the URL, so it streams in). */
-export function Nav({ compact }: { compact?: boolean }) {
-  return <Items path={usePathname()} compact={compact} />;
+export function Nav({ compact, isAdmin }: { compact?: boolean; isAdmin: boolean }) {
+  return <Items path={usePathname()} compact={compact} isAdmin={isAdmin} />;
 }
 
 /** Same links without highlight, shown until the URL is known. */
 export function NavFallback({ compact }: { compact?: boolean }) {
-  return <Items path="" compact={compact} />;
+  return <Items path="" compact={compact} isAdmin={false} />;
 }

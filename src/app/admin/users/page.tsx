@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import Link from 'next/link';
 import { query } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { AddUserForm, ActiveToggle, UsersFilter } from './UserControls';
@@ -25,7 +26,7 @@ async function Content({ searchParams }: PageProps<'/admin/users'>) {
     <div className="mx-auto max-w-[1680px]">
       <div className="mb-5">
         <h1 className="text-xl font-bold tracking-tight">Users</h1>
-        <p className="text-sm text-muted">Admins, trainers and students. Accounts are disabled, never deleted.</p>
+        <p className="text-sm text-muted">Admins, trainers and students. Open a name for the profile, enrollments and invoices. Accounts are disabled, never deleted.</p>
       </div>
       <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
         <div className="card overflow-hidden">
@@ -44,9 +45,9 @@ async function Content({ searchParams }: PageProps<'/admin/users'>) {
               </thead>
               <tbody>
                 {users.map((u) => (
-                  <tr key={u.id} className="border-t border-line">
-                    <td className="px-4 py-2 text-muted">{u.id}</td>
-                    <td className="px-4 py-2 font-medium">{u.name}</td>
+                  <tr key={u.id} className="border-t border-line transition hover:bg-paper">
+                    <td className="px-4 py-2 text-muted"><Link href={`/admin/users/${u.id}`}>{u.id}</Link></td>
+                    <td className="px-4 py-2"><Link href={`/admin/users/${u.id}`} className="font-medium hover:text-brand-dark hover:underline">{u.name}</Link></td>
                     <td className="px-4 py-2">{u.email}</td>
                     <td className="px-4 py-2">{u.phone || '—'}</td>
                     <td className="px-4 py-2 capitalize">{u.role}</td>

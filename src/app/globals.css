@@ -128,6 +128,20 @@ body {
 .dark .theme-sky .sky-cloud { transform: translateY(14px); opacity: 0; }
 @keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
 
+input[aria-invalid='true'] { border-color: #e5484d !important; box-shadow: 0 0 0 3px rgb(229 72 77 / 0.15); }
+label:has(> input[aria-invalid='true']) { border-color: #e5484d; box-shadow: 0 0 0 3px rgb(229 72 77 / 0.15); }
+
+.add-tile {
+  @apply flex cursor-pointer flex-col items-center gap-1 rounded-xl border border-dashed border-line bg-paper/40 px-3 pb-3 pt-2 text-center transition;
+}
+.add-tile:hover, .add-tile-on { @apply -translate-y-0.5 border-solid border-brand bg-brand-soft/30 shadow-sm; }
+.add-tile-art { @apply h-12 w-20 transition-transform duration-300; }
+.add-tile:hover .add-tile-art { transform: scale(1.06) rotate(-1.5deg); }
+.add-tile-art .stroke-line { stroke: var(--color-line); stroke-width: 1.5; }
+.add-tile-art rect.stroke-line { fill: inherit; }
+.add-tile-label { @apply flex items-center gap-1.5 text-sm font-semibold; }
+.add-tile-hint { @apply text-[11px] text-muted; }
+
 @keyframes wave {
   0%, 100% { transform: rotate(0); }
   20%, 60% { transform: rotate(16deg); }

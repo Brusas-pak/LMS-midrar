@@ -1,0 +1,287 @@
+import { Suspense } from 'react';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { BookOpen, CalendarDays, History, ReceiptText, UserRound, Video, Wallet } from 'lucide-react';
+import { query, queryOne } from '@/lib/db';
+import { requireUser } from '@/lib/auth';
+import { listInvoices, METHOD_LABEL, dateText, money } from '@/lib/invoices';
+import { InvoiceTable } from '@/components/invoices/InvoiceTable';
+import { ActiveToggle } from '../UserControls';
+import { EnrollmentAction, EnrollPanel, InfoPanel, PasswordPanel, type Avail } from './ProfileParts';
+
+export const metadata = { title: 'User profile' };
+
+type U = { id: string; name: string; email: string; phone: string; city: string; country: string; role: string; active: boolean; created_at: Date | string; last_in: Date | string | null };
+
+const when = (d: Date | string | null) =>
+  d ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Karachi' }).format(new Date(d)) : '—';
+const ROLE_TONE: Record<string, string> = {
+  admin: 'bg-night text-white',
+  trainer: 'bg-blue-50 text-blue-700',
+  student: 'bg-brand-soft text-brand-dark',
+};
+
+const TABS = {
+  student: [['info', 'User info', UserRound], ['courses', 'Enrolled courses', BookOpen], ['invoices', 'Invoices', ReceiptText], ['payments', 'Payments', Wallet], ['attendance', 'Attendance', Video], ['activity', 'Activity', History]],
+  trainer: [['info', 'User info', UserRound], ['teaching', 'Teaches', BookOpen], ['activity', 'Activity', History]],
+  admin: [['info', 'User info', UserRound], ['activity', 'Activity', History]],
+} as const;
+
+async function Content({ params, searchParams }: PageProps<'/admin/users/[id]'>) {
+  const me = await requireUser('admin');
+  const id = Number((await params).id);
+  if (!Number.isInteger(id) || id <= 0) notFound();
+  const u = await queryOne<U>(
+    `SELECT id, name, email, phone, city, country, role, active, created_at,
+            (SELECT max(created_at) FROM sessions WHERE user_id = users.id) AS last_in
+       FROM users WHERE id = $1`,
+    [id]
+  );
+  if (!u) notFound();
+  const tabs = TABS[u.role as keyof typeof TABS] ?? TABS.admin;
+  const asked = String((await searchParams).tab || 'info');
+  const tab = tabs.some(([k]) => k === asked) ? asked : 'info';
+  const self = id === me.id;
+  const initials = u.name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('');
+
+  return (
+    <div className="mx-auto max-w-6xl">
+      {/* Header card */}
+      <div className="rise card mb-5 overflow-hidden">
+        <div className="h-20 bg-gradient-to-r from-night via-night to-brand/70" />
+        <div className="flex flex-wrap items-end gap-4 px-6 pb-5">
+          <span className="-mt-10 grid h-20 w-20 shrink-0 place-items-center rounded-2xl border-4 border-surface bg-brand text-2xl font-bold text-white shadow">
+            {initials}
+          </span>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-2xl font-bold tracking-tight">{u.name}</h1>
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">
+              <span className={`rounded-full px-2 py-0.5 font-semibold capitalize ${ROLE_TONE[u.role] ?? ''}`}>{u.role}</span>
+              <span>ID {u.id}</span>
+              <span className="inline-flex items-center gap-1"><CalendarDays size={13} /> Joined {when(u.created_at).split(',')[0]}</span>
+              <span>Last sign-in {when(u.last_in)}</span>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <ActiveToggle id={id} active={u.active} self={self} />
+            {!self && <PasswordPanel userId={id} />}
+          </div>
+        </div>
+        <nav className="flex gap-1 overflow-x-auto border-t border-line px-4 [scrollbar-width:none]">
+          {tabs.map(([k, label, Icon]) => (
+            <Link
+              key={k}
+              href={`/admin/users/${id}${k === 'info' ? '' : `?tab=${k}`}`}
+              className={`-mb-px flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-semibold transition ${
+                tab === k ? 'border-brand text-ink' : 'border-transparent text-muted hover:text-ink'
+              }`}
+            >
+              <Icon size={16} /> {label}
+            </Link>
+          ))}
+        </nav>
+      </div>
+
+      {tab === 'info' && (
+        <InfoPanel u={{ id, name: u.name, email: u.email, phone: u.phone, city: u.city, country: u.country, role: u.role }} self={self} />
+      )}
+      {tab === 'courses' && <Courses id={id} active={u.active} />}
+      {tab === 'teaching' && <Teaching id={id} />}
+      {tab === 'invoices' && <Invoices id={id} />}
+      {tab === 'payments' && <Payments id={id} />}
+      {tab === 'attendance' && <Attendance id={id} />}
+      {tab === 'activity' && <Activity id={id} />}
+    </div>
+  );
+}
+
+async function Courses({ id, active }: { id: number; active: boolean }) {
+  const rows = await query<{
+    id: string; batch_id: string; batch: string; course: string; status: string; expires_at: string | null; expired: boolean;
+    created_at: Date | string; by: string | null; watched: string; videos: string;
+  }>(
+    `SELECT e.id, b.id AS batch_id, b.title AS batch, c.title AS course, e.status, to_char(e.expires_at, 'YYYY-MM-DD') AS expires_at,
+            (e.expires_at IS NOT NULL AND e.expires_at < CURRENT_DATE) AS expired, e.created_at, eb.name AS by,
+            (SELECT count(*) FROM watch_progress w JOIN activities a ON a.id = w.activity_id JOIN sections x ON x.id = a.section_id
+               JOIN subjects s ON s.id = x.subject_id WHERE w.user_id = e.user_id AND w.completed AND s.batch_id = b.id) AS watched,
+            (SELECT count(*) FROM activities a JOIN sections x ON x.id = a.section_id JOIN subjects s ON s.id = x.subject_id
+              WHERE s.batch_id = b.id AND a.kind = 'video' AND NOT a.archived) AS videos
+       FROM enrollments e JOIN batches b ON b.id = e.batch_id JOIN courses c ON c.id = b.course_id
+       LEFT JOIN users eb ON eb.id = e.enrolled_by
+      WHERE e.user_id = $1 ORDER BY e.created_at DESC`,
+    [id]
+  );
+  const enrolledIds = new Set(rows.filter((r) => r.status === 'allowed').map((r) => Number(r.batch_id)));
+  const batches = (
+    await query<{ id: string; title: string; course: string; status: string; ended: boolean }>(
+      `SELECT b.id, b.title, c.title AS course, b.status, (b.end_date IS NOT NULL AND b.end_date < CURRENT_DATE) AS ended
+         FROM batches b JOIN courses c ON c.id = b.course_id WHERE NOT b.archived ORDER BY b.id DESC LIMIT 500`
+    )
+  ).map<Avail>((b) => ({ id: Number(b.id), title: b.title, course: b.course, status: b.status, ended: b.ended, enrolled: enrolledIds.has(Number(b.id)) }));
+
+  return (
+    <div className="space-y-4">
+      {active ? <EnrollPanel userId={id} batches={batches} /> : <p className="text-sm text-muted">This account is disabled. Enable it to enroll.</p>}
+      <div className="card overflow-x-auto">
+        <table className="w-full min-w-[720px] text-sm">
+          <thead className="bg-paper text-left text-xs uppercase tracking-wide text-muted">
+            <tr>
+              <th className="px-4 py-3">Batch</th>
+              <th className="px-4 py-3">Progress</th>
+              <th className="px-4 py-3">Access until</th>
+              <th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {rows.length === 0 && <tr><td colSpan={5} className="px-4 py-10 text-center text-muted">Not enrolled in any batch yet.</td></tr>}
+            {rows.map((r) => {
+              const pct = Number(r.videos) ? Math.round((Number(r.watched) / Number(r.videos)) * 100) : 0;
+              const blocked = r.status === 'blocked';
+              return (
+                <tr key={r.id} className={blocked ? 'opacity-60' : ''}>
+                  <td className="px-4 py-3">
+                    <Link href={`/admin/batches/${r.batch_id}`} className="font-medium hover:text-brand-dark hover:underline">{r.batch}</Link>
+                    <p className="text-xs text-muted">#{r.batch_id} · {r.course} · enrolled {when(r.created_at).split(',')[0]}{r.by ? ` by ${r.by}` : ''}</p>
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-2">
+                      <span className="h-1.5 w-24 overflow-hidden rounded-full bg-paper"><span className="block h-full bg-brand" style={{ width: `${pct}%` }} /></span>
+                      <span className="text-xs text-muted">{r.watched}/{r.videos} videos</span>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 text-muted">{r.expires_at ? dateText(r.expires_at) : 'No limit'}</td>
+                  <td className="px-4 py-3">
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${blocked ? 'bg-red-50 text-red-700' : r.expired ? 'bg-amber-50 text-amber-700' : 'bg-green-50 text-green-700'}`}>
+                      {blocked ? 'Unenrolled' : r.expired ? 'Expired' : 'Enrolled'}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-right"><EnrollmentAction id={Number(r.id)} blocked={blocked} /></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+async function Teaching({ id }: { id: number }) {
+  const rows = await query<{ id: string; title: string; course: string; status: string; students: string }>(
+    `SELECT b.id, b.title, c.title AS course, b.status,
+            (SELECT count(*) FROM enrollments e WHERE e.batch_id = b.id AND e.status = 'allowed') AS students
+       FROM batch_trainers t JOIN batches b ON b.id = t.batch_id JOIN courses c ON c.id = b.course_id
+      WHERE t.user_id = $1 AND t.active AND NOT b.archived ORDER BY b.id DESC`,
+    [id]
+  );
+  return (
+    <div className="card divide-y divide-line">
+      {rows.length === 0 && <p className="p-8 text-center text-sm text-muted">Not teaching any batch. Pick teachers on a batch page (Edit content).</p>}
+      {rows.map((r) => (
+        <Link key={r.id} href={`/admin/batches/${r.id}`} className="flex items-center gap-3 px-5 py-3 transition hover:bg-paper">
+          <span className="min-w-0 flex-1"><span className="block font-medium">{r.title}</span><span className="text-xs text-muted">{r.course}</span></span>
+          <span className="text-xs text-muted">{r.students} students</span>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+async function Invoices({ id }: { id: number }) {
+  const rows = await listInvoices({ userId: id });
+  return (
+    <div className="space-y-3">
+      <div className="flex justify-end">
+        <Link href="/admin/invoices" className="btn-ghost">New invoice in Invoices</Link>
+      </div>
+      <InvoiceTable rows={rows} base="/admin/invoices" />
+    </div>
+  );
+}
+
+async function Payments({ id }: { id: number }) {
+  const rows = await query<{ id: string; invoice_id: string; title: string; amount: string; currency: string; method: keyof typeof METHOD_LABEL; reference: string; paid_on: string; voided: boolean }>(
+    `SELECT p.id, p.invoice_id, i.title, p.amount, i.currency, p.method, p.reference, to_char(p.paid_on, 'YYYY-MM-DD') AS paid_on, p.voided
+       FROM payments p JOIN invoices i ON i.id = p.invoice_id WHERE i.user_id = $1 ORDER BY p.paid_on DESC, p.id DESC LIMIT 300`,
+    [id]
+  );
+  return (
+    <div className="card overflow-x-auto">
+      <table className="w-full min-w-[640px] text-sm">
+        <thead className="bg-paper text-left text-xs uppercase tracking-wide text-muted">
+          <tr><th className="px-4 py-3">Payment</th><th className="px-4 py-3">Invoice</th><th className="px-4 py-3">Method</th><th className="px-4 py-3">Date</th><th className="px-4 py-3 text-right">Amount</th></tr>
+        </thead>
+        <tbody className="divide-y divide-line">
+          {rows.length === 0 && <tr><td colSpan={5} className="px-4 py-10 text-center text-muted">No payments yet.</td></tr>}
+          {rows.map((p) => (
+            <tr key={p.id} className={p.voided ? 'text-muted line-through' : ''}>
+              <td className="px-4 py-3 font-semibold">#{p.id}</td>
+              <td className="px-4 py-3"><Link href={`/admin/invoices/${p.invoice_id}`} className="hover:text-brand-dark hover:underline">#{p.invoice_id} · {p.title}</Link></td>
+              <td className="px-4 py-3">{METHOD_LABEL[p.method]}{p.reference && <span className="text-xs text-muted"> · {p.reference}</span>}</td>
+              <td className="px-4 py-3">{dateText(p.paid_on)}</td>
+              <td className="px-4 py-3 text-right font-semibold">{money(Number(p.amount), p.currency)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+async function Attendance({ id }: { id: number }) {
+  const rows = await query<{ activity_id: string; title: string; batch: string; first_in: Date | string; minutes: string }>(
+    `SELECT la.activity_id, a.title, b.title AS batch, min(la.joined_at) AS first_in, round(sum(la.seconds) / 60.0) AS minutes
+       FROM live_attendance la JOIN activities a ON a.id = la.activity_id JOIN sections x ON x.id = a.section_id
+       JOIN subjects s ON s.id = x.subject_id JOIN batches b ON b.id = s.batch_id
+      WHERE la.user_id = $1 GROUP BY la.activity_id, a.title, b.title ORDER BY first_in DESC LIMIT 200`,
+    [id]
+  );
+  return (
+    <div className="card divide-y divide-line">
+      {rows.length === 0 && <p className="p-8 text-center text-sm text-muted">No live classes attended yet.</p>}
+      {rows.map((r) => (
+        <div key={r.activity_id} className="flex items-center gap-3 px-5 py-3 text-sm">
+          <Video size={16} className="shrink-0 text-brand" />
+          <span className="min-w-0 flex-1"><span className="block font-medium">{r.title}</span><span className="text-xs text-muted">{r.batch} · joined {when(r.first_in)}</span></span>
+          <span className="font-semibold">{r.minutes} min</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+async function Activity({ id }: { id: number }) {
+  const rows = await query<{ id: string; action: string; entity: string; entity_id: string | null; at: Date | string; actor: string | null; mine: boolean }>(
+    `SELECT l.id, l.action, l.entity, l.entity_id, l.at, a.name AS actor, (l.user_id = $1) AS mine
+       FROM audit_log l LEFT JOIN users a ON a.id = l.user_id
+      WHERE l.user_id = $1 OR (l.entity = 'user' AND l.entity_id = $1)
+         OR (l.entity = 'enrollment' AND l.entity_id IN (SELECT id FROM enrollments WHERE user_id = $1))
+      ORDER BY l.at DESC LIMIT 100`,
+    [id]
+  );
+  return (
+    <div className="card divide-y divide-line">
+      {rows.length === 0 && <p className="p-8 text-center text-sm text-muted">Nothing recorded yet.</p>}
+      {rows.map((r) => (
+        <div key={r.id} className="flex items-center gap-3 px-5 py-2.5 text-sm">
+          <History size={15} className="shrink-0 text-muted" />
+          <span className="min-w-0 flex-1">
+            <span className="font-medium capitalize">{r.action.replace(/-/g, ' ')}</span> {r.entity}
+            {r.entity_id && <span className="text-muted"> #{r.entity_id}</span>}
+            {!r.mine && r.actor && <span className="text-muted"> · by {r.actor}</span>}
+          </span>
+          <span className="shrink-0 text-xs text-muted">{when(r.at)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export default function UserProfilePage(props: PageProps<'/admin/users/[id]'>) {
+  return (
+    <Suspense fallback={<p className="text-sm text-muted">Loading profile…</p>}>
+      <Content {...props} />
+    </Suspense>
+  );
+}

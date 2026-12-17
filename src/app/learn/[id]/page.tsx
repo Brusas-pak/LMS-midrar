@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Award, CheckCircle2, ChevronLeft, ClipboardCheck, Download, ExternalLink, FileText, PlayCircle, Video } from 'lucide-react';
+import { Activity, Award, CheckCircle2, ChevronLeft, ClipboardCheck, Download, ExternalLink, FileText, PlayCircle, Video } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
 import { openableBatch } from '@/lib/access';
 import { query, queryOne } from '@/lib/db';
@@ -38,6 +38,7 @@ const TABS = [
   { key: 'recordings', short: 'Videos', label: 'Recordings', icon: PlayCircle, kinds: ['video', 'audio'] },
   { key: 'files', short: 'Files', label: 'Notes & files', icon: FileText, kinds: ['pdf', 'image', 'document', 'link'] },
   { key: 'exams', short: 'Exams', label: 'Exams', icon: ClipboardCheck, kinds: ['exam'] },
+  { key: 'activity', short: 'Activity', label: 'Your activity', icon: Activity, kinds: [] },
 ] as const;
 type TabKey = (typeof TABS)[number]['key'];
 
@@ -147,7 +148,7 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
       )}
 
       {/* Type tabs */}
-      <nav className="mt-3 grid grid-cols-3 gap-1 rounded-2xl border border-line bg-surface p-1">
+      <nav className="mt-3 flex gap-1 overflow-x-auto rounded-2xl border border-line bg-surface p-1 [scrollbar-width:none] sm:grid sm:grid-cols-5">
         {TABS.map((t) => {
           const active = t.key === tab;
           const Icon = t.icon;
@@ -156,7 +157,7 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
               key={t.key}
               href={href({ tab: t.key })}
               scroll={false}
-              className={`flex items-center justify-center gap-2 rounded-xl px-2 py-2.5 text-sm font-semibold transition ${
+              className={`flex shrink-0 items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
                 active ? 'bg-brand text-white shadow-sm' : 'text-muted hover:bg-paper hover:text-ink'
               }`}
             >
@@ -165,7 +166,7 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
               <span className="hidden truncate sm:inline">{t.label}</span>
               {t.key === 'live' && liveOn ? (
                 <span className={`live-dot ${active ? 'bg-white' : ''}`} />
-              ) : (
+              ) : t.key === 'activity' ? null : (
                 <span className={`hidden text-xs sm:inline ${active ? 'text-white/80' : 'text-muted'}`}>{counts[t.key]}</span>
               )}
             </Link>
@@ -174,12 +175,14 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
       </nav>
 
       <div key={`${current?.id}-${tab}`} className="mt-4 space-y-5">
-        {list.length === 0 && (
+        {tab !== 'activity' && list.length === 0 && (
           <div className="card rise p-8 text-center text-sm text-muted">
             {tab === 'live' ? 'No live classes scheduled yet.' : tab === 'recordings' ? 'No recordings yet.' : tab === 'exams' ? 'No exams yet.' : 'No notes or files yet.'}
           </div>
         )}
-        {tab === 'live' ? (
+        {tab === 'activity' ? (
+          <YourActivity batchId={id} userId={user.id} />
+        ) : tab === 'live' ? (
           <LiveList batchId={id} rows={liveRows} />
         ) : (
           sections.map((sec) => {
@@ -325,5 +328,77 @@ export default function LearnPage(props: PageProps<'/learn/[id]'>) {
         <Course {...props} />
       </Suspense>
     </StudentShell>
+  );
+}
+
+/** The student's own record in this batch: only their rows (user id from the session), never anyone else's. */
+async function YourActivity({ batchId, userId }: { batchId: number; userId: number }) {
+  const IN_BATCH = `JOIN sections x ON x.id = a.section_id JOIN subjects s ON s.id = x.subject_id
+    WHERE s.batch_id = $1 AND NOT a.archived AND NOT x.archived AND NOT s.archived AND a.visible`;
+  const totals = await queryOne<{ videos: string; watched: string; lives: string; attended: string; minutes: string; exams: string; done: string }>(
+    `SELECT
+       (SELECT count(*) FROM activities a ${IN_BATCH} AND a.kind IN ('video','audio')) AS videos,
+       (SELECT count(*) FROM watch_progress w JOIN activities a ON a.id = w.activity_id ${IN_BATCH} AND w.user_id = $2 AND w.completed) AS watched,
+       (SELECT count(*) FROM activities a JOIN live_classes l ON l.activity_id = a.id ${IN_BATCH} AND l.start_at < now()) AS lives,
+       (SELECT count(DISTINCT la.activity_id) FROM live_attendance la JOIN activities a ON a.id = la.activity_id ${IN_BATCH} AND la.user_id = $2) AS attended,
+       (SELECT coalesce(round(sum(la.seconds) / 60.0), 0) FROM live_attendance la JOIN activities a ON a.id = la.activity_id ${IN_BATCH} AND la.user_id = $2) AS minutes,
+       (SELECT count(*) FROM activities a ${IN_BATCH} AND a.kind = 'exam') AS exams,
+       (SELECT count(DISTINCT e.activity_id) FROM exam_attempts e JOIN activities a ON a.id = e.activity_id ${IN_BATCH} AND e.user_id = $2 AND e.submitted_at IS NOT NULL) AS done`,
+    [batchId, userId]
+  );
+  const recent = await query<{ kind: string; title: string; at: Date | string; detail: string }>(
+    `SELECT * FROM (
+       SELECT 'watch' AS kind, a.title, w.updated_at AS at, CASE WHEN w.completed THEN 'Watched' ELSE 'Started watching' END AS detail
+         FROM watch_progress w JOIN activities a ON a.id = w.activity_id ${IN_BATCH} AND w.user_id = $2
+       UNION ALL
+       SELECT 'live', a.title, min(la.joined_at), round(sum(la.seconds) / 60.0) || ' min in class'
+         FROM live_attendance la JOIN activities a ON a.id = la.activity_id ${IN_BATCH} AND la.user_id = $2 GROUP BY a.id, a.title
+       UNION ALL
+       SELECT 'exam', a.title, e.submitted_at, 'Exam submitted'
+         FROM exam_attempts e JOIN activities a ON a.id = e.activity_id ${IN_BATCH} AND e.user_id = $2 AND e.submitted_at IS NOT NULL
+     ) r ORDER BY at DESC LIMIT 30`,
+    [batchId, userId]
+  );
+  const n = (v?: string) => Number(v ?? 0);
+  const stats = [
+    { label: 'Recordings watched', done: n(totals?.watched), of: n(totals?.videos), icon: PlayCircle, tone: 'text-red-500' },
+    { label: 'Live classes joined', done: n(totals?.attended), of: n(totals?.lives), icon: Video, tone: 'text-brand', extra: `${n(totals?.minutes)} min` },
+    { label: 'Exams submitted', done: n(totals?.done), of: n(totals?.exams), icon: ClipboardCheck, tone: 'text-emerald-600' },
+  ];
+  const ICON = { watch: PlayCircle, live: Video, exam: ClipboardCheck } as const;
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-3">
+        {stats.map((s) => {
+          const pct = s.of ? Math.min(100, Math.round((s.done / s.of) * 100)) : 0;
+          return (
+            <div key={s.label} className="card rise p-4">
+              <div className="flex items-center gap-2 text-sm text-muted"><s.icon size={16} className={s.tone} /> {s.label}</div>
+              <p className="mt-2 text-2xl font-bold tracking-tight">
+                {s.done}<span className="text-base font-semibold text-muted"> / {s.of}</span>
+                {s.extra && <span className="ml-2 text-xs font-medium text-muted">{s.extra}</span>}
+              </p>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-paper"><div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} /></div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="card rise overflow-hidden">
+        <h2 className="border-b border-line px-5 py-3 text-sm font-bold tracking-tight">Recent</h2>
+        {recent.length === 0 && <p className="p-8 text-center text-sm text-muted">Nothing yet. Watch a recording or join a class and it shows here.</p>}
+        <ul className="divide-y divide-line">
+          {recent.map((r, i) => {
+            const Icon = ICON[r.kind as keyof typeof ICON] ?? Activity;
+            return (
+              <li key={i} className="flex items-center gap-3 px-5 py-3 text-sm">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-paper"><Icon size={15} className="text-brand" /></span>
+                <span className="min-w-0 flex-1"><span className="block truncate font-medium">{r.title}</span><span className="text-xs text-muted">{r.detail}</span></span>
+                <span className="shrink-0 text-xs text-muted">{formatClassTime(new Date(r.at).toISOString())}</span>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </div>
   );
 }

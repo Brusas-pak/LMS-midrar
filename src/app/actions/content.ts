@@ -108,54 +108,19 @@ export async function moveActivity(id: number, direction: 'up' | 'down'): Promis
   return { ok: true };
 }
 
-// ── Students in a batch ─────────────────────────────────────────────────────
-
-export async function enrollStudent(
-  _prev: { error?: string; done?: string } | undefined,
-  form: FormData
-): Promise<{ error?: string; done?: string }> {
-  const admin = await requireUser('admin');
-  const batchId = Number(form.get('batch_id'));
-  const email = String(form.get('email') || '').trim().toLowerCase();
-  const expires = String(form.get('expires_at') || '') || null;
-  if (!email) return { error: 'Write the student’s email.' };
-  if (expires && !/^\d{4}-\d{2}-\d{2}$/.test(expires)) return { error: 'Pick a valid expiry date.' };
-
-  const student = await queryOne<{ id: string; name: string; role: string }>(
-    'SELECT id, name, role FROM users WHERE lower(email) = $1',
-    [email]
-  );
-  if (!student) return { error: 'No user with this email. Add them in Users first.' };
-  if (student.role !== 'student') return { error: 'This account is not a student.' };
-  const batch = await queryOne('SELECT 1 FROM batches WHERE id = $1 AND NOT archived', [batchId]);
-  if (!batch) return { error: 'Batch not found.' };
-
-  const row = await queryOne<{ id: string; created: boolean }>(
-    `INSERT INTO enrollments (user_id, batch_id, expires_at, enrolled_by) VALUES ($1, $2, $3, $4)
-     ON CONFLICT (user_id, batch_id) DO UPDATE SET status = 'allowed', expires_at = EXCLUDED.expires_at
-     RETURNING id, (xmax = 0) AS created`,
-    [student.id, batchId, expires, admin.id]
-  );
-  await audit(admin.id, row!.created ? 'enroll' : 're-enroll', 'enrollment', Number(row!.id), {
-    userId: Number(student.id),
-    batchId,
-    expires,
-  });
-  revalidatePath(`/admin/batches/${batchId}`);
-  revalidatePath('/dashboard');
-  return { done: `${student.name} can now open this batch.` };
-}
+// ── Enrollments (enrolling itself is enrollUser in actions/users.ts) ─────────────────────────────────────────────────────
 
 export async function setEnrollmentStatus(id: number, status: 'allowed' | 'blocked'): Promise<ActionResult> {
   const admin = await requireUser('admin');
   if (status !== 'allowed' && status !== 'blocked') return { ok: false, error: 'Unknown status.' };
-  const row = await queryOne<{ batch_id: string }>(
-    'UPDATE enrollments SET status = $2 WHERE id = $1 RETURNING batch_id',
+  const row = await queryOne<{ batch_id: string; user_id: string }>(
+    'UPDATE enrollments SET status = $2 WHERE id = $1 RETURNING batch_id, user_id',
     [id, status]
   );
   if (!row) return { ok: false, error: 'Not found.' };
   await audit(admin.id, status === 'blocked' ? 'block' : 'allow', 'enrollment', id);
   revalidatePath(`/admin/batches/${row.batch_id}`);
+  revalidatePath(`/admin/users/${row.user_id}`);
   revalidatePath('/dashboard');
   return { ok: true };
 }

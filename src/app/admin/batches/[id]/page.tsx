@@ -97,8 +97,8 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
   }
 
   const enrolled = (
-    await query<{ id: string; name: string; email: string; status: string; expires_at: string | Date | null; expired: boolean; watched: string }>(
-      `SELECT e.id, u.name, u.email, e.status, e.expires_at,
+    await query<{ id: string; user_id: string; name: string; email: string; status: string; expires_at: string | Date | null; expired: boolean; watched: string }>(
+      `SELECT e.id, u.id AS user_id, u.name, u.email, e.status, e.expires_at,
               (e.expires_at IS NOT NULL AND e.expires_at < CURRENT_DATE) AS expired,
               (SELECT count(*) FROM watch_progress w
                  JOIN activities a ON a.id = w.activity_id
@@ -109,7 +109,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
       [id]
     )
   ).map<Enrolled>((r) => ({
-    id: Number(r.id), name: r.name, email: r.email, status: r.status, expires: day(r.expires_at),
+    id: Number(r.id), userId: Number(r.user_id), name: r.name, email: r.email, status: r.status, expires: day(r.expires_at),
     expired: r.expired, watched: Number(r.watched),
   }));
 
@@ -154,7 +154,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="card">
           {/* Subject tabs */}
           <div className="flex flex-wrap items-center gap-1 border-b border-line px-3 pt-3">
@@ -178,7 +178,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
                 </div>
               );
             })}
-            {editing && <InlineAdd kind="subject" parentId={id} className="px-2 py-2" />}
+            {canEdit && <InlineAdd kind="subject" parentId={id} className="px-2 py-2" />}
           </div>
 
           {/* Sections of the chosen subject */}
@@ -213,7 +213,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
                 );
               })}
             {current && sections.length === 0 && <p className="text-sm text-muted">No sections in this subject yet.</p>}
-            {current && editing && <InlineAdd kind="section" parentId={Number(current.id)} />}
+            {current && canEdit && <InlineAdd kind="section" parentId={Number(current.id)} />}
           </div>
         </div>
 
@@ -272,13 +272,13 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
               {batch.short_desc && <p className="mt-3 border-t border-line pt-3 text-sm text-muted">{batch.short_desc}</p>}
             </aside>
           )}
-          <details className="group/st card h-fit" open={editing}>
+          <details className="group/st card h-fit" open>
             <summary className="flex cursor-pointer list-none items-center gap-2 p-4 [&::-webkit-details-marker]:hidden">
               <h2 className="flex-1 text-sm font-bold tracking-tight">Students ({enrolled.length})</h2>
               <ChevronDown size={17} className="text-muted transition group-open/st:rotate-180" />
             </summary>
             <div className="px-4 pb-4">
-              <Students batchId={id} rows={enrolled} canEdit={editing} />
+              <Students rows={enrolled} isAdmin={canEdit} />
             </div>
           </details>
         </div>

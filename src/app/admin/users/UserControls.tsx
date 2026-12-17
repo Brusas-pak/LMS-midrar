@@ -1,15 +1,18 @@
 'use client';
 
 import { PHONE_INPUT } from '@/lib/phone';
-import { useActionState, useState, useTransition } from 'react';
+import { useState, useTransition } from 'react';
+import { useKeepForm } from '@/components/useKeepForm';
+import { PhoneNote, usePhoneCheck } from '@/components/usePhoneCheck';
 import { useRouter } from 'next/navigation';
 import { createUser, setUserActive } from '@/app/actions/users';
-import { FormError, SubmitButton } from '@/components/forms';
+import { FormError } from '@/components/forms';
 
 export function AddUserForm() {
-  const [state, action] = useActionState(createUser, undefined);
+  const { state, onSubmit, pending } = useKeepForm(createUser);
+  const phone = usePhoneCheck(state);
   return (
-    <form action={action} className="space-y-3" key={state?.created}>
+    <form onSubmit={onSubmit} className="space-y-3" key={state?.created}>
       <div>
         <label className="label" htmlFor="name">Full name</label>
         <input id="name" name="name" required className="input" />
@@ -20,7 +23,8 @@ export function AddUserForm() {
       </div>
       <div>
         <label className="label" htmlFor="phone">Phone</label>
-        <input id="phone" name="phone" className="input" {...PHONE_INPUT} />
+        <input id="phone" name="phone" className="input" {...PHONE_INPUT} {...phone.props} />
+        <PhoneNote message={phone.message} />
       </div>
       <div>
         <label className="label" htmlFor="role">Role</label>
@@ -35,9 +39,9 @@ export function AddUserForm() {
         <input id="password" name="password" type="text" required className="input" autoComplete="off" />
         <p className="mt-1 text-xs text-muted">8+ characters with letters and numbers. Share it with the user.</p>
       </div>
-      <FormError message={state?.error} />
+      <FormError message={phone.isPhoneError ? '' : state?.error} />
       {state?.created && <p className="rounded-xl bg-green-50 px-3 py-2 text-sm text-green-700">{state.created}</p>}
-      <SubmitButton>Add user</SubmitButton>
+      <button className="btn-primary w-full" disabled={pending}>{pending ? 'Please wait…' : 'Add user'}</button>
     </form>
   );
 }

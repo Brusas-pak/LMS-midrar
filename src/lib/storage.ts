@@ -27,7 +27,8 @@ const sbObject = (key: string, kind: 'object' | 'authenticated' = 'object') =>
 
 /** Keys are made by newKey(); anything else (.., odd characters) is refused. */
 function checkKey(key: string) {
-  if (!/^[a-z]+\/[0-9a-f]{32}\.[a-z0-9]{2,5}$/.test(key)) throw new Error('Bad storage key');
+  // folder, optional numeric sub-folder (sections/12/…), random hex name: no '..' or odd characters can get in.
+  if (!/^[a-z]+(\/\d{1,12})?\/[0-9a-f]{32}\.[a-z0-9]{2,5}$/.test(key)) throw new Error('Bad storage key');
   return key;
 }
 

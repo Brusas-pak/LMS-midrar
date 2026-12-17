@@ -27,7 +27,5 @@ export const PHONE_INPUT = {
   type: 'tel',
   inputMode: 'tel' as const,
   maxLength: 20,
-  pattern: '[+0-9 ()\\-]{10,20}',
-  title: PHONE_ERROR,
   placeholder: PHONE_HINT,
 };

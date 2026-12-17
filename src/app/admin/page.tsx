@@ -1,4 +1,3 @@
-import { Greeting } from '@/components/Greeting';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { BookOpen, ChevronRight, FileText, GraduationCap, PlayCircle, Video } from 'lucide-react';
@@ -30,11 +29,20 @@ function ago(d: Date | string) {
 
 async function Overview() {
   const user = await requireUser('admin', 'trainer');
+  const isAdmin = user.role === 'admin';
+  // A trainer sees the numbers and classes of the batches they teach; admins see everything.
+  const mine = isAdmin ? null : user.id;
+  const MY_BATCH = `($1::bigint IS NULL OR b.id IN (SELECT batch_id FROM batch_trainers WHERE user_id = $1 AND active))`;
+  const IN_ITEM = `FROM activities a JOIN sections x ON x.id = a.section_id JOIN subjects s ON s.id = x.subject_id
+     JOIN batches b ON b.id = s.batch_id WHERE NOT a.archived AND NOT b.archived AND ${MY_BATCH}`;
   const stats = await queryOne<{ students: string; batches: string; recordings: string; files: string }>(
-    `SELECT (SELECT count(*) FROM users WHERE role = 'student' AND active) AS students,
-            (SELECT count(*) FROM batches WHERE status = 'published' AND NOT archived) AS batches,
-            (SELECT count(*) FROM activities WHERE kind IN ('video', 'audio') AND NOT archived) AS recordings,
-            (SELECT count(*) FROM activities WHERE kind IN ('pdf', 'image', 'document') AND NOT archived) AS files`
+    `SELECT CASE WHEN $1::bigint IS NULL THEN (SELECT count(*) FROM users WHERE role = 'student' AND active)
+                 ELSE (SELECT count(DISTINCT e.user_id) FROM enrollments e JOIN batches b ON b.id = e.batch_id
+                        WHERE e.status = 'allowed' AND NOT b.archived AND ${MY_BATCH}) END AS students,
+            (SELECT count(*) FROM batches b WHERE b.status = 'published' AND NOT b.archived AND ${MY_BATCH}) AS batches,
+            (SELECT count(*) ${IN_ITEM} AND a.kind IN ('video', 'audio')) AS recordings,
+            (SELECT count(*) ${IN_ITEM} AND a.kind IN ('pdf', 'image', 'document')) AS files`,
+    [mine]
   );
   const classes = await query<{
     id: string; title: string; batch_id: string; batch: string; start_at: Date | string; duration_min: number; zoom_meeting_id: string; joined: string;
@@ -46,18 +54,22 @@ async function Overview() {
        JOIN sections x ON x.id = a.section_id
        JOIN subjects s ON s.id = x.subject_id
        JOIN batches b ON b.id = s.batch_id AND NOT b.archived
-      WHERE l.start_at + (l.duration_min + 240) * interval '1 minute' > now() AND l.start_at < now() + interval '7 days'
-      ORDER BY l.start_at LIMIT 8`
+      WHERE ${MY_BATCH} AND l.start_at + (l.duration_min + 240) * interval '1 minute' > now() AND l.start_at < now() + interval '7 days'
+      ORDER BY l.start_at LIMIT 8`,
+    [mine]
   );
   const withStatus = await Promise.all(
     classes.map(async (c) => ({ ...c, status: await classStatus(c.start_at, c.duration_min, c.zoom_meeting_id) }))
   );
-  const recent = await query<{ name: string | null; action: string; entity: string; detail: Record<string, unknown>; at: Date | string }>(
-    `SELECT u.name, l.action, l.entity, l.detail, l.at FROM audit_log l LEFT JOIN users u ON u.id = l.user_id ORDER BY l.id DESC LIMIT 8`
-  );
+  // The site-wide log is for admins only.
+  const recent = isAdmin
+    ? await query<{ name: string | null; action: string; entity: string; detail: Record<string, unknown>; at: Date | string }>(
+        `SELECT u.name, l.action, l.entity, l.detail, l.at FROM audit_log l LEFT JOIN users u ON u.id = l.user_id ORDER BY l.id DESC LIMIT 8`
+      )
+    : [];
 
   const cards = [
-    { label: 'Active students', value: stats?.students, icon: GraduationCap, href: '/admin/users', tone: 'bg-brand-soft text-brand-dark' },
+    { label: isAdmin ? 'Active students' : 'Your students', value: stats?.students, icon: GraduationCap, href: isAdmin ? '/admin/users' : '/admin/courses', tone: 'bg-brand-soft text-brand-dark' },
     { label: 'Published batches', value: stats?.batches, icon: BookOpen, href: '/admin/courses', tone: 'bg-blue-50 text-blue-700' },
     { label: 'Recordings', value: stats?.recordings, icon: PlayCircle, href: '/admin/courses', tone: 'bg-red-50 text-red-600' },
     { label: 'Notes & files', value: stats?.files, icon: FileText, href: '/admin/courses', tone: 'bg-emerald-50 text-emerald-700' },
@@ -65,9 +77,12 @@ async function Overview() {
 
   return (
     <div className="mx-auto max-w-[1680px]">
-      <Greeting name={user.name} line="Here is how Al Midrar LMS looks today." />
+      <div className="mb-5">
+        <h1 className="text-xl font-bold tracking-tight">Overview</h1>
+        <p className="text-sm text-muted">Al Midrar LMS today.</p>
+      </div>
 
-      <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {cards.map((c, i) => (
           <Link
             key={c.label}
@@ -84,7 +99,7 @@ async function Overview() {
         ))}
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
+      <div className={`mt-6 grid gap-6 ${isAdmin ? 'lg:grid-cols-[minmax(0,1fr)_400px]' : ''}`}>
         <section className="card rise overflow-hidden" style={{ animationDelay: '200ms' }}>
           <div className="flex items-center justify-between border-b border-line px-5 py-4">
             <h2 className="font-bold tracking-tight">Live classes this week</h2>
@@ -125,6 +140,7 @@ async function Overview() {
           )}
         </section>
 
+        {isAdmin && (
         <section className="card rise h-fit overflow-hidden" style={{ animationDelay: '260ms' }}>
           <h2 className="border-b border-line px-5 py-4 font-bold tracking-tight">Recent activity</h2>
           <ul className="divide-y divide-line">
@@ -142,6 +158,7 @@ async function Overview() {
             Course Management <ChevronRight size={15} />
           </Link>
         </section>
+        )}
       </div>
     </div>
   );

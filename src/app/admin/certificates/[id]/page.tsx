@@ -10,7 +10,7 @@ import { TemplateEditor, type BatchPick, type Issued } from './TemplateEditor';
 export const metadata = { title: 'Certificate template' };
 
 async function Content({ params }: { params: Promise<{ id: string }> }) {
-  const user = await requireUser('admin', 'trainer');
+  const user = await requireUser('admin');
   const id = Number((await params).id);
   if (!Number.isInteger(id)) notFound();
   const t = await queryOne<{ id: string; title: string; image_key: string; width: number; height: number; fields: unknown }>(

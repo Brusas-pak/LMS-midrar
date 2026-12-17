@@ -8,6 +8,12 @@ import { Nav, NavFallback } from './NavLink';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { BackButton } from '@/components/BackButton';
 
+/** The menu for this user's role (needs the session, so it streams in). */
+async function RoleNav({ compact }: { compact?: boolean }) {
+  const user = await requireUser('admin', 'trainer');
+  return <Nav compact={compact} isAdmin={user.role === 'admin'} />;
+}
+
 async function Who() {
   const user = await requireUser('admin', 'trainer');
   const initials = user.name
@@ -42,7 +48,7 @@ export default function AdminLayout({ children }: LayoutProps<'/admin'>) {
         </Link>
         <nav className="flex flex-1 flex-col gap-1">
           <Suspense fallback={<NavFallback />}>
-            <Nav />
+            <RoleNav />
           </Suspense>
         </nav>
         <form action={logout}>
@@ -59,7 +65,7 @@ export default function AdminLayout({ children }: LayoutProps<'/admin'>) {
                 <Image className="logo-img" src="/logo.png" alt="" width={36} height={25} style={{ height: 'auto' }} />
               </Link>
               <BackButton />
-              <span className="hidden text-sm text-muted md:block">Admin panel</span>
+              <span className="hidden text-sm text-muted md:block">Staff panel</span>
             </div>
             <div className="flex items-center gap-3">
               <Suspense fallback={null}>
@@ -75,7 +81,7 @@ export default function AdminLayout({ children }: LayoutProps<'/admin'>) {
           {/* Phones: the sidebar becomes a scrolling strip */}
           <nav className="flex gap-2 overflow-x-auto bg-night px-4 py-2 [scrollbar-width:none] md:hidden">
             <Suspense fallback={<NavFallback compact />}>
-              <Nav compact />
+              <RoleNav compact />
             </Suspense>
           </nav>
         </header>

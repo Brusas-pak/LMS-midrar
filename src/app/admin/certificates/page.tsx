@@ -6,7 +6,7 @@ import { CertificatesHome, type RequestRow, type TemplateCard } from './Certific
 export const metadata = { title: 'Certificates' };
 
 async function Content() {
-  const user = await requireUser('admin', 'trainer');
+  const user = await requireUser('admin');
   const templates = await query<{ id: string; title: string; image_key: string; issued: string }>(
     `SELECT t.id, t.title, t.image_key,
             (SELECT COUNT(*) FROM certificates c WHERE c.template_id = t.id AND NOT c.revoked) AS issued
