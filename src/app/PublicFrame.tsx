@@ -48,7 +48,7 @@ export function PublicHeader() {
           <Suspense fallback={<NavMenu programmes={[]} />}>
             <Nav />
           </Suspense>
-          <div className="ml-auto flex shrink-0 items-center gap-2 xl:ml-4">
+          <div className="ml-auto flex shrink-0 items-center gap-2 min-[1360px]:ml-4">
             <ThemeToggle />
             <Suspense fallback={<GuestButtons />}>
               <AccountButton />

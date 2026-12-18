@@ -20,7 +20,7 @@ export function NavMenu({ programmes }: { programmes: NavProgramme[] }) {
   const [mobile, setMobile] = useState(false);
   return (
     <>
-      <nav className="ml-auto hidden items-center gap-1 text-[13px] font-semibold uppercase tracking-wide text-ink/85 xl:flex">
+      <nav className="ml-auto hidden items-center gap-1 text-[13px] font-semibold uppercase tracking-wide text-ink/85 min-[1360px]:flex">
         <Drop label="Courses" href="/#courses">
           <Link href="/#courses" className="block rounded-lg px-3 py-2 font-bold hover:bg-paper hover:text-brand">All courses</Link>
           {programmes.map((p) => (
@@ -49,12 +49,12 @@ export function NavMenu({ programmes }: { programmes: NavProgramme[] }) {
         </Drop>
       </nav>
 
-      <button type="button" onClick={() => setMobile(true)} aria-label="Open menu" className="order-last grid h-9 w-9 place-items-center rounded-full border border-line xl:hidden">
+      <button type="button" onClick={() => setMobile(true)} aria-label="Open menu" className="order-last grid h-9 w-9 place-items-center rounded-full border border-line min-[1360px]:hidden">
         <Menu size={18} />
       </button>
       {mobile &&
         createPortal(
-        <div className="fixed inset-0 z-50 xl:hidden" role="dialog" aria-modal="true">
+        <div className="fixed inset-0 z-50 min-[1360px]:hidden" role="dialog" aria-modal="true">
           <div className="absolute inset-0 bg-black/50" onClick={() => setMobile(false)} />
           <div className="slide-in absolute inset-y-0 right-0 w-80 max-w-[85vw] overflow-y-auto bg-surface p-5 shadow-2xl">
             <button type="button" onClick={() => setMobile(false)} aria-label="Close menu" className="mb-4 ml-auto grid h-9 w-9 place-items-center rounded-full border border-line">
