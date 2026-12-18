@@ -3,16 +3,17 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { ArrowRight, Award, ChevronRight, HeartHandshake, CheckCircle2, ClipboardCheck, MessageCircle, Phone, PlayCircle, Radio } from 'lucide-react';
 import { hasAnyAdmin } from '@/lib/auth';
-import { query, queryOne } from '@/lib/db';
+import { query } from '@/lib/db';
 import { INSTITUTE } from '@/lib/institute';
 import { PublicFooter, PublicHeader } from './PublicFrame';
 import { HomeCourses, type PublicBatch } from './HomeCourses';
 import { initialsOf } from '@/lib/initials';
 import { publicInstructors } from '@/lib/instructors';
 import { InstructorCard } from '@/components/InstructorCard';
+import { WorldReach } from '@/components/WorldReach';
 import { HomeBanners } from './HomeBanners';
 import { HeroPromo } from './HeroPromo';
-import { Admissions, CountUp, type ScheduleItem } from './HomeSections';
+import { Admissions, type ScheduleItem } from './HomeSections';
 import { HomePopup } from './HomePopup';
 
 export const metadata = {
@@ -64,7 +65,7 @@ export default function Home() {
         {/* About, like almidrar.com */}
         <section className="relative overflow-hidden bg-night text-white">
           <div className="pointer-events-none absolute -left-20 top-10 h-72 w-72 rounded-full bg-brand/25 blur-3xl" />
-          <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[1.2fr_1fr]">
+          <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[0.85fr_1.25fr]">
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.25em] text-brand">— About</p>
               <h2 className="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">Al-Midrar Institute</h2>
@@ -76,8 +77,8 @@ export default function Home() {
                 Discover more
               </a>
             </div>
-            <Suspense fallback={<div className="h-40" />}>
-              <Stats />
+            <Suspense fallback={<div className="aspect-[125/52] w-full" />}>
+              <WorldReach />
             </Suspense>
           </div>
         </section>
@@ -389,30 +390,6 @@ function CardsSkeleton() {
     <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
       {[0, 1, 2].map((i) => (
         <div key={i} className="card h-72 animate-pulse bg-paper" />
-      ))}
-    </div>
-  );
-}
-
-/** Real numbers from the LMS, counted up like almidrar.com. */
-async function Stats() {
-  const r = await queryOne<{ courses: string; students: string; certs: string }>(
-    `SELECT (SELECT count(*) FROM courses WHERE NOT archived) AS courses,
-            (SELECT count(*) FROM users WHERE role = 'student' AND active) AS students,
-            (SELECT count(*) FROM certificates WHERE NOT revoked) AS certs`
-  );
-  const items = [
-    ['Courses', Number(r?.courses ?? 0)],
-    ['Students online', Number(r?.students ?? 0)],
-    ['Certificates issued', Number(r?.certs ?? 0)],
-  ] as const;
-  return (
-    <div className="grid grid-cols-3 gap-3">
-      {items.map(([k, v]) => (
-        <div key={k} className="rounded-2xl border border-white/10 bg-white/5 p-4 text-center">
-          <p className="text-3xl font-extrabold text-brand sm:text-4xl"><CountUp to={v} suffix="+" /></p>
-          <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-white/70">{k}</p>
-        </div>
       ))}
     </div>
   );
