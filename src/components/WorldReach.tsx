@@ -1,24 +1,15 @@
-import { queryOne } from '@/lib/db';
+import { query } from '@/lib/db';
 import { studentsByCountry } from '@/lib/worldStudents';
 import { CountUp } from '@/app/HomeSections';
 
 /** Where our students learn from: a dotted world map with a glowing pin per country,
  *  and real totals that count up when they scroll into view. */
 export async function WorldReach() {
-  const [{ pins, total }, r] = await Promise.all([
+  const [{ pins }, stats] = await Promise.all([
     studentsByCountry(),
-    queryOne<{ courses: string; certs: string }>(
-      `SELECT (SELECT count(*) FROM courses WHERE NOT archived) AS courses,
-              (SELECT count(*) FROM certificates WHERE NOT revoked) AS certs`
-    ),
+    query<{ label: string; value: string; suffix: string }>('SELECT label, value, suffix FROM home_stats WHERE visible ORDER BY sort, key'),
   ]);
   const top = pins[0]?.count ?? 1;
-  const numbers = [
-    ['Students', total, '+'],
-    ['Countries', pins.length, ''],
-    ['Courses', Number(r?.courses ?? 0), ''],
-    ['Certificates', Number(r?.certs ?? 0), '+'],
-  ] as const;
 
   return (
     <div className="space-y-6">
@@ -48,14 +39,16 @@ export async function WorldReach() {
         })}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {numbers.map(([k, v, suffix]) => (
-          <div key={k} className="rounded-2xl border border-white/10 bg-white/5 p-4 text-center">
-            <p className="text-3xl font-extrabold text-brand sm:text-4xl"><CountUp to={v} suffix={suffix} /></p>
-            <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-white/70">{k}</p>
-          </div>
-        ))}
-      </div>
+      {stats.length > 0 && (
+        <div className={`grid grid-cols-2 gap-3 ${stats.length >= 4 ? 'sm:grid-cols-4' : stats.length === 3 ? 'sm:grid-cols-3' : ''}`}>
+          {stats.map((s) => (
+            <div key={s.label} className="rounded-2xl border border-white/10 bg-white/5 p-4 text-center">
+              <p className="text-3xl font-extrabold text-brand sm:text-4xl"><CountUp to={Number(s.value)} suffix={s.suffix} /></p>
+              <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-white/70">{s.label}</p>
+            </div>
+          ))}
+        </div>
+      )}
 
       {pins.length > 0 && (
         <ul className="flex flex-wrap gap-2">

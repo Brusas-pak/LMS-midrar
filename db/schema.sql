@@ -503,6 +503,24 @@ CREATE OR REPLACE TRIGGER instructor_courses_no_delete  BEFORE DELETE ON instruc
 CREATE OR REPLACE TRIGGER counseling_requests_no_delete BEFORE DELETE ON counseling_requests FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 
 
+-- Headline numbers on the home page (like almidrar.com). Fixed rows, edited in Website settings → Numbers.
+CREATE TABLE IF NOT EXISTS home_stats (
+  key        text        PRIMARY KEY,
+  label      text        NOT NULL,
+  value      bigint      NOT NULL DEFAULT 0 CHECK (value >= 0),
+  suffix     text        NOT NULL DEFAULT '',
+  visible    boolean     NOT NULL DEFAULT true,
+  sort       int         NOT NULL DEFAULT 0,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+INSERT INTO home_stats (key, label, value, suffix, sort) VALUES
+  ('courses',     'Courses & Workshops',  100, '+',  1),
+  ('online',      'Online Students',       30, 'K+', 2),
+  ('graduated',   'Graduated Students',   100, 'K+', 3),
+  ('counselling', 'Counselling Sessions', 800, '+',  4)
+ON CONFLICT (key) DO NOTHING;
+CREATE OR REPLACE TRIGGER home_stats_no_delete BEFORE DELETE ON home_stats FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+
 -- ── Supabase only: close its automatic public API ───────────────────────────
 -- Supabase publishes every table in "public" through a web API for the roles anon/authenticated.
 -- This app talks to Postgres directly and never uses that API, so those roles get no rights at all,

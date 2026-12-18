@@ -60,7 +60,17 @@ export function HomePopup({ slides }: { slides: PopupSlide[] }) {
           <X size={24} />
         </button>
         <div key={s.id} className="rise grid overflow-hidden rounded-2xl bg-surface shadow-2xl md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-          <CoverImage b={{ id: s.id, course: s.course, hasCover: s.hasCover }} className="aspect-[16/10] w-full md:aspect-auto md:h-full" />
+          {s.hasCover ? (
+            // The whole picture, never cropped: a blurred copy fills the space around it.
+            <div className="relative aspect-[16/10] w-full overflow-hidden bg-night md:aspect-auto md:min-h-72">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/api/cover/${s.id}`} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-xl" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/api/cover/${s.id}`} alt={s.course} className="absolute inset-0 h-full w-full object-contain" />
+            </div>
+          ) : (
+            <CoverImage b={{ id: s.id, course: s.course, hasCover: s.hasCover }} className="aspect-[16/10] w-full md:aspect-auto md:h-full" />
+          )}
           <div className="flex flex-col justify-center p-6 sm:p-8">
             <span className="mb-3 self-start rounded-full bg-brand-soft px-3 py-0.5 text-xs font-semibold text-brand-dark">Coming soon</span>
             <h2 className="text-2xl font-bold leading-tight tracking-tight sm:text-3xl">{s.course}</h2>

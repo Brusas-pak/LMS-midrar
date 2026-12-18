@@ -100,7 +100,7 @@ export function Admissions({ items }: { items: ScheduleItem[] }) {
                   </span>
                   <span className="shrink-0 text-right">
                     {i.price && <span className="block font-bold">{i.price}</span>}
-                    <span className="text-[11px] font-semibold text-muted">{i.upcoming ? 'Starting soon' : 'In progress'}</span>
+                    <span className={`text-[11px] font-semibold ${i.upcoming ? 'text-brand-dark' : 'text-emerald-700'}`}>{i.upcoming ? <DaysLeft to={i.start} /> : 'In progress'}</span>
                   </span>
                 </Link>
               </li>
@@ -111,6 +111,20 @@ export function Admissions({ items }: { items: ScheduleItem[] }) {
       </div>
     </div>
   );
+}
+
+/** "37 days left" until a batch starts; worked out in the browser so it is right for the visitor's day. */
+function DaysLeft({ to }: { to: string | null }) {
+  const [days, setDays] = useState<number | null>(null);
+  useEffect(() => {
+    const tick = () => to && setDays(Math.ceil((new Date(to).getTime() - Date.now()) / 86400000));
+    tick();
+    const t = setInterval(tick, 3600000);
+    return () => clearInterval(t);
+  }, [to]);
+  if (days === null) return <>Starting soon</>;
+  if (days <= 0) return <>Starts today</>;
+  return <>{days === 1 ? '1 day left' : `${days} days left`}</>;
 }
 
 function Countdown({ to }: { to: string }) {

@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { ExternalLink, GraduationCap, HandHeart, HeartHandshake, Images, Megaphone } from 'lucide-react';
+import { ExternalLink, GraduationCap, HandHeart, HeartHandshake, Images, Megaphone, TrendingUp } from 'lucide-react';
 import { query } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { HomeEditor, type Banner } from '../homepage/HomeEditor';
@@ -9,12 +9,14 @@ import { Initiatives, type Initiative } from '../initiatives/Initiatives';
 import { Instructors, type CourseOption, type InstructorRow } from './Instructors';
 import { CounselingRequests, type CounselingRow } from './CounselingRequests';
 import type { CounselingStatus } from '@/lib/counseling';
+import { Numbers } from './Numbers';
 
 export const metadata = { title: 'Website settings' };
 
 const TABS = [
   { id: 'banners', label: 'Banners', icon: Images, note: 'Pictures that slide at the top of the home page. With none, a course banner is made from your batches.' },
   { id: 'courses', label: 'Courses & popup', icon: Megaphone, note: 'Which batches the home page shows, and which ones appear in the popup.' },
+  { id: 'numbers', label: 'Numbers', icon: TrendingUp, note: 'The big numbers on the home page, beside the world map. They count up when a visitor scrolls to them.' },
   { id: 'instructors', label: 'Instructors', icon: GraduationCap, note: 'Shown on the home page and on the page of each course they teach. Tick “counsellor” to offer them on the counseling page.' },
   { id: 'welfare', label: 'Welfare initiatives', icon: HeartHandshake, note: 'Shown on the home page and to students on their My Courses page.' },
   { id: 'counseling', label: 'Counseling', icon: HandHeart, note: 'Appointment requests from the counseling page. Only admins see these; reply on WhatsApp and mark each one.' },
@@ -48,10 +50,18 @@ async function Body({ searchParams }: { searchParams: PageProps<'/admin/website'
       {tab === 'banners' && <Banners />}
       {tab === 'courses' && <Courses />}
       {tab === 'welfare' && <Welfare canEdit={user.role === 'admin'} />}
+      {tab === 'numbers' && <NumbersTab />}
       {tab === 'instructors' && <InstructorsTab />}
       {tab === 'counseling' && <CounselingTab />}
     </>
   );
+}
+
+async function NumbersTab() {
+  const rows = await query<{ key: string; label: string; value: string; suffix: string; visible: boolean }>(
+    'SELECT key, label, value, suffix, visible FROM home_stats ORDER BY sort, key'
+  );
+  return <Numbers initial={rows.map((r) => ({ ...r, value: Number(r.value) }))} />;
 }
 
 async function Banners() {
