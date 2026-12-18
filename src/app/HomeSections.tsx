@@ -123,7 +123,8 @@ function DaysLeft({ to }: { to: string | null }) {
     return () => clearInterval(t);
   }, [to]);
   if (days === null) return <>Starting soon</>;
-  if (days <= 0) return <>Starts today</>;
+  if (days < 0) return <>Started</>;
+  if (days === 0) return <>Starts today</>;
   return <>{days === 1 ? '1 day left' : `${days} days left`}</>;
 }
 
@@ -142,6 +143,7 @@ function Countdown({ to }: { to: string }) {
     ['Mins', Math.floor(left / 60000) % 60],
     ['Secs', Math.floor(left / 1000) % 60],
   ] as const;
+  if (now !== null && left === 0) return <p className="relative mt-2 rounded-xl bg-white/10 py-3 text-center font-bold">Classes have started</p>;
   return (
     <div className="relative mt-2 grid grid-cols-4 gap-2" aria-label="Time until classes start">
       {parts.map(([k, v]) => (
