@@ -22,6 +22,8 @@ export const RULES = {
   ticketNew: { limit: 5, windowSec: 3600 }, // new support tickets, per user
   ticketReply: { limit: 30, windowSec: 600 }, // ticket replies, per user
   profile: { limit: 20, windowSec: 600 }, // profile and password changes, per user
+  counselIp: { limit: 5, windowSec: 3600 }, // counseling requests, per IP
+  counselAll: { limit: 60, windowSec: 3600 }, // when the IP is unknown: a ceiling for everyone together
   signupAll: { limit: 100, windowSec: 3600 }, // when the IP is unknown: a ceiling for everyone together
   // Exams (students). An exam page saves each pick, so this is generous.
   examAnswer: { limit: 240, windowSec: 60 },

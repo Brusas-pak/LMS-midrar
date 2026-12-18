@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Amiri, DM_Sans, Great_Vibes } from 'next/font/google';
+import { VersionWatch } from '@/components/VersionWatch';
 import './globals.css';
 
 // UI font: DM Sans, the free look-alike of Circular Std used by the institute's current LMS.
@@ -24,7 +25,10 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
         {/* Apply the saved theme before the first paint, so a dark page never flashes white. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
-      <body className="min-h-full">{children}</body>
+      <body className="min-h-full">
+        {children}
+        <VersionWatch />
+      </body>
     </html>
   );
 }

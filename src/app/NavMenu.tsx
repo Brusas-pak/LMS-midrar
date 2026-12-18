@@ -13,14 +13,14 @@ const ABOUT = [
   ['almidrar.com', 'https://almidrar.com/'],
 ] as const;
 
-const item = 'flex items-center gap-1 rounded-lg px-3 py-2 transition-colors hover:bg-night hover:text-white';
+const item = 'flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-2 transition-colors hover:bg-night hover:text-white';
 
 /** Dropdown menu: opens on hover or keyboard focus with a short slide; a menu button on phones. */
 export function NavMenu({ programmes }: { programmes: NavProgramme[] }) {
   const [mobile, setMobile] = useState(false);
   return (
     <>
-      <nav className="ml-auto hidden items-center gap-1 text-[13px] font-semibold uppercase tracking-wide text-ink/85 lg:flex">
+      <nav className="ml-auto hidden items-center gap-1 text-[13px] font-semibold uppercase tracking-wide text-ink/85 xl:flex">
         <Drop label="Courses" href="/#courses">
           <Link href="/#courses" className="block rounded-lg px-3 py-2 font-bold hover:bg-paper hover:text-brand">All courses</Link>
           {programmes.map((p) => (
@@ -38,6 +38,7 @@ export function NavMenu({ programmes }: { programmes: NavProgramme[] }) {
         </Drop>
         <Link href="/#teachers" className={item}>Instructors</Link>
         <Link href="/#welfare" className={item}>Welfare</Link>
+        <Link href="/counseling" className={item}>Counseling</Link>
         <Link href="/#join" className={item}>How to join</Link>
         <Drop label="About">
           {ABOUT.map(([t, u]) => (
@@ -48,12 +49,12 @@ export function NavMenu({ programmes }: { programmes: NavProgramme[] }) {
         </Drop>
       </nav>
 
-      <button type="button" onClick={() => setMobile(true)} aria-label="Open menu" className="order-last grid h-9 w-9 place-items-center rounded-full border border-line lg:hidden">
+      <button type="button" onClick={() => setMobile(true)} aria-label="Open menu" className="order-last grid h-9 w-9 place-items-center rounded-full border border-line xl:hidden">
         <Menu size={18} />
       </button>
       {mobile &&
         createPortal(
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true">
+        <div className="fixed inset-0 z-50 xl:hidden" role="dialog" aria-modal="true">
           <div className="absolute inset-0 bg-black/50" onClick={() => setMobile(false)} />
           <div className="slide-in absolute inset-y-0 right-0 w-80 max-w-[85vw] overflow-y-auto bg-surface p-5 shadow-2xl">
             <button type="button" onClick={() => setMobile(false)} aria-label="Close menu" className="mb-4 ml-auto grid h-9 w-9 place-items-center rounded-full border border-line">
@@ -68,6 +69,7 @@ export function NavMenu({ programmes }: { programmes: NavProgramme[] }) {
               ))}
               <Link href="/#teachers" className="block rounded-lg px-3 py-2.5 hover:bg-paper">Instructors</Link>
               <Link href="/#welfare" className="block rounded-lg px-3 py-2.5 hover:bg-paper">Welfare</Link>
+              <Link href="/counseling" className="block rounded-lg px-3 py-2.5 hover:bg-paper">Counseling</Link>
               <Link href="/#join" className="block rounded-lg px-3 py-2.5 hover:bg-paper">How to join</Link>
               {ABOUT.map(([t, u]) => (
                 <a key={u} href={u} target="_blank" rel="noopener noreferrer" className="block rounded-lg px-3 py-2.5 hover:bg-paper">{t}</a>

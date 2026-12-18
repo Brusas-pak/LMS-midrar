@@ -8,6 +8,8 @@ import { INSTITUTE } from '@/lib/institute';
 import { PublicFooter, PublicHeader } from './PublicFrame';
 import { HomeCourses, type PublicBatch } from './HomeCourses';
 import { initialsOf } from '@/lib/initials';
+import { publicInstructors } from '@/lib/instructors';
+import { InstructorCard } from '@/components/InstructorCard';
 import { HomeBanners } from './HomeBanners';
 import { HeroPromo } from './HeroPromo';
 import { Admissions, CountUp, type ScheduleItem } from './HomeSections';
@@ -293,6 +295,24 @@ async function Courses() {
 }
 
 async function Teachers() {
+  // Profiles from Website settings come first; without any, fall back to the trainers of public batches.
+  const profiles = await publicInstructors();
+  if (profiles.length)
+    return (
+      <section id="teachers" className="scroll-mt-20 bg-[linear-gradient(135deg,#f7a866_0%,#f08b3a_55%,#dc7426_100%)]">
+        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+          <h2 className="text-3xl font-bold tracking-tight text-white">Our instructors</h2>
+          <p className="mb-8 mt-1 text-white/80">Qualified scholars who teach every class themselves.</p>
+          <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {profiles.map((t) => (
+              <li key={t.id}>
+                <InstructorCard t={t} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+    );
   const rows = await query<{ id: string; name: string; batches: string }>(
     `SELECT u.id, u.name, count(DISTINCT b.id) AS batches
        FROM users u JOIN batch_trainers t ON t.user_id = u.id JOIN batches b ON b.id = t.batch_id
@@ -301,7 +321,7 @@ async function Teachers() {
   );
   if (!rows.length) return null;
   return (
-    <section id="teachers" className="scroll-mt-20 bg-brand">
+    <section id="teachers" className="scroll-mt-20 bg-[linear-gradient(135deg,#f7a866_0%,#f08b3a_55%,#dc7426_100%)]">
       <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
         <h2 className="text-3xl font-bold tracking-tight text-white">Our instructors</h2>
         <p className="mb-8 mt-1 text-white/80">Qualified scholars who teach every class themselves.</p>

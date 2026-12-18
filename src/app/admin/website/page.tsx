@@ -1,18 +1,23 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { ExternalLink, HeartHandshake, Images, Megaphone } from 'lucide-react';
+import { ExternalLink, GraduationCap, HandHeart, HeartHandshake, Images, Megaphone } from 'lucide-react';
 import { query } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { HomeEditor, type Banner } from '../homepage/HomeEditor';
 import { Initiatives, type Initiative } from '../initiatives/Initiatives';
+import { Instructors, type CourseOption, type InstructorRow } from './Instructors';
+import { CounselingRequests, type CounselingRow } from './CounselingRequests';
+import type { CounselingStatus } from '@/lib/counseling';
 
 export const metadata = { title: 'Website settings' };
 
 const TABS = [
   { id: 'banners', label: 'Banners', icon: Images, note: 'Pictures that slide at the top of the home page. With none, a course banner is made from your batches.' },
   { id: 'courses', label: 'Courses & popup', icon: Megaphone, note: 'Which batches the home page shows, and which ones appear in the popup.' },
-  { id: 'welfare', label: 'Welfare initiatives', icon: HeartHandshake, note: 'Shown to students as a slider on their My Courses page.' },
+  { id: 'instructors', label: 'Instructors', icon: GraduationCap, note: 'Shown on the home page and on the page of each course they teach. Tick “counsellor” to offer them on the counseling page.' },
+  { id: 'welfare', label: 'Welfare initiatives', icon: HeartHandshake, note: 'Shown on the home page and to students on their My Courses page.' },
+  { id: 'counseling', label: 'Counseling', icon: HandHeart, note: 'Appointment requests from the counseling page. Only admins see these; reply on WhatsApp and mark each one.' },
 ] as const;
 type Tab = (typeof TABS)[number]['id'];
 
@@ -43,6 +48,8 @@ async function Body({ searchParams }: { searchParams: PageProps<'/admin/website'
       {tab === 'banners' && <Banners />}
       {tab === 'courses' && <Courses />}
       {tab === 'welfare' && <Welfare canEdit={user.role === 'admin'} />}
+      {tab === 'instructors' && <InstructorsTab />}
+      {tab === 'counseling' && <CounselingTab />}
     </>
   );
 }
@@ -62,6 +69,51 @@ async function Welfare({ canEdit }: { canEdit: boolean }) {
     id: Number(r.id), title: r.title, summary: r.summary, details: r.details, imageKey: r.image_key, linkUrl: r.link_url ?? '', visible: r.visible,
   }));
   return <Initiatives rows={list} canEdit={canEdit} />;
+}
+
+async function InstructorsTab() {
+  const [rows, links, courses] = await Promise.all([
+    query<{ id: string; name: string; title: string; qualifications: string; bio: string; image_key: string | null; counsellor: boolean; visible: boolean }>(
+      'SELECT id, name, title, qualifications, bio, image_key, counsellor, visible FROM instructors WHERE NOT archived ORDER BY sort, id'
+    ),
+    query<{ instructor_id: string; course_id: string }>('SELECT instructor_id, course_id FROM instructor_courses WHERE active'),
+    query<{ id: string; title: string; grp: string }>(
+      `SELECT c.id, c.title, q.title AS grp FROM courses c JOIN qualifications q ON q.id = c.qualification_id
+        WHERE NOT c.archived AND NOT q.archived ORDER BY q.sort, q.id, c.sort, c.id`
+    ),
+  ]);
+  const list: InstructorRow[] = rows.map((r) => ({
+    id: Number(r.id), name: r.name, title: r.title, qualifications: r.qualifications, bio: r.bio, imageKey: r.image_key,
+    counsellor: r.counsellor, visible: r.visible,
+    courseIds: links.filter((l) => String(l.instructor_id) === String(r.id)).map((l) => Number(l.course_id)),
+  }));
+  const options: CourseOption[] = courses.map((c) => ({ id: Number(c.id), title: c.title, group: c.grp }));
+  return <Instructors rows={list} courses={options} />;
+}
+
+async function CounselingTab() {
+  const rows = await query<{
+    id: string; name: string; phone: string; email: string; kind: string; mode: string; counsellor: string | null;
+    preferred: string; message: string; status: CounselingStatus; staff_note: string; created_at: string | Date;
+  }>(
+    `SELECT r.id, r.name, r.phone, r.email, r.kind, r.mode, i.name AS counsellor, r.preferred, r.message, r.status, r.staff_note, r.created_at
+       FROM counseling_requests r LEFT JOIN instructors i ON i.id = r.instructor_id
+      ORDER BY (r.status = 'new') DESC, r.id DESC LIMIT 200`
+  );
+  const at = (d: string | Date) =>
+    new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Karachi' });
+  const list: CounselingRow[] = rows.map((r) => ({
+    id: Number(r.id), name: r.name, phone: r.phone, email: r.email, kind: r.kind, mode: r.mode, counsellor: r.counsellor ?? '',
+    preferred: r.preferred, message: r.message, status: r.status, note: r.staff_note, at: at(r.created_at),
+  }));
+  return (
+    <>
+      <a href="/counseling" target="_blank" rel="noopener" className="mb-4 inline-flex items-center gap-1 text-sm font-semibold text-brand-dark hover:underline">
+        <ExternalLink size={14} /> Open the counseling page
+      </a>
+      <CounselingRequests rows={list} />
+    </>
+  );
 }
 
 /** Read-only overview: what the public sees, with a link to each batch's settings. */

@@ -6,7 +6,12 @@ const securityHeaders = [
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
 ];
 
+// One id per build. Set once on process.env so every build worker inlines the same value.
+// Open pages compare it with /api/version and refresh themselves after a new deploy.
+process.env.APP_BUILD ||= Date.now().toString(36);
+
 const nextConfig: NextConfig = {
+  env: { APP_BUILD: process.env.APP_BUILD },
   cacheComponents: true,
   partialPrefetching: true,
   // Database drivers run as plain Node packages (PGlite ships WebAssembly files).

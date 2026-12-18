@@ -36,19 +36,19 @@ export function PublicHeader() {
       </div>
 
       <header className="sticky top-0 z-30 border-b border-line bg-surface/90 backdrop-blur">
-        <div className="mx-auto flex h-[72px] max-w-6xl items-center gap-4 px-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-3">
+        <div className="mx-auto flex h-[72px] max-w-7xl items-center gap-4 px-4 sm:px-6">
+          <Link href="/" className="flex shrink-0 items-center gap-3">
             <Image className="logo-img" src="/logo.png" alt="" width={50} height={35} priority style={{ height: 'auto' }} />
             <span className="hidden border-l border-line pl-3 leading-none sm:block">
               <span className="block text-xl font-extrabold tracking-tight text-brand">AL MIDRAR</span>
-              <span className="mt-1 block text-[9px] font-semibold tracking-[0.12em] text-muted">PURPOSE | PERCEPTION | PEACE</span>
+              <span className="mt-1 block whitespace-nowrap text-[9px] font-semibold tracking-[0.12em] text-muted">PURPOSE | PERCEPTION | PEACE</span>
             </span>
           </Link>
           <BackButton />
           <Suspense fallback={<NavMenu programmes={[]} />}>
             <Nav />
           </Suspense>
-          <div className="ml-auto flex items-center gap-2 lg:ml-4">
+          <div className="ml-auto flex shrink-0 items-center gap-2 xl:ml-4">
             <ThemeToggle />
             <Suspense fallback={<GuestButtons />}>
               <AccountButton />
@@ -101,7 +101,7 @@ export function PublicFooter() {
   );
 }
 
-const pill = 'inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-[13px] font-bold uppercase tracking-wide transition';
+const pill = 'inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-5 py-2.5 text-[13px] font-bold uppercase tracking-wide transition';
 
 function GuestButtons() {
   return (

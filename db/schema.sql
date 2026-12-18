@@ -455,6 +455,54 @@ CREATE OR REPLACE TRIGGER invoices_no_delete BEFORE DELETE ON invoices FOR EACH 
 CREATE OR REPLACE TRIGGER payments_no_delete BEFORE DELETE ON payments FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 
 
+-- ── Public instructor profiles and counseling (Website settings) ───────────────
+-- An instructor is a public profile (photo, title, qualifications), apart from trainer logins.
+CREATE TABLE IF NOT EXISTS instructors (
+  id             bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  name           text        NOT NULL,
+  title          text        NOT NULL DEFAULT '',
+  qualifications text        NOT NULL DEFAULT '',
+  bio            text        NOT NULL DEFAULT '',
+  image_key      text,
+  counsellor     boolean     NOT NULL DEFAULT false,
+  visible        boolean     NOT NULL DEFAULT true,
+  sort           integer     NOT NULL DEFAULT 0,
+  archived       boolean     NOT NULL DEFAULT false,
+  created_by     bigint      REFERENCES users(id),
+  created_at     timestamptz NOT NULL DEFAULT now()
+);
+-- Which courses an instructor teaches. Taken off = active false (rows are kept).
+CREATE TABLE IF NOT EXISTS instructor_courses (
+  instructor_id bigint  NOT NULL REFERENCES instructors(id),
+  course_id     bigint  NOT NULL REFERENCES courses(id),
+  active        boolean NOT NULL DEFAULT true,
+  PRIMARY KEY (instructor_id, course_id)
+);
+CREATE INDEX IF NOT EXISTS instructor_courses_course ON instructor_courses (course_id) WHERE active;
+
+-- Appointment requests from the public counseling page. Personal data: only admins read these.
+CREATE TABLE IF NOT EXISTS counseling_requests (
+  id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  name          text        NOT NULL,
+  phone         text        NOT NULL,
+  email         text        NOT NULL DEFAULT '',
+  kind          text        NOT NULL,
+  mode          text        NOT NULL DEFAULT 'online' CHECK (mode IN ('online', 'in_person')),
+  instructor_id bigint      REFERENCES instructors(id),
+  preferred     text        NOT NULL DEFAULT '',
+  message       text        NOT NULL DEFAULT '',
+  status        text        NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'contacted', 'done', 'closed')),
+  staff_note    text        NOT NULL DEFAULT '',
+  handled_by    bigint      REFERENCES users(id),
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  updated_at    timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS counseling_requests_status ON counseling_requests (status, id DESC);
+CREATE OR REPLACE TRIGGER instructors_no_delete         BEFORE DELETE ON instructors         FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+CREATE OR REPLACE TRIGGER instructor_courses_no_delete  BEFORE DELETE ON instructor_courses  FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+CREATE OR REPLACE TRIGGER counseling_requests_no_delete BEFORE DELETE ON counseling_requests FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+
+
 -- ── Supabase only: close its automatic public API ───────────────────────────
 -- Supabase publishes every table in "public" through a web API for the roles anon/authenticated.
 -- This app talks to Postgres directly and never uses that API, so those roles get no rights at all,
