@@ -155,3 +155,49 @@ function Countdown({ to }: { to: string }) {
     </div>
   );
 }
+
+/** A YouTube thumbnail that turns into the player when pressed (nothing loads from YouTube until then, except the picture). */
+export function VideoCard({ id, title }: { id: string; title: string }) {
+  const [play, setPlay] = useState(false);
+  return (
+    <figure className="group overflow-hidden rounded-2xl bg-night shadow-sm ring-1 ring-line">
+      <div className="relative aspect-video">
+        {play ? (
+          <iframe
+            src={`https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`}
+            title={title}
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+            referrerPolicy="strict-origin-when-cross-origin"
+            className="absolute inset-0 h-full w-full"
+          />
+        ) : (
+          <button type="button" onClick={() => setPlay(true)} className="absolute inset-0" aria-label={`Play: ${title}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`https://i.ytimg.com/vi/${id}/hqdefault.jpg`} alt="" loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+            <span className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
+            <span className="absolute left-1/2 top-1/2 grid h-14 w-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-brand text-white shadow-lg shadow-black/30 transition group-hover:scale-110">
+              <svg viewBox="0 0 24 24" className="ml-1 h-6 w-6 fill-current" aria-hidden><path d="M8 5v14l11-7z" /></svg>
+            </span>
+          </button>
+        )}
+      </div>
+      <figcaption className="line-clamp-2 px-4 py-3 text-sm font-semibold text-white">{title}</figcaption>
+    </figure>
+  );
+}
+
+/** A learner's review, cut to a few lines with "Read more". */
+export function ReviewText({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > 260;
+  return (
+    <>
+      <p className={`whitespace-pre-line text-sm leading-relaxed text-muted ${open || !long ? '' : 'line-clamp-6'}`}>{text}</p>
+      {long && (
+        <button type="button" onClick={() => setOpen(!open)} className="mt-2 text-sm font-semibold text-brand-dark hover:underline">
+          {open ? 'Show less' : 'Read more'}
+        </button>
+      )}
+    </>
+  );
+}

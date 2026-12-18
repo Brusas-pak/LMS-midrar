@@ -521,6 +521,25 @@ INSERT INTO home_stats (key, label, value, suffix, sort) VALUES
 ON CONFLICT (key) DO NOTHING;
 CREATE OR REPLACE TRIGGER home_stats_no_delete BEFORE DELETE ON home_stats FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 
+-- Editable home-page content: questions, learner reviews and YouTube videos. Rows are archived, never deleted.
+CREATE TABLE IF NOT EXISTS home_content (
+  id bigserial PRIMARY KEY,
+  kind text NOT NULL CHECK (kind IN ('faq','review','video')),
+  title text NOT NULL,
+  body text NOT NULL DEFAULT '',
+  extra text NOT NULL DEFAULT '',
+  rating int NOT NULL DEFAULT 5 CHECK (rating BETWEEN 1 AND 5),
+  sort int NOT NULL DEFAULT 0,
+  visible boolean NOT NULL DEFAULT true,
+  archived boolean NOT NULL DEFAULT false,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE OR REPLACE TRIGGER home_content_no_delete BEFORE DELETE ON home_content FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+INSERT INTO home_content (kind,title,body,sort) SELECT 'faq',v.t,v.b,v.s FROM (VALUES ('What courses does Al Midrar offer?','Islamic studies, Arabic, Quran and tajweed, and personal development programmes, for every level. Some are diplomas with semesters, others are short courses.',1),('How do I register for a course?','Press Join LMS and create your account, then choose a course and enrol with our team on WhatsApp or by phone. Once enrolled, the course opens in your account.',2),('Are there separate arrangements for men and women?','Yes. Classes and events have suitable arrangements for both, so everyone can learn in comfort and privacy.',3),('Can I study online from anywhere?','Yes. Live classes, recordings, exams and certificates are all in the portal, so you can learn from anywhere in the world.',4),('Do you teach Arabic?','Yes. The Diploma in Arabic Language and Applicative Quranic Arabic help you read Arabic and understand the Quran more deeply.',5),('Does Al Midrar offer counseling?','Yes. Faith-based counseling for marriage, family, career and personal matters. Book a session on the Counseling page.',6)) AS v(t,b,s)
+  WHERE NOT EXISTS (SELECT 1 FROM home_content WHERE kind='faq');
+INSERT INTO home_content (kind,title,extra,sort) SELECT 'video',v.t,v.e,v.s FROM (VALUES ('Duniya Me Allah Se Mulaqat Ka Shauk Hai?','KmctxwhCyuQ',1),('Zindagi Tumhara Faisla Hai Beta','Fjt4HCoGPLw',2),('Understanding Your Enemies | Podcast 19','TZftOEDoGMM',3),('The Secret to Self-Control & Inner Battle | Podcast 17','Qv-5yyy6o98',4),('Madarsay ka bacha aur kamyabi ka mayar','Of3sW25nIJk',5),('Logon Ki Selection','xUktTri9IV4',6),('Ghulami and Price of Independence | Podcast 20','jiMGcy6raYo',7),('When Life Hits You | Podcast 21','fwNDsTLs1Tg',8)) AS v(t,e,s)
+  WHERE NOT EXISTS (SELECT 1 FROM home_content WHERE kind='video');
+
 -- ── Supabase only: close its automatic public API ───────────────────────────
 -- Supabase publishes every table in "public" through a web API for the roles anon/authenticated.
 -- This app talks to Postgres directly and never uses that API, so those roles get no rights at all,

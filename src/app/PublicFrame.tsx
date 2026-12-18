@@ -64,7 +64,7 @@ export function PublicHeader() {
 export function PublicFooter() {
   return (
       <footer className="bg-night text-white">
-        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr]">
+        <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:grid-cols-2 sm:px-6 lg:grid-cols-[1.5fr_1fr_1.2fr_1.3fr]">
           <div>
             <div className="flex items-center gap-2.5">
               <span className="grid h-11 w-11 place-items-center rounded-xl bg-white">
@@ -72,33 +72,84 @@ export function PublicFooter() {
               </span>
               <span className="font-bold tracking-tight">{INSTITUTE.name}</span>
             </div>
-            <p className="mt-4 flex gap-2 text-sm text-white/60">
-              <MapPin size={16} className="mt-0.5 shrink-0" /> {INSTITUTE.address}
+            <p className="mt-4 text-sm leading-relaxed text-white/60">
+              Empowering faith, embracing knowledge. Islamic education that strengthens faith, builds purpose and inspires meaningful lives.
+            </p>
+            <div className="mt-5 flex gap-2">
+              {INSTITUTE.social.map(([name, href]) => (
+                <a key={name} href={href} target="_blank" rel="noopener noreferrer" aria-label={name} className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-xs font-bold hover:bg-brand">
+                  <SocialIcon name={name} size={15} />
+                </a>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-2.5 text-sm text-white/70">
+            <p className={footHead}>Quick links</p>
+            <Link href="/" className="block hover:text-white">Home</Link>
+            <Link href="/#courses" className="block hover:text-white">Courses</Link>
+            <Link href="/#teachers" className="block hover:text-white">Instructors</Link>
+            <Link href="/counseling" className="block hover:text-white">Counseling</Link>
+            <Link href="/#faqs" className="block hover:text-white">FAQs</Link>
+            <Link href="/verify" className="block hover:text-white">Check a certificate</Link>
+            <Link href="/signup" className="block hover:text-white">Join LMS</Link>
+          </div>
+          <div className="space-y-2.5 text-sm text-white/70">
+            <p className={footHead}>Courses</p>
+            <Suspense fallback={null}>
+              <FooterCourses />
+            </Suspense>
+          </div>
+          <div className="space-y-3 text-sm text-white/70">
+            <p className={footHead}>Contact us</p>
+            <div>
+              <p className="text-xs font-semibold text-white/40">Pakistan</p>
+              {INSTITUTE.phones.map((p) => (
+                <a key={p} href={`tel:${p.replace(/-/g, '')}`} className="flex items-center gap-2 hover:text-white">
+                  <Phone size={14} /> {p}
+                </a>
+              ))}
+            </div>
+            <div>
+              <p className="text-xs font-semibold text-white/40">USA</p>
+              <a href={`tel:${INSTITUTE.usa.replace(/[^\d+]/g, '')}`} className="flex items-center gap-2 hover:text-white">
+                <Phone size={14} /> {INSTITUTE.usa}
+              </a>
+            </div>
+            <a href={`mailto:${INSTITUTE.email}`} className="flex items-center gap-2 hover:text-white">
+              <Mail size={14} /> {INSTITUTE.email}
+            </a>
+            <p className="flex gap-2 text-white/60">
+              <MapPin size={14} className="mt-0.5 shrink-0" /> {INSTITUTE.address}
             </p>
           </div>
-          <div className="space-y-2 text-sm text-white/70">
-            <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-white/40">Contact</p>
-            {INSTITUTE.phones.map((p) => (
-              <a key={p} href={`tel:${p.replace(/-/g, '')}`} className="flex items-center gap-2 hover:text-white">
-                <Phone size={15} /> {p}
-              </a>
-            ))}
-            <a href={`mailto:${INSTITUTE.email}`} className="flex items-center gap-2 hover:text-white">
-              <Mail size={15} /> {INSTITUTE.email}
-            </a>
-          </div>
-          <div className="space-y-2 text-sm text-white/70">
-            <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-white/40">Links</p>
-            <a href={INSTITUTE.site} target="_blank" rel="noopener noreferrer" className="block hover:text-white">almidrar.com</a>
-            <Link href="/login" className="block hover:text-white">Sign in</Link>
-            <Link href="/verify" className="block hover:text-white">Check a certificate</Link>
-          </div>
         </div>
-        <p className="border-t border-white/10 py-4 text-center text-xs text-white/40">
-          © {INSTITUTE.name}
-        </p>
+        <div className="border-t border-white/10">
+          <p className="mx-auto flex max-w-7xl flex-wrap justify-between gap-2 px-4 py-4 text-xs text-white/40 sm:px-6">
+            <span>© {INSTITUTE.name}. All rights reserved.</span>
+            <span className="flex gap-4">
+              <Link href="/terms" className="hover:text-white">Terms &amp; conditions</Link>
+              <Link href="/#faqs" className="hover:text-white">FAQs</Link>
+              <a href={INSTITUTE.site} target="_blank" rel="noopener noreferrer" className="hover:text-white">almidrar.com</a>
+            </span>
+          </p>
+        </div>
       </footer>
   );
+}
+
+const footHead = 'mb-3 text-xs font-semibold uppercase tracking-wider text-white/40';
+
+/** The public programmes, for the footer. */
+async function FooterCourses() {
+  const rows = await query<{ id: string; title: string }>(
+    `SELECT q.id, q.title FROM qualifications q
+      WHERE NOT q.archived AND EXISTS (SELECT 1 FROM courses c JOIN batches b ON b.course_id = c.id
+                 WHERE c.qualification_id = q.id AND NOT c.archived AND NOT b.archived AND b.status IN ('published', 'coming_soon'))
+      ORDER BY q.sort, q.id LIMIT 8`
+  );
+  return rows.map((r) => (
+    <Link key={r.id} href={`/?programme=${r.id}#courses`} className="block hover:text-white">{r.title}</Link>
+  ));
 }
 
 const pill = 'inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-5 py-2.5 text-[13px] font-bold uppercase tracking-wide transition';

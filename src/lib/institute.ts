@@ -4,6 +4,7 @@ export const INSTITUTE = {
   tagline: 'Purpose · Perception · Peace',
   phones: ['0331-4153322', '0335-4643727'],
   whatsapp: '923314153322',
+  usa: '+1 (737) 312 4744',
   email: 'info@almidrar.com',
   address: 'Building # C6C, Khayaban-e-Saadi Lane 1, Phase 7, Karachi',
   site: 'https://almidrar.com',
