@@ -62,7 +62,7 @@ export function ZoomAccounts({ main, canAdd, rows }: { main: boolean; canAdd: bo
           <input className="input" placeholder="Account ID" autoComplete="off" value={f.accountId} onChange={(e) => { const v = e.target.value; setF((p) => ({ ...p, accountId: v })); }} />
           <input className="input" placeholder="Client ID" autoComplete="off" value={f.clientId} onChange={(e) => { const v = e.target.value; setF((p) => ({ ...p, clientId: v })); }} />
           <input className="input" type="password" placeholder="Client Secret" autoComplete="new-password" value={f.secret} onChange={(e) => { const v = e.target.value; setF((p) => ({ ...p, secret: v })); }} />
-          <p className="text-xs text-muted">From a Server-to-Server OAuth app in that Zoom account (scopes: meeting:write:meeting:admin, meeting:read:meeting:admin, meeting:delete:meeting:admin, cloud_recording:read:list_recording_files:admin, user:read:token:admin).</p>
+          <p className="text-xs text-muted">From a Server-to-Server OAuth app in that Zoom account (scopes: meeting:write:meeting:admin, meeting:read:meeting:admin, meeting:delete:meeting:admin, meeting:update:meeting:admin, cloud_recording:read:list_recording_files:admin, user:read:token:admin).</p>
           <div className="flex gap-2">
             <button className="btn-primary" disabled={pending}>{pending ? 'Checking with Zoom…' : 'Add account'}</button>
             <button type="button" className="btn-ghost" onClick={() => setOpen(false)}>Cancel</button>

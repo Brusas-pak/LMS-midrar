@@ -2,7 +2,8 @@ import { getCurrentUser } from '@/lib/auth';
 import { hit, tooMany } from '@/lib/rateLimit';
 import { openableActivity } from '@/lib/access';
 import { query } from '@/lib/db';
-import { classStatus, getLiveClass } from '@/lib/live';
+import { classStatus, getLiveClass, markHost } from '@/lib/live';
+import { getMeeting, isMissingMeeting } from '@/lib/zoom';
 import { claimDevice, cleanDevice } from '@/lib/liveDevice';
 
 /**
@@ -22,7 +23,20 @@ export async function POST(request: Request, ctx: RouteContext<'/api/live/[id]/a
   const live = item?.kind === 'live' ? await getLiveClass(id) : null;
   if (!live) return Response.json({ ok: false, error: 'Class not found.' }, { status: 404 });
 
-  if (user.role !== 'student') return Response.json({ ok: true, url: `/api/live/${id}/start` }, { headers: { 'Cache-Control': 'private, no-store' } });
+  // Staff: Zoom's own start link (fresh each time); Zoom opens it in the app as host.
+  if (user.role !== 'student') {
+    try {
+      const m = await getMeeting(live.zoom_meeting_id, live.zoom_account);
+      await markHost(id, true);
+      return Response.json({ ok: true, url: m.start_url }, { headers: { 'Cache-Control': 'private, no-store' } });
+    } catch (e) {
+      console.error(e);
+      const error = isMissingMeeting(e)
+        ? 'This meeting was deleted in Zoom. Edit the class and press Save: a new Zoom meeting is made for it.'
+        : 'Zoom did not answer. Try again in a minute.';
+      return Response.json({ ok: false, error }, { status: 502 });
+    }
+  }
 
   const state = await classStatus(live.start_at, live.duration_min, live.zoom_meeting_id, live.zoom_account);
   if (state !== 'live') {

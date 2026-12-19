@@ -105,6 +105,9 @@ Then run `npm install`.
     - Deleting a live class deletes the meeting in Zoom too (tested with the new scope).
     - Zoom calls get a fresh token once when Zoom says a scope is missing.
     - Each new live class has two switches: "Record in Zoom cloud" and "Upload the recording here by itself" (`live_classes.auto_add_recording`). Only classes with the second switch on get their recording added; the System settings switch only sets where it starts.
+    - Students see a live class only on its own day (Pakistan time, or while it runs past midnight): list, dashboard, direct link and join all follow `src/lib/liveToday.ts`. Staff see all.
+    - Live class rows in the staff panel: Edit (title, time, length; saved in Zoom with PATCH, needs scope `meeting:update:meeting:admin`; if the meeting was deleted in Zoom a new one is made) and Delete, also outside edit mode. No "Start as host" badge. Staff "Open in Zoom Workplace" gets Zoom's start link from `/api/live/[id]/app` and shows a clear message if Zoom no longer has the meeting.
+    - Subjects, sections and items can be dragged by admins without pressing Edit content. Single items (not live classes) can be copied and pasted into any section (`copyActivity`, localStorage key `lms.copiedItem`).
     - "Join in the browser" opens the Zoom page (`/zoom/meeting.html`) in its own tab, so Zoom fills the whole window; the tab shows the class name and a video icon (`/zoom/class-icon.svg`). In its own tab the page shows its own messages (another device, left the class with Join again / Close this tab). If pop-ups are blocked it runs inside the portal page as before.
 
 ## Next steps (in order)

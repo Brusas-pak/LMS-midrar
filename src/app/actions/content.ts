@@ -157,6 +157,74 @@ export async function setEnrollmentStatus(id: number, status: 'allowed' | 'block
 
 // ── Live Zoom classes ────────────────────────────────────────────────────────
 
+/**
+ * Admin: changes a live class's title, time and length, in Zoom too. If the meeting was deleted in Zoom,
+ * a new one is made on the same account and the class uses it from now on.
+ */
+export async function updateLiveClass(activityId: number, title: string, when: string, durationMin: number): Promise<ActionResult> {
+  const admin = await requireUser('admin');
+  const id = Math.trunc(Number(activityId));
+  if (!Number.isSafeInteger(id) || id <= 0) return { ok: false, error: 'Class not found.' };
+  const t = cleanTitle(title);
+  if (!t) return { ok: false, error: 'Write a title (up to 150 characters).' };
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(when || ''))) return { ok: false, error: 'Pick the date and time.' };
+  const start = new Date(`${when}:00+05:00`);
+  if (Number.isNaN(start.getTime())) return { ok: false, error: 'Pick the date and time.' };
+  const dur = Math.round(Number(durationMin));
+  if (!Number.isFinite(dur) || dur < 10 || dur > 600) return { ok: false, error: 'Length must be 10 to 600 minutes.' };
+
+  const row = await queryOne<{ batch_id: string; zoom_meeting_id: string; zoom_account_id: string | null; cloud_recording: boolean; start_at: Date | string }>(
+    `SELECT s.batch_id, l.zoom_meeting_id, l.zoom_account_id, l.cloud_recording, l.start_at
+       FROM activities a JOIN live_classes l ON l.activity_id = a.id
+       JOIN sections x ON x.id = a.section_id JOIN subjects s ON s.id = x.subject_id
+      WHERE a.id = $1 AND a.kind = 'live' AND NOT a.archived AND NOT l.zoom_deleted`,
+    [id]
+  );
+  if (!row) return { ok: false, error: 'Class not found.' };
+  const moved = new Date(row.start_at).getTime() !== start.getTime();
+  if (moved && start.getTime() < Date.now() - 10 * 60_000) return { ok: false, error: 'That time has already passed.' };
+
+  const account = row.zoom_account_id === null ? null : Number(row.zoom_account_id);
+  const iso = start.toISOString().replace(/\.\d{3}Z$/, 'Z');
+  const { updateMeeting, createMeeting, isMissingMeeting } = await import('@/lib/zoom');
+  let meetingId = row.zoom_meeting_id;
+  let passcode: string | null = null;
+  try {
+    await updateMeeting(meetingId, t, iso, dur, account);
+  } catch (e) {
+    if (!isMissingMeeting(e)) {
+      console.error(e);
+      if (/scopes/i.test(String((e as Error)?.message ?? ''))) {
+        return { ok: false, error: 'The Zoom app needs the scope meeting:update:meeting:admin to change a class. Add it in the Zoom Marketplace app, then try again.' };
+      }
+      return { ok: false, error: 'Zoom did not accept the change. Try again in a minute.' };
+    }
+    // Deleted in Zoom: make a new meeting for this class.
+    try {
+      const m = await createMeeting(t, iso, dur, { account, record: row.cloud_recording });
+      meetingId = String(m.id);
+      passcode = m.password ?? '';
+    } catch (e2) {
+      console.error(e2);
+      return { ok: false, error: 'The meeting was deleted in Zoom and a new one could not be made. Check the Zoom keys.' };
+    }
+  }
+  await query('UPDATE activities SET title = $2 WHERE id = $1', [id, t]);
+  await query(
+    `UPDATE live_classes SET start_at = $2, duration_min = $3, zoom_meeting_id = $4, zoom_passcode = COALESCE($5, zoom_passcode)${moved || passcode !== null ? ', host_started_at = NULL, host_left_at = NULL' : ''}
+      WHERE activity_id = $1`,
+    [id, start.toISOString(), dur, meetingId, passcode]
+  );
+  const { forgetStatus } = await import('@/lib/live');
+  forgetStatus(row.zoom_meeting_id);
+  forgetStatus(meetingId);
+  await audit(admin.id, 'update', 'activity', id, { kind: 'live', title: t, start: start.toISOString(), duration: dur, meeting: meetingId, newMeeting: passcode !== null });
+  refresh(Number(row.batch_id));
+  revalidatePath('/dashboard');
+  revalidatePath('/admin');
+  return { ok: true };
+}
+
 /** Schedules a Zoom meeting and adds it as a 'live' item in the section. `when` is Pakistan time from a datetime-local input. */
 export async function scheduleLiveClass(
   sectionId: number,

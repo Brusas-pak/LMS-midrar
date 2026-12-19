@@ -109,6 +109,21 @@ export function getMeeting(meetingId: string, account: ZoomAccount = null) {
   return api<ZoomMeeting>('GET', `/meetings/${encodeURIComponent(meetingId)}`, undefined, account);
 }
 
+/** Changes the topic, time or length of a meeting in Zoom. */
+export function updateMeeting(meetingId: string, topic: string, startAt: string, durationMin: number, account: ZoomAccount = null) {
+  return api<Record<string, never>>(
+    'PATCH',
+    `/meetings/${encodeURIComponent(meetingId)}`,
+    { topic, start_time: startAt, duration: durationMin, timezone: 'Asia/Karachi' },
+    account
+  );
+}
+
+/** True when Zoom says the meeting does not exist (deleted in Zoom). */
+export function isMissingMeeting(e: unknown) {
+  return (e as { status?: number })?.status === 404;
+}
+
 /** Deletes the meeting in Zoom. A meeting Zoom no longer has counts as deleted. */
 export async function deleteMeeting(meetingId: string, account: ZoomAccount = null) {
   try {

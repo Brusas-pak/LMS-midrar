@@ -1,7 +1,7 @@
 import { getCurrentUser } from '@/lib/auth';
 import { openableActivity } from '@/lib/access';
 import { getLiveClass, markHost } from '@/lib/live';
-import { getMeeting } from '@/lib/zoom';
+import { getMeeting, isMissingMeeting } from '@/lib/zoom';
 
 /** Admin / trainer: opens the class as host in the Zoom app. The start link is fetched fresh each time. */
 export async function GET(_request: Request, ctx: RouteContext<'/api/live/[id]/start'>) {
@@ -18,6 +18,9 @@ export async function GET(_request: Request, ctx: RouteContext<'/api/live/[id]/s
     return Response.redirect(m.start_url, 302);
   } catch (e) {
     console.error(e);
-    return new Response('Zoom did not answer. Try again in a minute.', { status: 502 });
+    const text = isMissingMeeting(e)
+      ? 'This meeting was deleted in Zoom. Edit the class in the staff panel and press Save: a new Zoom meeting is made for it.'
+      : 'Zoom did not answer. Try again in a minute.';
+    return new Response(text, { status: 502, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
   }
 }

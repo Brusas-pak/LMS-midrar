@@ -4,11 +4,12 @@ import { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Trash2, ArrowDown, ArrowUp, Check, ClipboardCheck, Download, Eye, EyeOff, Link2, Pencil, Upload, Video, X } from 'lucide-react';
 import { createExam } from '@/app/actions/exams';
-import { addLink, archiveActivity, moveActivity, renameActivity, scheduleLiveClass, setActivityFlag } from '@/app/actions/content';
+import { addLink, archiveActivity, moveActivity, renameActivity, scheduleLiveClass, setActivityFlag, updateLiveClass } from '@/app/actions/content';
 import type { ActionResult } from '@/app/actions/courses';
 import { IconBtn } from '@/components/tree';
 import { Sortable } from '@/components/Sortable';
 import { KindIcon, KIND_LABEL, formatSize } from '@/components/kinds';
+import { CopyItemButton, PasteItem } from './SectionClipboard';
 
 export type Item = {
   id: number;
@@ -18,7 +19,7 @@ export type Item = {
   url: string | null;
   visible: boolean;
   allowDownload: boolean;
-  live?: { when: string; minutes: number; attended: number; batchId: number };
+  live?: { when: string; local: string; minutes: number; attended: number; batchId: number };
 };
 
 export type ZoomChoice = { id: number; label: string };
@@ -30,6 +31,7 @@ export function SectionItems({
   zoomReady,
   zoomAccounts = [],
   recDefault = false,
+  manageLive = false,
 }: {
   sectionId: number;
   items: Item[];
@@ -37,15 +39,18 @@ export function SectionItems({
   zoomReady: boolean;
   zoomAccounts?: ZoomChoice[];
   recDefault?: boolean;
+  /** Admin outside edit mode: live classes still get Edit and Delete. */
+  manageLive?: boolean;
 }) {
   return (
     <div className="border-t border-line">
       {items.length === 0 && <p className="px-4 py-3 text-xs text-muted">No content yet.</p>}
-      <Sortable kind="activity" parentId={sectionId} ids={items.map((it) => it.id)} disabled={!canEdit} className="divide-y divide-line [&>div]:rounded-none">
+      <Sortable kind="activity" parentId={sectionId} ids={items.map((it) => it.id)} disabled={!canEdit && !manageLive} className="divide-y divide-line [&>div]:rounded-none">
         {items.map((it, i) => (
-          <Row key={it.id} item={it} canEdit={canEdit} first={i === 0} last={i === items.length - 1} />
+          <Row key={it.id} item={it} canEdit={canEdit} manageLive={manageLive} first={i === 0} last={i === items.length - 1} />
         ))}
       </Sortable>
+      {canEdit && <PasteItem sectionId={sectionId} />}
       {canEdit && <AddBar sectionId={sectionId} zoomReady={zoomReady} zoomAccounts={zoomAccounts} recDefault={recDefault} />}
     </div>
   );
@@ -64,8 +69,23 @@ function useRun() {
   return { pending, error, run };
 }
 
-function Row({ item, canEdit, first, last }: { item: Item; canEdit: boolean; first: boolean; last: boolean }) {
+function Row({ item, canEdit, manageLive = false, first, last }: { item: Item; canEdit: boolean; manageLive?: boolean; first: boolean; last: boolean }) {
   const [editing, setEditing] = useState(false);
+  const [liveEdit, setLiveEdit] = useState(false);
+  const [lWhen, setLWhen] = useState(item.live?.local ?? '');
+  const [lMin, setLMin] = useState(String(item.live?.minutes ?? 60));
+  const router = useRouter();
+  const deleteLive = () => {
+    if (confirm(`Delete the live class "${item.title}"? The meeting is deleted in Zoom too, and the link stops working. The record stays in the archive.`)) {
+      run(() => archiveActivity(item.id), () => router.refresh());
+    }
+  };
+  const editLive = () => {
+    setTitle(item.title);
+    setLWhen(item.live?.local ?? '');
+    setLMin(String(item.live?.minutes ?? 60));
+    setLiveEdit(true);
+  };
   const [title, setTitle] = useState(item.title);
   const { pending, error, run } = useRun();
   const href = item.kind === 'link' ? item.url! : item.kind === 'live' && item.live ? `/admin/batches/${item.live.batchId}/live/${item.id}` : item.kind === 'exam' ? `/admin/exams/${item.id}` : `/api/files/${item.id}`;
@@ -99,8 +119,7 @@ function Row({ item, canEdit, first, last }: { item: Item; canEdit: boolean; fir
             <span className="block truncate text-sm font-medium">{item.title}</span>
             <span className="text-xs text-muted">
               {KIND_LABEL[item.kind]}
-              {item.live && ` · ${item.live.when} · ${item.live.minutes} min · ${item.live.attended} joined · `}
-              {item.live && <span className="ml-1 rounded-full bg-brand px-2 py-0.5 text-[11px] font-semibold text-white">Start as host</span>}
+              {item.live && ` · ${item.live.when} · ${item.live.minutes} min · ${item.live.attended} joined`}
               {item.size ? ` · ${formatSize(item.size)}` : ''}
               {!item.visible && ' · hidden from students'}
               {item.kind === 'exam' && ' · open to add questions, times and see results'}
@@ -108,7 +127,17 @@ function Row({ item, canEdit, first, last }: { item: Item; canEdit: boolean; fir
             </span>
           </a>
         )}
-        {canEdit && !editing && (
+        {!canEdit && manageLive && item.live && !liveEdit && (
+          <span className="flex shrink-0 gap-0.5">
+            <IconBtn label="Edit class" onClick={editLive} disabled={pending}>
+              <Pencil size={14} />
+            </IconBtn>
+            <IconBtn label="Delete class (also in Zoom)" onClick={deleteLive} disabled={pending}>
+              <Trash2 size={14} />
+            </IconBtn>
+          </span>
+        )}
+        {canEdit && !editing && !liveEdit && (
           <span className="flex shrink-0 gap-0.5 transition [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-within:opacity-100">
             <IconBtn label="Move up" onClick={() => run(() => moveActivity(item.id, 'up'))} disabled={pending || first}>
               <ArrowUp size={14} />
@@ -123,17 +152,6 @@ function Row({ item, canEdit, first, last }: { item: Item; canEdit: boolean; fir
             >
               {item.visible ? <Eye size={14} /> : <EyeOff size={14} />}
             </IconBtn>
-            {item.live && (
-              <a
-                href={`/api/live/${item.id}/start`}
-                target="_blank"
-                rel="noopener noreferrer"
-                title="Start as host in the Zoom app instead"
-                className="rounded-lg p-1.5 text-muted hover:bg-paper hover:text-brand-dark"
-              >
-                <Video size={14} />
-              </a>
-            )}
             {item.kind !== 'link' && item.kind !== 'live' && item.kind !== 'exam' && (
               <IconBtn
                 label={item.allowDownload ? 'Stop downloads' : 'Allow downloads'}
@@ -143,7 +161,8 @@ function Row({ item, canEdit, first, last }: { item: Item; canEdit: boolean; fir
                 <Download size={14} className={item.allowDownload ? 'text-brand-dark' : ''} />
               </IconBtn>
             )}
-            <IconBtn label="Rename item" onClick={() => setEditing(true)}>
+            {!item.live && <CopyItemButton id={item.id} title={item.title} />}
+            <IconBtn label={item.live ? 'Edit class' : 'Rename item'} onClick={() => (item.live ? editLive() : setEditing(true))}>
               <Pencil size={14} />
             </IconBtn>
             <IconBtn
@@ -161,6 +180,35 @@ function Row({ item, canEdit, first, last }: { item: Item; canEdit: boolean; fir
           </span>
         )}
       </div>
+      {liveEdit && item.live && (
+        <div className="mt-2 space-y-2 rounded-xl border border-line bg-paper/50 p-3">
+          <input className="input py-1.5" maxLength={150} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Class title" aria-label="Class title" />
+          <div className="flex flex-wrap gap-2">
+            <label className="text-xs text-muted">
+              Date and time (Pakistan)
+              <input type="datetime-local" className="input py-1.5" value={lWhen} onChange={(e) => setLWhen(e.target.value)} />
+            </label>
+            <label className="text-xs text-muted">
+              Length (minutes)
+              <input type="number" min={10} max={600} className="input w-28 py-1.5" value={lMin} onChange={(e) => setLMin(e.target.value)} />
+            </label>
+          </div>
+          <p className="text-xs text-muted">Saved in Zoom too. Students keep the same link in the portal.</p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className="btn-primary py-1.5"
+              disabled={pending}
+              onClick={() => run(() => updateLiveClass(item.id, title, lWhen, Number(lMin)), () => { setLiveEdit(false); router.refresh(); })}
+            >
+              {pending ? 'Saving…' : 'Save'}
+            </button>
+            <button type="button" className="btn-ghost py-1.5" onClick={() => setLiveEdit(false)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
       {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
     </div>
   );

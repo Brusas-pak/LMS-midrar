@@ -1,3 +1,4 @@
+import { LIVE_TODAY } from './liveToday';
 import 'server-only';
 import { query, queryOne } from '@/lib/db';
 import type { CurrentUser } from '@/lib/auth';
@@ -46,7 +47,11 @@ export async function openableActivity(user: CurrentUser, activityId: number): P
   if (user.role === 'trainer') {
     return queryOne<Activity>(`${base} WHERE a.id = $2 AND NOT a.archived AND ${TEACHES}`, [user.id, activityId]);
   }
-  return queryOne<Activity>(`${base} WHERE a.id = $2 AND NOT a.archived AND a.visible AND ${OPEN_ENROLLMENT}`, [
+  // A live class opens for students only on its own day (old Zoom links stay closed).
+  return queryOne<Activity>(
+    `${base} WHERE a.id = $2 AND NOT a.archived AND a.visible AND ${OPEN_ENROLLMENT}
+       AND (a.kind <> 'live' OR EXISTS (SELECT 1 FROM live_classes l WHERE l.activity_id = a.id AND ${LIVE_TODAY}))`,
+    [
     user.id,
     activityId,
   ]);

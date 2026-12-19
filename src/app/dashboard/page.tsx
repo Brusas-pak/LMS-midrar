@@ -1,3 +1,4 @@
+import { LIVE_TODAY } from '@/lib/liveToday';
 import { Greeting } from '@/components/Greeting';
 import { Suspense } from 'react';
 import Link from 'next/link';
@@ -79,7 +80,7 @@ async function Courses() {
   const expired = all.filter((b) => b.enrollment === 'expired');
   const openIds = all.filter((b) => b.enrollment === 'open' && b.status === 'published').map((b) => Number(b.id));
 
-  // Live classes in open courses that have not ended yet (the next 7 days).
+  // Live classes in open courses, today only (Pakistan time).
   const classes = openIds.length
     ? await query<{
         id: string; title: string; batch_id: string; batch: string; start_at: Date | string; duration_min: number; zoom_meeting_id: string; zoom_account_id: string | null;
@@ -91,8 +92,7 @@ async function Courses() {
            JOIN subjects s ON s.id = x.subject_id AND NOT s.archived
            JOIN batches b ON b.id = s.batch_id
           WHERE s.batch_id = ANY($1::bigint[])
-            AND l.start_at > now() - interval '7 days'
-            AND l.start_at < now() + interval '7 days'
+            AND ${LIVE_TODAY}
           ORDER BY l.start_at LIMIT 30`,
         [openIds]
       )
@@ -145,7 +145,7 @@ async function Courses() {
               <span className="live-dot bg-white" /> {liveNow.filter((c) => c.status === 'live').length} live now
             </span>
           )}
-          {upcoming.length > 0 && <span className="rounded-full bg-white/20 px-3 py-1">{upcoming.length} upcoming this week</span>}
+          {upcoming.length > 0 && <span className="rounded-full bg-white/20 px-3 py-1">{upcoming.length} upcoming today</span>}
       </Greeting>
 
       {/* Live now: the most important thing on the page */}
@@ -311,7 +311,7 @@ function Reminders({ live, upcoming, past }: { live: Ev[]; upcoming: Ev[]; past:
           {live.length > 0 && <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1 text-[11px] text-white">{live.length}</span>}
         </p>
         <Group label="Current" items={live} empty="No class right now" kind="now" />
-        <Group label="Upcoming" items={upcoming} empty="Nothing this week" kind="next" />
+        <Group label="Upcoming" items={upcoming} empty="Nothing more today" kind="next" />
         <Group label="Past" items={past} empty="No recent classes" kind="past" />
       </div>
       <Link href="/dashboard/review" className="card mt-4 flex items-center gap-3 p-4 transition hover:border-brand">

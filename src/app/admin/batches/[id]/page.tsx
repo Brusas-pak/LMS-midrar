@@ -93,7 +93,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
       id: Number(r.id), kind: r.kind, title: r.title, size: r.size_bytes ? Number(r.size_bytes) : null,
       url: r.url, visible: r.visible, allowDownload: r.allow_download,
       live: r.start_at
-        ? { when: formatClassTime(r.start_at), minutes: Number(r.duration_min), attended: Number(r.attended ?? 0), batchId: id }
+        ? { when: formatClassTime(r.start_at), local: karachiLocal(r.start_at), minutes: Number(r.duration_min), attended: Number(r.attended ?? 0), batchId: id }
         : undefined,
     });
     itemsBySection.set(String(r.section_id), list);
@@ -168,7 +168,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
         <div className="card">
           {/* Subject tabs */}
           <div className="flex flex-wrap items-center gap-1 border-b border-line px-3 pt-3">
-            <Sortable kind="subject" parentId={id} ids={subjects.map((s) => Number(s.id))} disabled={!editing} grip={false} className="flex flex-wrap items-center gap-1">
+            <Sortable kind="subject" parentId={id} ids={subjects.map((s) => Number(s.id))} disabled={!canEdit} grip={false} className="flex flex-wrap items-center gap-1">
             {subjects.map((s) => {
               const active = current && s.id === current.id;
               return (
@@ -197,7 +197,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
           <div className="space-y-3 p-4">
             {!current && <p className="text-sm text-muted">Add a subject first (for example “Grammar”).</p>}
             {current && (
-              <Sortable kind="section" parentId={Number(current.id)} ids={sections.map((s) => Number(s.id))} disabled={!editing} className="space-y-3">
+              <Sortable kind="section" parentId={Number(current.id)} ids={sections.map((s) => Number(s.id))} disabled={!canEdit} className="space-y-3">
               {sections.map((sec, i) => {
                 const items = itemsBySection.get(String(sec.id)) ?? [];
                 return editing ? (
@@ -226,7 +226,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
                       <h3 className="min-w-0 flex-1 truncate font-semibold">{sec.title}</h3>
                       <span className="shrink-0 text-xs text-muted">{items.length} {items.length === 1 ? 'item' : 'items'}</span>
                     </summary>
-                    <SectionItems sectionId={Number(sec.id)} items={items} canEdit={false} zoomReady={false} />
+                    <SectionItems sectionId={Number(sec.id)} items={items} canEdit={false} zoomReady={false} manageLive={canEdit} />
                   </details>
                 );
               })}
@@ -314,4 +314,14 @@ export default function BatchPage(props: PageProps<'/admin/batches/[id]'>) {
       <Content {...props} />
     </Suspense>
   );
+}
+
+/** "2026-12-19T17:50" in Pakistan time, for a datetime-local input. */
+function karachiLocal(d: Date | string) {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(new Date(d))
+      .map((x) => [x.type, x.value])
+  );
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
 }

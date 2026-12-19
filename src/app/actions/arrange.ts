@@ -95,3 +95,49 @@ export async function copySection(sectionId: number, subjectId: number): Promise
   revalidatePath(`/learn/${target.batch_id}`);
   return { ok: true, id: newSection, copied, skipped };
 }
+
+/**
+ * Copies one item into a section (any batch), at the end. Same rules as copying a section: a file points at
+ * the same stored file, an exam comes with its questions but hidden, and a live class cannot be copied.
+ */
+export async function copyActivity(activityId: number, sectionId: number): Promise<{ ok: true; id: number } | { ok: false; error: string }> {
+  const admin = await requireUser('admin');
+  const it = await queryOne<{ id: string; kind: string; title: string; section_id: string; file_key: string | null; file_name: string | null; mime: string | null; size_bytes: string | null; url: string | null; allow_download: boolean; visible: boolean }>(
+    `SELECT id, kind, title, section_id, file_key, file_name, mime, size_bytes, url, allow_download, visible
+       FROM activities WHERE id = $1 AND NOT archived`,
+    [activityId]
+  );
+  if (!it) return { ok: false, error: 'The copied item no longer exists.' };
+  if (it.kind === 'live') return { ok: false, error: 'A live class cannot be copied: each needs its own Zoom meeting. Schedule a new one.' };
+  const target = await queryOne<{ batch_id: string }>(
+    `SELECT s.batch_id FROM sections x JOIN subjects s ON s.id = x.subject_id AND NOT s.archived
+       JOIN batches b ON b.id = s.batch_id AND NOT b.archived
+      WHERE x.id = $1 AND NOT x.archived`,
+    [sectionId]
+  );
+  if (!target) return { ok: false, error: 'Section not found.' };
+  const isExam = it.kind === 'exam';
+  const title = (Number(it.section_id) === sectionId ? `${it.title} (copy)` : it.title).slice(0, 150);
+  const row = await queryOne<{ id: string }>(
+    `INSERT INTO activities (section_id, kind, title, file_key, file_name, mime, size_bytes, url, allow_download, visible, sort, created_by)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, COALESCE((SELECT MAX(sort) + 1 FROM activities WHERE section_id = $1), 0), $11) RETURNING id`,
+    [sectionId, it.kind, title, it.file_key, it.file_name, it.mime, it.size_bytes, it.url, it.allow_download, isExam ? false : it.visible, admin.id]
+  );
+  const newId = Number(row!.id);
+  if (isExam) {
+    await query(
+      `INSERT INTO exams (activity_id, opens_at, closes_at, duration_min, pass_percent, max_attempts, show_answers, shuffle)
+       SELECT $2, opens_at, closes_at, duration_min, pass_percent, max_attempts, show_answers, shuffle FROM exams WHERE activity_id = $1`,
+      [it.id, newId]
+    );
+    await query(
+      `INSERT INTO exam_questions (activity_id, kind, prompt, options, correct, marks, sort, prompt_tr, options_tr, style)
+       SELECT $2, kind, prompt, options, correct, marks, sort, prompt_tr, options_tr, style FROM exam_questions WHERE activity_id = $1 AND NOT archived`,
+      [it.id, newId]
+    );
+  }
+  await audit(admin.id, 'copy', 'activity', newId, { from: activityId, toSection: sectionId });
+  revalidatePath(`/admin/batches/${target.batch_id}`);
+  revalidatePath(`/learn/${target.batch_id}`);
+  return { ok: true, id: newId };
+}

@@ -76,7 +76,7 @@ export function LiveFrame({ activityId, backHref, mustWait }: { activityId: numb
       if (d.busy) return setDevice('busy');
       if (!d.ok) return setAppMsg(d.error || 'Could not open the class.');
       setDevice('');
-      if (d.url.startsWith('zoommtg://') || d.url.startsWith('/api/live/')) window.location.href = d.url;
+      if (d.url.startsWith('zoommtg://') || d.url.startsWith('/api/live/') || /^https:\/\/([a-z0-9-]+\.)*zoom\.us\//.test(d.url)) window.location.href = d.url;
     } catch {
       setAppMsg('Connection problem. Try again.');
     }
@@ -199,7 +199,7 @@ export function LiveFrame({ activityId, backHref, mustWait }: { activityId: numb
         <p className="max-w-md text-sm text-muted">If your browser asks, choose &ldquo;Open Zoom Meetings&rdquo;. No Zoom app on this device? Join right here in the browser.</p>
         <div className="mt-1 flex flex-wrap justify-center gap-2">
           <button type="button" className="btn-primary" onClick={() => openApp()}>
-            <Video size={16} /> Open Zoom app
+            <Video size={16} /> Open in Zoom Workplace
           </button>
           <button type="button" className="btn-ghost" onClick={() => openTab()}>
             <MonitorPlay size={16} /> Join in the browser

@@ -1,3 +1,4 @@
+import { LIVE_TODAY } from '@/lib/liveToday';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
@@ -76,6 +77,7 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
            LEFT JOIN live_classes l ON l.activity_id = a.id
            LEFT JOIN exams e ON e.activity_id = a.id
           WHERE a.section_id = ANY($1::bigint[]) AND NOT a.archived AND a.visible
+            AND (a.kind <> 'live' OR ${LIVE_TODAY})
           ORDER BY a.sort, a.id`,
         [sections.map((s) => Number(s.id)), user.id]
       )
