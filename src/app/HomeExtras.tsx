@@ -89,7 +89,7 @@ export async function HomeExtras() {
           <p className="text-center text-xs font-bold uppercase tracking-[0.25em] text-brand">FAQs</p>
           <h2 className="text-center text-3xl font-extrabold tracking-tight">Frequently asked questions</h2>
           <div className="mt-8 space-y-3">
-            {faqs.map((f, i) => (
+            {faqs.slice(0, 6).map((f, i) => (
               <details key={f.id} className="card group p-0 [&_summary::-webkit-details-marker]:hidden" open={i === 0}>
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-semibold">
                   {f.title}
@@ -99,6 +99,13 @@ export async function HomeExtras() {
               </details>
             ))}
           </div>
+          {faqs.length > 6 && (
+            <p className="mt-6 text-center">
+              <Link href="/faqs" className="inline-flex items-center gap-2 font-bold text-brand-dark hover:gap-3">
+                See all {faqs.length} questions <ArrowRight size={16} />
+              </Link>
+            </p>
+          )}
         </section>
       )}
     </>

@@ -23,6 +23,9 @@ export const RULES = {
   ticketReply: { limit: 30, windowSec: 600 }, // ticket replies, per user
   profile: { limit: 20, windowSec: 600 }, // profile and password changes, per user
   counselIp: { limit: 5, windowSec: 3600 }, // counseling requests, per IP
+  verifyIp: { limit: 10, windowSec: 600 }, // official-number checks, per IP: too few to sweep through numbers
+  verifyAll: { limit: 300, windowSec: 600 }, // when the IP is unknown: a ceiling for everyone together
+  reportIp: { limit: 5, windowSec: 3600 }, // reports of fake numbers, per IP
   counselAll: { limit: 60, windowSec: 3600 }, // when the IP is unknown: a ceiling for everyone together
   signupAll: { limit: 100, windowSec: 3600 }, // when the IP is unknown: a ceiling for everyone together
   // Exams (students). An exam page saves each pick, so this is generous.

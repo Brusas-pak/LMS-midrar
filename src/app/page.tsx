@@ -17,6 +17,7 @@ import { HeroPromo } from './HeroPromo';
 import { Admissions, type ScheduleItem } from './HomeSections';
 import { HomePopup } from './HomePopup';
 import { HomeCta, HomeExtras } from './HomeExtras';
+import { VerifyNumber } from './VerifyNumber';
 
 export const metadata = {
   title: { absolute: 'Al Midrar LMS · Online Islamic studies' },
@@ -152,6 +153,8 @@ export default function Home() {
         <Suspense fallback={null}>
           <HomeExtras />
         </Suspense>
+
+        <VerifyNumber />
 
         <Suspense fallback={null}>
           <HomeCta />

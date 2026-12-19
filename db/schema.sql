@@ -557,8 +557,153 @@ CREATE INDEX IF NOT EXISTS course_reviews_status_idx ON course_reviews(status, u
 ALTER TABLE course_reviews ADD COLUMN IF NOT EXISTS original_video_key text;
 ALTER TABLE course_reviews ADD COLUMN IF NOT EXISTS edited_by bigint REFERENCES users(id);
 CREATE OR REPLACE TRIGGER course_reviews_no_delete BEFORE DELETE ON course_reviews FOR EACH ROW EXECUTE FUNCTION forbid_delete();
-INSERT INTO home_content (kind,title,body,sort) SELECT 'faq',v.t,v.b,v.s FROM (VALUES ('What courses does Al Midrar offer?','Islamic studies, Arabic, Quran and tajweed, and personal development programmes, for every level. Some are diplomas with semesters, others are short courses.',1),('How do I register for a course?','Press Join LMS and create your account, then choose a course and enrol with our team on WhatsApp or by phone. Once enrolled, the course opens in your account.',2),('Are there separate arrangements for men and women?','Yes. Classes and events have suitable arrangements for both, so everyone can learn in comfort and privacy.',3),('Can I study online from anywhere?','Yes. Live classes, recordings, exams and certificates are all in the portal, so you can learn from anywhere in the world.',4),('Do you teach Arabic?','Yes. The Diploma in Arabic Language and Applicative Quranic Arabic help you read Arabic and understand the Quran more deeply.',5),('Does Al Midrar offer counseling?','Yes. Faith-based counseling for marriage, family, career and personal matters. Book a session on the Counseling page.',6)) AS v(t,b,s)
+
+-- Official numbers the public can check ("is this WhatsApp really Al Midrar?"). The check answers with the team only,
+-- never a person's name. Numbers are kept as +countrycode digits. Switched off, never deleted.
+CREATE TABLE IF NOT EXISTS official_numbers (
+  id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  phone      text        NOT NULL UNIQUE CHECK (phone ~ '^\+[1-9][0-9]{7,14}$'),
+  team       text        NOT NULL CHECK (length(team) BETWEEN 2 AND 60),
+  whatsapp   boolean     NOT NULL DEFAULT true,
+  calls      boolean     NOT NULL DEFAULT true,
+  active     boolean     NOT NULL DEFAULT true,
+  added_by   bigint      REFERENCES users(id),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE OR REPLACE TRIGGER official_numbers_no_delete BEFORE DELETE ON official_numbers FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+-- The numbers almidrar.com already shows publicly.
+INSERT INTO official_numbers (phone, team) VALUES
+  ('+923314153322', 'Al Midrar office'), ('+923354643727', 'Al Midrar office'), ('+17373124744', 'Al Midrar USA office')
+ON CONFLICT (phone) DO NOTHING;
+
+-- Numbers visitors reported as pretending to be Al Midrar. Only the number, an optional note and the time: nothing about who reported.
+CREATE TABLE IF NOT EXISTS number_reports (
+  id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  phone       text        NOT NULL,
+  note        text        NOT NULL DEFAULT '' CHECK (length(note) <= 300),
+  status      text        NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'checked')),
+  checked_by  bigint      REFERENCES users(id),
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS number_reports_status_idx ON number_reports(status, created_at DESC);
+CREATE OR REPLACE TRIGGER number_reports_no_delete BEFORE DELETE ON number_reports FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+-- Questions as on almidrar.com: its home page six first (shown on our home page), then its FAQ page (on /faqs).
+-- Answers that describe the old shop (checkout, gateways, Umrah) start hidden; the office can show them in Website > Questions.
+INSERT INTO home_content (kind,title,body,sort,visible) SELECT 'faq',v.t,v.b,v.s,v.vis FROM (VALUES
+  ('What types of courses does Al-Midrar Institute offer?','We provide a range of courses, including Islamic studies, personal development, and religious education programs designed for all levels.',1,true),
+  ('How can I register for a course?','You can register for any of our courses through our website by following the instructions on the course page. For assistance, contact our support team.',2,true),
+  ('Are there separate arrangements for male and female attendees?','Yes, we ensure that all events and classes have appropriate arrangements for both male and female participants to maintain comfort and privacy.',3,true),
+  ('Can I access Al-Midrar courses online from anywhere?','Yes, Al-Midrar offers online learning options, allowing students to access courses and recorded classes from anywhere in the world.',4,true),
+  ('Does Al-Midrar Institute offer Arabic language courses?','Yes, Al-Midrar offers both a Diploma in Arabic Language and Applicative Quranic Arabic for learners who want to improve their Arabic and understand the Quran more deeply.',5,true),
+  ('Does Al-Midrar provide counseling services?','Yes, Al-Midrar provides faith-based counseling, including marriage, career, and business counseling, designed to offer guidance through an Islamic perspective.',6,true),
+  ('What is Al Midrar Institute?','Al Midrar Institute is an Islamic learning platform offering faith-based education, counseling, and spiritual development under the guidance of Shaykh Atif Ahmed. From foundational to advanced courses, it aims to help individuals connect knowledge with action through authentic Islamic teachings. Visit the About Page to learn more about the vision and mission.',10,true),
+  ('How can I enroll in a course at Al Midrar Institute?','To enroll, simply visit the Home Page or the Courses Section, select your desired course such as Seerah 360 or Diploma Arabic Language, and click “Enroll Now.” You’ll be redirected to checkout where your registration completes automatically.',11,false),
+  ('Can I learn online from anywhere in the world?','Yes, all Al Midrar courses are conducted online with recorded access for international students. Whether you join Safwa Alim Program or Durood O Salaam, you can attend sessions globally at your own convenience.',12,true),
+  ('What kind of courses does Al Midrar offer?','The institute offers diverse subjects including Diploma in Islamic Finance & Trade, Hadith Qudsi, Art of War, and 99 Names of Allah. Each program integrates Islamic values with practical life understanding.',13,true),
+  ('What is the Safwa Alim Program?','The Safwa Alim Program is a flagship advanced Islamic course that develops students into knowledgeable leaders through Quran, Hadith, and Fiqh. It’s designed for individuals seeking in-depth Islamic scholarship and guided mentorship.',14,true),
+  ('Is there any course to improve Arabic language skills?','Yes, Al Midrar offers Diploma in Arabic Language and Applicative Quranic Arabic for students who want to understand Quran directly in its original language.',15,true),
+  ('How can I get marriage or career counseling?','You can book sessions through the Counseling Page. Shaykh Atif Ahmed personally conducts Marriage Counseling, Career Counseling, and Business Counseling to help you find clarity and peace through Islamic guidance.',16,true),
+  ('Are counseling sessions online or in-person?','All Al Midrar Counseling sessions are conducted online via video meeting. It allows you to seek authentic Islamic guidance from anywhere in the world. Visit the Counseling Page to book your session.',17,true),
+  ('How can I make a welfare donation?','You can contribute to our welfare projects via Al Midrar Welfare. Choose from initiatives like Donate for Meal, Solar Water Well, or Waqf Qurbani (Cow) — all transparent and Shariah-compliant.',18,true),
+  ('Are welfare donations Zakat-eligible?','Yes, many Welfare Programs such as Donate for Rashan and Flood Relief Campaign 2025 are eligible for Zakat. Funds are distributed with transparency and accountability.',19,true),
+  ('How can I join an Umrah Package?','Visit the Umrah Packages Page to explore spiritually enriching packages that combine religious learning with guided experiences, helping you perform Umrah with understanding and sincerity.',20,false),
+  ('What is the benefit of logging into the website?','Once logged in, you can access your purchased courses, view progress, and download certificates. To login, buy any course such as Online Public Speaking — after checkout, your account will be auto-created.',21,false),
+  ('How can I log in if I get logged out?','If you’ve logged out accidentally, check your email (the one used at checkout). You’ll find a link to set a new password. Then visit Al Midrar Login Page and use your email + new password to reaccess your account. No need to repurchase.',22,false),
+  ('Can I create an account without purchasing a course?','No, Al Midrar Institute automatically creates your account when you buy a course. Direct sign-up isn’t available to ensure verified enrollments only.',23,false),
+  ('Are there any free courses available?','Occasionally, short lectures or introductory courses like Anti Depressant or 99 Names of Allah are offered free. Stay updated via the Home Page announcements.',24,true),
+  ('What if I forget my password?','Click “Forgot Password” on the login page, and a reset link will be emailed to you. This is available for all users who purchased courses like Seerah 360 or others.',25,true),
+  ('Are my payments secure?','Yes, payments on Al Midrar are 100% secure and encrypted. You can pay through multiple gateways safely. Read our Terms & Conditions for payment policies.',26,false),
+  ('How can I verify my certificate or contact number?','To verify official numbers or certificates, visit our Verification Section on the Contact Page. This ensures communication only through verified Al Midrar channels.',27,true),
+  ('What is the benefit of the Durood O Salaam course?','The Durood O Salaam Course helps students understand the spiritual and historical significance of sending blessings upon the Prophet ﷺ, enhancing love and connection with the Sunnah.',28,true),
+  ('Is there a public speaking course available?','Yes, Online Public Speaking helps students communicate confidently with Islamic ethics — ideal for youth and professionals.',29,true),
+  ('Can females join Al Midrar courses?','Absolutely. Sisters from all over the world join programs like Happy Marriage and Arabic Diploma in a modest, segregated environment.',30,true),
+  ('Are classes recorded?','Yes, every class whether from Seerah 360 or Applicative Quranic Arabic — is recorded for later access through your student dashboard.',31,true),
+  ('How can I track my progress?','Login to your student dashboard to see completion progress, quiz scores, and course certificates. This applies to all enrolled programs including Diplomas and Short Courses.',32,true),
+  ('How are teachers selected?','All instructors are trained under Shaykh Atif Ahmed’s supervision ensuring Islamic authenticity, clarity, and modern relevance in every course.',33,true),
+  ('How can I share my feedback or testimonial?','Students can post genuine reviews on the Review Page helping others understand the impact of Al Midrar’s courses and programs.',34,true),
+  ('How long are the courses?','Duration varies from short-term programs like Art of War to long-term ones like the Safwa Alim Program. Details are mentioned on each course page.',35,true),
+  ('Are there any live Q&A sessions?','Yes, live sessions are conducted periodically for students of active courses to interact directly with instructors.',36,true),
+  ('Can I request a course topic?','Students may suggest topics through the Contact Page. Suggestions are reviewed to design future programs that address modern challenges.',37,true),
+  ('How does Al Midrar ensure course authenticity?','Every course is designed under the direct supervision of Shaykh Atif Ahmed to maintain authenticity and alignment with Quran and Sunnah. Programs like Hadith Qudsi and Tarjuma tul Quran reflect scholarly depth and verified content.',38,true),
+  ('Is there any counseling related to business ethics?','Yes, the Business Counseling sessions guide entrepreneurs to make ethical and value-based business decisions rooted in Islamic principles.',39,true),
+  ('Does Al Midrar offer guidance for students confused about their career?','Definitely. Career Counseling helps students and professionals identify strengths, passions, and directions that align with Deen and Dunya balance.',40,true),
+  ('Are Al Midrar’s counseling sessions private?','Yes, all Faith-Based Counseling sessions are confidential. Your discussions remain secure and private, handled with professionalism and care.',41,true),
+  ('What is the purpose of the Welfare section?','The Welfare Section supports projects like Solar Water Wells and Rashan Distribution — all aimed at empowering families through Islamic charity and social responsibility.',42,true),
+  ('Can I donate on behalf of someone else?','Yes, you may dedicate any Welfare Donation on behalf of a loved one for Sadaqah Jariyah. Popular options include Waqf Qurbani (Goat) and Meal Donation.',43,true),
+  ('Can I track how my donation is used?','Yes, donors receive updates through Welfare Project Reports. You can also contact our Support Team for impact photos and campaign transparency.',44,true),
+  ('Are there any refund policies?','Refunds are generally not applicable after enrollment or donation confirmation. Please review our Terms and Conditions for detailed policies regarding refunds or cancellations.',45,true),
+  ('How can I get spiritual motivation apart from courses?','Follow the institute’s lectures and updates via the Home Page and enroll in programs like Art of War or Anti Depressant for deep spiritual insight.',46,true),
+  ('How can I connect with Shaykh Atif Ahmed directly?','You may connect with Shaykh Atif Ahmed through official Counseling Sessions or verified channels listed on the Contact Page. Direct communication outside official links is not permitted.',47,true),
+  ('Can I join multiple courses at once?','Yes, you can enroll in multiple programs simultaneously, such as Hadith Qudsi and Durood O Salaam. Each course appears separately in your student dashboard.',48,true),
+  ('What devices can I use to access classes?','You can access all sessions on mobile, tablet, or laptop through your Al Midrar account. Recorded classes ensure flexible learning anywhere, anytime.',49,true),
+  ('How long do I have access to course recordings?','Once enrolled, you’ll retain lifetime access to recordings unless otherwise mentioned on the course page, such as in Seerah 360.',50,true),
+  ('Is there any verification method for WhatsApp numbers?','Yes, if you wish to verify whether a WhatsApp number claiming to represent Al Midrar is official, please visit the Verify Section on our Contact Page for confirmation.',51,true),
+  ('How can I contact the support team?','You can reach us through the Contact Page, email info@almidrar.com, or WhatsApp via official verified numbers available on the same page.',52,true),
+  ('Can I visit Al Midrar Institute physically?','Al Midrar operates primarily online to reach global learners. However, occasional on-ground events are announced through the Home Page and social channels.',53,true),
+  ('How can I stay updated about new courses?','Keep checking the Courses Section and subscribe to our updates. You can also follow the Review Page for student experiences with new programs.',54,true),
+  ('How can I share my experience after completing a course?','Once your course is complete, you can share your experience publicly by submitting feedback on the Review Page. This helps other learners make informed decisions.',55,true),
+  ('What happens if I face technical issues during a live session?','If you face any connectivity or login issues during live classes, contact our Technical Support. You can also rewatch the recorded session later in your dashboard.',56,true),
+  ('Why should I choose Al Midrar Institute over others?','Al Midrar Institute combines classical Islamic knowledge with modern relevance, guided by Shaykh Atif Ahmed. Its authentic courses, transparent welfare work, personalized Counseling, and integrity-driven Umrah Packages make it a trusted choice for learners seeking both Deen and personal growth.',57,true)
+) AS v(t,b,s,vis)
   WHERE NOT EXISTS (SELECT 1 FROM home_content WHERE kind='faq');
+UPDATE home_content SET title='What types of courses does Al-Midrar Institute offer?', body='We provide a range of courses, including Islamic studies, personal development, and religious education programs designed for all levels.', updated_at=now() WHERE kind='faq' AND title='What courses does Al Midrar offer?' AND NOT archived;
+UPDATE home_content SET title='How can I register for a course?', body='You can register for any of our courses through our website by following the instructions on the course page. For assistance, contact our support team.', updated_at=now() WHERE kind='faq' AND title='How do I register for a course?' AND NOT archived;
+UPDATE home_content SET title='Are there separate arrangements for male and female attendees?', body='Yes, we ensure that all events and classes have appropriate arrangements for both male and female participants to maintain comfort and privacy.', updated_at=now() WHERE kind='faq' AND title='Are there separate arrangements for men and women?' AND NOT archived;
+UPDATE home_content SET title='Can I access Al-Midrar courses online from anywhere?', body='Yes, Al-Midrar offers online learning options, allowing students to access courses and recorded classes from anywhere in the world.', updated_at=now() WHERE kind='faq' AND title='Can I study online from anywhere?' AND NOT archived;
+UPDATE home_content SET title='Does Al-Midrar Institute offer Arabic language courses?', body='Yes, Al-Midrar offers both a Diploma in Arabic Language and Applicative Quranic Arabic for learners who want to improve their Arabic and understand the Quran more deeply.', updated_at=now() WHERE kind='faq' AND title='Do you teach Arabic?' AND NOT archived;
+UPDATE home_content SET title='Does Al-Midrar provide counseling services?', body='Yes, Al-Midrar provides faith-based counseling, including marriage, career, and business counseling, designed to offer guidance through an Islamic perspective.', updated_at=now() WHERE kind='faq' AND title='Does Al Midrar offer counseling?' AND NOT archived;
+INSERT INTO home_content (kind,title,body,sort,visible) SELECT 'faq',v.t,v.b,v.s,v.vis FROM (VALUES
+  ('What is Al Midrar Institute?','Al Midrar Institute is an Islamic learning platform offering faith-based education, counseling, and spiritual development under the guidance of Shaykh Atif Ahmed. From foundational to advanced courses, it aims to help individuals connect knowledge with action through authentic Islamic teachings. Visit the About Page to learn more about the vision and mission.',10,true),
+  ('How can I enroll in a course at Al Midrar Institute?','To enroll, simply visit the Home Page or the Courses Section, select your desired course such as Seerah 360 or Diploma Arabic Language, and click “Enroll Now.” You’ll be redirected to checkout where your registration completes automatically.',11,false),
+  ('Can I learn online from anywhere in the world?','Yes, all Al Midrar courses are conducted online with recorded access for international students. Whether you join Safwa Alim Program or Durood O Salaam, you can attend sessions globally at your own convenience.',12,true),
+  ('What kind of courses does Al Midrar offer?','The institute offers diverse subjects including Diploma in Islamic Finance & Trade, Hadith Qudsi, Art of War, and 99 Names of Allah. Each program integrates Islamic values with practical life understanding.',13,true),
+  ('What is the Safwa Alim Program?','The Safwa Alim Program is a flagship advanced Islamic course that develops students into knowledgeable leaders through Quran, Hadith, and Fiqh. It’s designed for individuals seeking in-depth Islamic scholarship and guided mentorship.',14,true),
+  ('Is there any course to improve Arabic language skills?','Yes, Al Midrar offers Diploma in Arabic Language and Applicative Quranic Arabic for students who want to understand Quran directly in its original language.',15,true),
+  ('How can I get marriage or career counseling?','You can book sessions through the Counseling Page. Shaykh Atif Ahmed personally conducts Marriage Counseling, Career Counseling, and Business Counseling to help you find clarity and peace through Islamic guidance.',16,true),
+  ('Are counseling sessions online or in-person?','All Al Midrar Counseling sessions are conducted online via video meeting. It allows you to seek authentic Islamic guidance from anywhere in the world. Visit the Counseling Page to book your session.',17,true),
+  ('How can I make a welfare donation?','You can contribute to our welfare projects via Al Midrar Welfare. Choose from initiatives like Donate for Meal, Solar Water Well, or Waqf Qurbani (Cow) — all transparent and Shariah-compliant.',18,true),
+  ('Are welfare donations Zakat-eligible?','Yes, many Welfare Programs such as Donate for Rashan and Flood Relief Campaign 2025 are eligible for Zakat. Funds are distributed with transparency and accountability.',19,true),
+  ('How can I join an Umrah Package?','Visit the Umrah Packages Page to explore spiritually enriching packages that combine religious learning with guided experiences, helping you perform Umrah with understanding and sincerity.',20,false),
+  ('What is the benefit of logging into the website?','Once logged in, you can access your purchased courses, view progress, and download certificates. To login, buy any course such as Online Public Speaking — after checkout, your account will be auto-created.',21,false),
+  ('How can I log in if I get logged out?','If you’ve logged out accidentally, check your email (the one used at checkout). You’ll find a link to set a new password. Then visit Al Midrar Login Page and use your email + new password to reaccess your account. No need to repurchase.',22,false),
+  ('Can I create an account without purchasing a course?','No, Al Midrar Institute automatically creates your account when you buy a course. Direct sign-up isn’t available to ensure verified enrollments only.',23,false),
+  ('Are there any free courses available?','Occasionally, short lectures or introductory courses like Anti Depressant or 99 Names of Allah are offered free. Stay updated via the Home Page announcements.',24,true),
+  ('What if I forget my password?','Click “Forgot Password” on the login page, and a reset link will be emailed to you. This is available for all users who purchased courses like Seerah 360 or others.',25,true),
+  ('Are my payments secure?','Yes, payments on Al Midrar are 100% secure and encrypted. You can pay through multiple gateways safely. Read our Terms & Conditions for payment policies.',26,false),
+  ('How can I verify my certificate or contact number?','To verify official numbers or certificates, visit our Verification Section on the Contact Page. This ensures communication only through verified Al Midrar channels.',27,true),
+  ('What is the benefit of the Durood O Salaam course?','The Durood O Salaam Course helps students understand the spiritual and historical significance of sending blessings upon the Prophet ﷺ, enhancing love and connection with the Sunnah.',28,true),
+  ('Is there a public speaking course available?','Yes, Online Public Speaking helps students communicate confidently with Islamic ethics — ideal for youth and professionals.',29,true),
+  ('Can females join Al Midrar courses?','Absolutely. Sisters from all over the world join programs like Happy Marriage and Arabic Diploma in a modest, segregated environment.',30,true),
+  ('Are classes recorded?','Yes, every class whether from Seerah 360 or Applicative Quranic Arabic — is recorded for later access through your student dashboard.',31,true),
+  ('How can I track my progress?','Login to your student dashboard to see completion progress, quiz scores, and course certificates. This applies to all enrolled programs including Diplomas and Short Courses.',32,true),
+  ('How are teachers selected?','All instructors are trained under Shaykh Atif Ahmed’s supervision ensuring Islamic authenticity, clarity, and modern relevance in every course.',33,true),
+  ('How can I share my feedback or testimonial?','Students can post genuine reviews on the Review Page helping others understand the impact of Al Midrar’s courses and programs.',34,true),
+  ('How long are the courses?','Duration varies from short-term programs like Art of War to long-term ones like the Safwa Alim Program. Details are mentioned on each course page.',35,true),
+  ('Are there any live Q&A sessions?','Yes, live sessions are conducted periodically for students of active courses to interact directly with instructors.',36,true),
+  ('Can I request a course topic?','Students may suggest topics through the Contact Page. Suggestions are reviewed to design future programs that address modern challenges.',37,true),
+  ('How does Al Midrar ensure course authenticity?','Every course is designed under the direct supervision of Shaykh Atif Ahmed to maintain authenticity and alignment with Quran and Sunnah. Programs like Hadith Qudsi and Tarjuma tul Quran reflect scholarly depth and verified content.',38,true),
+  ('Is there any counseling related to business ethics?','Yes, the Business Counseling sessions guide entrepreneurs to make ethical and value-based business decisions rooted in Islamic principles.',39,true),
+  ('Does Al Midrar offer guidance for students confused about their career?','Definitely. Career Counseling helps students and professionals identify strengths, passions, and directions that align with Deen and Dunya balance.',40,true),
+  ('Are Al Midrar’s counseling sessions private?','Yes, all Faith-Based Counseling sessions are confidential. Your discussions remain secure and private, handled with professionalism and care.',41,true),
+  ('What is the purpose of the Welfare section?','The Welfare Section supports projects like Solar Water Wells and Rashan Distribution — all aimed at empowering families through Islamic charity and social responsibility.',42,true),
+  ('Can I donate on behalf of someone else?','Yes, you may dedicate any Welfare Donation on behalf of a loved one for Sadaqah Jariyah. Popular options include Waqf Qurbani (Goat) and Meal Donation.',43,true),
+  ('Can I track how my donation is used?','Yes, donors receive updates through Welfare Project Reports. You can also contact our Support Team for impact photos and campaign transparency.',44,true),
+  ('Are there any refund policies?','Refunds are generally not applicable after enrollment or donation confirmation. Please review our Terms and Conditions for detailed policies regarding refunds or cancellations.',45,true),
+  ('How can I get spiritual motivation apart from courses?','Follow the institute’s lectures and updates via the Home Page and enroll in programs like Art of War or Anti Depressant for deep spiritual insight.',46,true),
+  ('How can I connect with Shaykh Atif Ahmed directly?','You may connect with Shaykh Atif Ahmed through official Counseling Sessions or verified channels listed on the Contact Page. Direct communication outside official links is not permitted.',47,true),
+  ('Can I join multiple courses at once?','Yes, you can enroll in multiple programs simultaneously, such as Hadith Qudsi and Durood O Salaam. Each course appears separately in your student dashboard.',48,true),
+  ('What devices can I use to access classes?','You can access all sessions on mobile, tablet, or laptop through your Al Midrar account. Recorded classes ensure flexible learning anywhere, anytime.',49,true),
+  ('How long do I have access to course recordings?','Once enrolled, you’ll retain lifetime access to recordings unless otherwise mentioned on the course page, such as in Seerah 360.',50,true),
+  ('Is there any verification method for WhatsApp numbers?','Yes, if you wish to verify whether a WhatsApp number claiming to represent Al Midrar is official, please visit the Verify Section on our Contact Page for confirmation.',51,true),
+  ('How can I contact the support team?','You can reach us through the Contact Page, email info@almidrar.com, or WhatsApp via official verified numbers available on the same page.',52,true),
+  ('Can I visit Al Midrar Institute physically?','Al Midrar operates primarily online to reach global learners. However, occasional on-ground events are announced through the Home Page and social channels.',53,true),
+  ('How can I stay updated about new courses?','Keep checking the Courses Section and subscribe to our updates. You can also follow the Review Page for student experiences with new programs.',54,true),
+  ('How can I share my experience after completing a course?','Once your course is complete, you can share your experience publicly by submitting feedback on the Review Page. This helps other learners make informed decisions.',55,true),
+  ('What happens if I face technical issues during a live session?','If you face any connectivity or login issues during live classes, contact our Technical Support. You can also rewatch the recorded session later in your dashboard.',56,true),
+  ('Why should I choose Al Midrar Institute over others?','Al Midrar Institute combines classical Islamic knowledge with modern relevance, guided by Shaykh Atif Ahmed. Its authentic courses, transparent welfare work, personalized Counseling, and integrity-driven Umrah Packages make it a trusted choice for learners seeking both Deen and personal growth.',57,true)
+) AS v(t,b,s,vis)
+  WHERE NOT EXISTS (SELECT 1 FROM home_content WHERE kind='faq' AND title='What is Al Midrar Institute?');
 INSERT INTO home_content (kind,title,extra,sort) SELECT 'video',v.t,v.e,v.s FROM (VALUES ('Duniya Me Allah Se Mulaqat Ka Shauk Hai?','KmctxwhCyuQ',1),('Zindagi Tumhara Faisla Hai Beta','Fjt4HCoGPLw',2),('Understanding Your Enemies | Podcast 19','TZftOEDoGMM',3),('The Secret to Self-Control & Inner Battle | Podcast 17','Qv-5yyy6o98',4),('Madarsay ka bacha aur kamyabi ka mayar','Of3sW25nIJk',5),('Logon Ki Selection','xUktTri9IV4',6),('Ghulami and Price of Independence | Podcast 20','jiMGcy6raYo',7),('When Life Hits You | Podcast 21','fwNDsTLs1Tg',8)) AS v(t,e,s)
   WHERE NOT EXISTS (SELECT 1 FROM home_content WHERE kind='video');
 

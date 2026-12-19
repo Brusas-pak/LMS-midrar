@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { CircleHelp, Clapperboard, ExternalLink, GraduationCap, HandHeart, HeartHandshake, Images, Megaphone, MessageSquareQuote, TrendingUp } from 'lucide-react';
+import { CircleHelp, ShieldCheck, Clapperboard, ExternalLink, GraduationCap, HandHeart, HeartHandshake, Images, Megaphone, MessageSquareQuote, TrendingUp } from 'lucide-react';
 import { query } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { HomeEditor, type Banner } from '../homepage/HomeEditor';
@@ -10,6 +10,7 @@ import { Instructors, type CourseOption, type InstructorRow } from './Instructor
 import { CounselingRequests, type CounselingRow } from './CounselingRequests';
 import type { CounselingStatus } from '@/lib/counseling';
 import { Numbers } from './Numbers';
+import { OfficialNumbers, type ReportRow } from './OfficialNumbers';
 import { HomeItems } from './HomeItems';
 import { ReviewModeration, type ModRow } from './ReviewModeration';
 import type { HomeItem, HomeKind } from '@/lib/homeContent';
@@ -22,7 +23,8 @@ const TABS = [
   { id: 'numbers', label: 'Numbers', icon: TrendingUp, note: 'The big numbers on the home page, beside the world map. They count up when a visitor scrolls to them.' },
   { id: 'reviews', label: 'Reviews', icon: MessageSquareQuote, note: 'Students write reviews from their own account, with stars and an optional short video. Approve the ones to show on the home page.' },
   { id: 'videos', label: 'Videos', icon: Clapperboard, note: 'YouTube videos on the home page. Paste a link; it plays on the page without leaving the site.' },
-  { id: 'faqs', label: 'Questions', icon: CircleHelp, note: 'Frequently asked questions near the bottom of the home page.' },
+  { id: 'faqs', label: 'Questions', icon: CircleHelp, note: 'Frequently asked questions. The first six show on the home page, all of them on the FAQs page.' },
+  { id: 'verify', label: 'Official numbers', icon: ShieldCheck, note: 'Visitors check here whether a WhatsApp number or caller is really Al Midrar. Switch a number off when it is no longer used.' },
   { id: 'instructors', label: 'Instructors', icon: GraduationCap, note: 'Shown on the home page and on the page of each course they teach. Tick “counsellor” to offer them on the counseling page.' },
   { id: 'welfare', label: 'Welfare initiatives', icon: HeartHandshake, note: 'Shown on the home page and to students on their My Courses page.' },
   { id: 'counseling', label: 'Counseling', icon: HandHeart, note: 'Appointment requests from the counseling page. Only admins see these; reply on WhatsApp and mark each one.' },
@@ -60,6 +62,7 @@ async function Body({ searchParams }: { searchParams: PageProps<'/admin/website'
       {tab === 'reviews' && <ReviewsTab />}
       {tab === 'videos' && <ItemsTab kind="video" />}
       {tab === 'faqs' && <ItemsTab kind="faq" />}
+      {tab === 'verify' && <VerifyTab />}
       {tab === 'instructors' && <InstructorsTab />}
       {tab === 'counseling' && <CounselingTab />}
     </>
@@ -89,6 +92,27 @@ async function ItemsTab({ kind }: { kind: HomeKind }) {
     [kind]
   );
   return <HomeItems kind={kind} initial={rows.map<HomeItem>((r) => ({ ...r, id: Number(r.id), rating: Number(r.rating), sort: Number(r.sort) }))} />;
+}
+
+async function VerifyTab() {
+  const [numbers, reports] = await Promise.all([
+    query<{ id: string; phone: string; team: string; whatsapp: boolean; calls: boolean; active: boolean }>(
+      'SELECT id, phone, team, whatsapp, calls, active FROM official_numbers ORDER BY active DESC, id'
+    ),
+    query<{ id: string; phone: string; note: string; status: ReportRow['status']; created_at: Date | string; count: string }>(
+      `SELECT id, phone, note, status, created_at, count(*) OVER (PARTITION BY phone) AS count
+         FROM number_reports ORDER BY (status = 'new') DESC, created_at DESC LIMIT 200`
+    ),
+  ]);
+  return (
+    <OfficialNumbers
+      numbers={numbers.map((n) => ({ ...n, id: Number(n.id) }))}
+      reports={reports.map((r) => ({
+        id: Number(r.id), phone: r.phone, note: r.note, status: r.status, count: Number(r.count),
+        when: new Date(r.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Karachi' }),
+      }))}
+    />
+  );
 }
 
 async function NumbersTab() {

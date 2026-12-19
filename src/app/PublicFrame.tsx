@@ -89,7 +89,8 @@ export function PublicFooter() {
             <Link href="/#courses" className="block hover:text-white">Courses</Link>
             <Link href="/#teachers" className="block hover:text-white">Instructors</Link>
             <Link href="/counseling" className="block hover:text-white">Counseling</Link>
-            <Link href="/#faqs" className="block hover:text-white">FAQs</Link>
+            <Link href="/faqs" className="block hover:text-white">FAQs</Link>
+            <Link href="/#verify" className="block hover:text-white">Verify a number</Link>
             <Link href="/verify" className="block hover:text-white">Check a certificate</Link>
             <Link href="/signup" className="block hover:text-white">Join LMS</Link>
           </div>
@@ -128,7 +129,7 @@ export function PublicFooter() {
             <span>© {INSTITUTE.name}. All rights reserved.</span>
             <span className="flex gap-4">
               <Link href="/terms" className="hover:text-white">Terms &amp; conditions</Link>
-              <Link href="/#faqs" className="hover:text-white">FAQs</Link>
+              <Link href="/faqs" className="hover:text-white">FAQs</Link>
               <a href={INSTITUTE.site} target="_blank" rel="noopener noreferrer" className="hover:text-white">almidrar.com</a>
             </span>
           </p>
