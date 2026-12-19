@@ -3,10 +3,11 @@ import Link from 'next/link';
 import { query } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { AddUserForm, ActiveToggle, UsersFilter } from './UserControls';
+import { ApprovalButtons } from './ApprovalButtons';
 
 export const metadata = { title: 'Users' };
 
-type U = { id: string; name: string; email: string; phone: string; role: string; active: boolean };
+type U = { id: string; name: string; email: string; phone: string; role: string; active: boolean; approval: string };
 
 async function Content({ searchParams }: PageProps<'/admin/users'>) {
   const me = await requireUser('admin');
@@ -15,11 +16,15 @@ async function Content({ searchParams }: PageProps<'/admin/users'>) {
   const role = ['admin', 'trainer', 'student'].includes(String(sp.role)) ? String(sp.role) : '';
 
   const users = await query<U>(
-    `SELECT id, name, email, phone, role, active FROM users
+    `SELECT id, name, email, phone, role, active, approval FROM users
       WHERE ($1 = '' OR role = $1)
         AND ($2 = '' OR name ILIKE '%' || $2 || '%' OR email ILIKE '%' || $2 || '%' OR phone ILIKE '%' || $2 || '%' OR id::text = $2)
       ORDER BY id DESC LIMIT 200`,
     [role, q]
+  );
+
+  const pending = await query<{ id: string; name: string; email: string; phone: string; created_at: Date | string }>(
+    `SELECT id, name, email, phone, created_at FROM users WHERE approval = 'pending' AND active ORDER BY created_at LIMIT 200`
   );
 
   return (
@@ -28,6 +33,25 @@ async function Content({ searchParams }: PageProps<'/admin/users'>) {
         <h1 className="text-xl font-bold tracking-tight">Users</h1>
         <p className="text-sm text-muted">Admins, trainers and students. Open a name for the profile, enrollments and invoices. Accounts are disabled, never deleted.</p>
       </div>
+      {pending.length > 0 && (
+        <section className="card mb-5 border-amber-300 p-4">
+          <h2 className="text-sm font-bold tracking-tight">New sign-ups waiting for approval · {pending.length}</h2>
+          <p className="text-xs text-muted">They cannot sign in until you approve them. Check the name and number first; approving does not enrol them in any course.</p>
+          <ul className="mt-3 divide-y divide-line">
+            {pending.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm">
+                <span className="min-w-0">
+                  <Link href={`/admin/users/${p.id}`} className="font-semibold hover:text-brand-dark hover:underline">{p.name}</Link>
+                  <span className="block truncate text-xs text-muted">
+                    {p.email} · {p.phone || 'no phone'} · {new Date(p.created_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Karachi' })}
+                  </span>
+                </span>
+                <ApprovalButtons id={Number(p.id)} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
         <div className="card overflow-hidden">
           <UsersFilter q={q} role={role} />
@@ -52,7 +76,13 @@ async function Content({ searchParams }: PageProps<'/admin/users'>) {
                     <td className="px-4 py-2">{u.phone || '—'}</td>
                     <td className="px-4 py-2 capitalize">{u.role}</td>
                     <td className="px-4 py-2">
-                      <ActiveToggle id={Number(u.id)} active={u.active} self={Number(u.id) === me.id} />
+                      {u.approval === 'approved' ? (
+                        <ActiveToggle id={Number(u.id)} active={u.active} self={Number(u.id) === me.id} />
+                      ) : (
+                        <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${u.approval === 'pending' ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-700'}`}>
+                          {u.approval === 'pending' ? 'Waiting' : 'Rejected'}
+                        </span>
+                      )}
                     </td>
                   </tr>
                 ))}

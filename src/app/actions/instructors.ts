@@ -5,7 +5,7 @@ import { audit, query, queryOne } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { IMAGE_KEY, statFile } from '@/lib/storage';
 import { normalizePhone, PHONE_ERROR } from '@/lib/phone';
-import { clientIp, hit, waitText } from '@/lib/rateLimit';
+import { clientIp, hitBoth, waitText } from '@/lib/rateLimit';
 import { COUNSELING_STATUS, COUNSELING_TYPES, type CounselingStatus } from '@/lib/counseling';
 import type { ActionResult } from './courses';
 
@@ -112,7 +112,7 @@ export type CounselState = { ok?: boolean; error?: string } | undefined;
 export async function requestCounseling(_prev: CounselState, form: FormData): Promise<CounselState> {
   if (String(form.get('website') || '')) return { ok: true }; // hidden field: only bots fill it
   const ip = await clientIp();
-  const v = await hit(ip ? 'counselIp' : 'counselAll', ip ?? 'all');
+  const v = await hitBoth('counselIp', 'counselAll', ip);
   if (!v.ok) return { error: `${waitText(v.retryAfter)} You can also message us on WhatsApp.` };
 
   const name = line(form.get('name'), 80);

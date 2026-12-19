@@ -4,6 +4,8 @@ import { normalizePhone, PHONE_ERROR } from '@/lib/phone';
 import { revalidatePath } from 'next/cache';
 import { audit, query, queryOne } from '@/lib/db';
 import { hashPassword, passwordProblem, requireUser, type Role } from '@/lib/auth';
+import { esc, mailConfigured, sendMail } from '@/lib/mail';
+import { siteUrl } from '@/lib/siteUrl';
 
 const ROLES: Role[] = ['admin', 'trainer', 'student'];
 
@@ -137,4 +139,39 @@ export async function enrollUser(
   revalidatePath(`/admin/users/${userId}`);
   revalidatePath('/dashboard');
   return { ok: true, count: ids.length };
+}
+
+/**
+ * Approve or reject an account made on the sign-up page. Approving lets the student sign in
+ * (and emails them when mail is set up); rejecting keeps the record but never lets it in.
+ */
+export async function setApproval(userId: number, decision: 'approved' | 'rejected'): Promise<{ ok: boolean; error?: string }> {
+  const admin = await requireUser('admin');
+  if (!Number.isSafeInteger(userId) || userId <= 0 || !['approved', 'rejected'].includes(decision)) return { ok: false, error: 'Unknown account.' };
+  const row = await queryOne<{ name: string; email: string }>(
+    `UPDATE users SET approval = $2, approved_by = $3, approved_at = now()
+      WHERE id = $1 AND approval <> $2 AND role = 'student' RETURNING name, email`,
+    [userId, decision, admin.id]
+  );
+  if (!row) return { ok: false, error: 'Already done, or not a student account.' };
+  if (decision === 'rejected') await query('DELETE FROM sessions WHERE user_id = $1', [userId]);
+  await audit(admin.id, decision === 'approved' ? 'approve' : 'reject', 'user', userId);
+  if (decision === 'approved' && mailConfigured()) {
+    const link = `${await siteUrl()}/login`;
+    await sendMail(
+      row.email,
+      'Your Al Midrar LMS account is approved',
+      `<div style="font-family:Arial,Helvetica,sans-serif;color:#111827;max-width:520px;margin:auto;padding:16px">
+  <h2 style="margin:0 0 12px;color:#b45309">Welcome to Al Midrar LMS</h2>
+  <p dir="auto">Assalam u alaikum ${esc(row.name)},</p>
+  <p>Your account is approved. Sign in with the email and password you chose.</p>
+  <p><a href="${esc(link)}" style="display:inline-block;background:#d97706;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold">Sign in</a></p>
+  <p style="color:#6b7280;font-size:12px">Al Midrar Institute</p>
+</div>`,
+      `Assalam u alaikum ${row.name},\n\nYour Al Midrar LMS account is approved. Sign in: ${link}\n\nAl Midrar Institute`
+    ).catch(() => {});
+  }
+  revalidatePath('/admin/users');
+  revalidatePath(`/admin/users/${userId}`);
+  return { ok: true };
 }

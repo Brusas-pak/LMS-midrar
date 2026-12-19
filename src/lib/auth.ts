@@ -67,14 +67,14 @@ export async function endSession() {
   jar.delete(SESSION_COOKIE);
 }
 
-/** The signed-in, active user, or null. */
+/** The signed-in, active and approved user, or null. */
 export async function getCurrentUser(): Promise<CurrentUser | null> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
   const row = await queryOne<{ id: string; name: string; email: string; role: Role }>(
     `SELECT u.id, u.name, u.email, u.role
        FROM sessions s JOIN users u ON u.id = s.user_id
-      WHERE s.token_hash = $1 AND s.expires_at > now() AND u.active`,
+      WHERE s.token_hash = $1 AND s.expires_at > now() AND u.active AND u.approval = 'approved'`,
     [hashToken(token)]
   );
   return row ? { ...row, id: Number(row.id) } : null;

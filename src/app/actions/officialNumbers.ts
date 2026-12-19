@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { audit, query, queryOne } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { clientIp, hit, waitText } from '@/lib/rateLimit';
+import { clientIp, hitBoth, waitText } from '@/lib/rateLimit';
 import { normalizePhone } from '@/lib/phone';
 import type { ActionResult } from './courses';
 
@@ -19,8 +19,7 @@ const BAD_NUMBER = 'Write the number with its country code, like +92 300 1234567
  * and only a few checks per visitor, so nobody can sweep through numbers to map the staff.
  */
 export async function checkNumber(raw: string): Promise<CheckResult> {
-  const ip = await clientIp();
-  const v = ip ? await hit('verifyIp', ip) : await hit('verifyAll', 'all');
+  const v = await hitBoth('verifyIp', 'verifyAll', await clientIp());
   if (!v.ok) return { ok: false, error: waitText(v.retryAfter) };
   const phone = normalizePhone(String(raw ?? '').slice(0, 30));
   if (!phone) return { ok: false, error: BAD_NUMBER };
@@ -33,8 +32,7 @@ export async function checkNumber(raw: string): Promise<CheckResult> {
 
 /** Public: report a number that pretends to be Al Midrar. Official numbers cannot be reported this way. */
 export async function reportNumber(raw: string, note: string): Promise<ActionResult> {
-  const ip = await clientIp();
-  const v = ip ? await hit('reportIp', ip) : await hit('verifyAll', 'all');
+  const v = await hitBoth('reportIp', 'reportAll', await clientIp());
   if (!v.ok) return { ok: false, error: waitText(v.retryAfter) };
   const phone = normalizePhone(String(raw ?? '').slice(0, 30));
   if (!phone) return { ok: false, error: BAD_NUMBER };

@@ -14,6 +14,16 @@ CREATE TABLE IF NOT EXISTS users (
   created_at    timestamptz NOT NULL DEFAULT now()
 );
 
+-- Accounts made on the sign-up page wait for the office ('pending'). Accounts that existed before, and
+-- accounts the office adds itself, are 'approved'.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS approval text NOT NULL DEFAULT 'approved';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS approved_by bigint REFERENCES users(id);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS approved_at timestamptz;
+DO $$ BEGIN
+  ALTER TABLE users ADD CONSTRAINT users_approval_chk CHECK (approval IN ('pending', 'approved', 'rejected'));
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+CREATE INDEX IF NOT EXISTS users_pending_idx ON users(created_at) WHERE approval = 'pending';
+
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash text        PRIMARY KEY,
   user_id    bigint      NOT NULL REFERENCES users(id),

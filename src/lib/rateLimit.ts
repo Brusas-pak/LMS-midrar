@@ -15,10 +15,13 @@ export const RULES = {
   // Sign-in: wrong passwords only.
   loginEmail: { limit: 5, windowSec: 600 }, // per email
   loginIp: { limit: 30, windowSec: 600 }, // per IP: stops trying many emails from one place
+  loginEmailDay: { limit: 20, windowSec: 86400 }, // per email per day: many IPs, each trying a little, still stop here
+  loginAll: { limit: 100, windowSec: 600 }, // wrong passwords on the whole site: above this the site is under attack
   setup: { limit: 10, windowSec: 600 }, // first-admin form, per IP
   signup: { limit: 5, windowSec: 3600 }, // new student accounts, per IP
   resetEmail: { limit: 3, windowSec: 3600 }, // reset emails, per address
   resetIp: { limit: 10, windowSec: 3600 }, // reset requests, per IP
+  resetAll: { limit: 100, windowSec: 3600 }, // reset requests on the whole site
   ticketNew: { limit: 5, windowSec: 3600 }, // new support tickets, per user
   ticketReply: { limit: 30, windowSec: 600 }, // ticket replies, per user
   profile: { limit: 20, windowSec: 600 }, // profile and password changes, per user
@@ -26,6 +29,7 @@ export const RULES = {
   verifyIp: { limit: 10, windowSec: 600 }, // official-number checks, per IP: too few to sweep through numbers
   verifyAll: { limit: 300, windowSec: 600 }, // when the IP is unknown: a ceiling for everyone together
   reportIp: { limit: 5, windowSec: 3600 }, // reports of fake numbers, per IP
+  reportAll: { limit: 50, windowSec: 3600 }, // reports on the whole site
   counselAll: { limit: 60, windowSec: 3600 }, // when the IP is unknown: a ceiling for everyone together
   signupAll: { limit: 100, windowSec: 3600 }, // when the IP is unknown: a ceiling for everyone together
   // Exams (students). An exam page saves each pick, so this is generous.
@@ -69,6 +73,28 @@ export async function hit(name: RuleName, id: string | number): Promise<Verdict>
   return { ok: true };
 }
 
+/**
+ * Two brakes at once: per IP, and a ceiling for the whole site. An attacker with a thousand IPs
+ * passes every per-IP limit, but not the site-wide one. The IP brake is checked first, so one noisy
+ * visitor does not use up everybody's share.
+ */
+export async function hitBoth(ipRule: RuleName, allRule: RuleName, ip: string | null): Promise<Verdict> {
+  if (ip) {
+    const v = await hit(ipRule, ip);
+    if (!v.ok) return v;
+  }
+  return hit(allRule, 'all');
+}
+
+/** How many times `name:id` was counted in its current window (0 when none). */
+export async function countOf(name: RuleName, id: string | number): Promise<number> {
+  const row = await queryOne<{ count: number }>(
+    'SELECT count FROM rate_limits WHERE key = $1 AND window_start > now() - make_interval(secs => $2)',
+    [`${name}:${id}`, RULES[name].windowSec]
+  );
+  return row ? Number(row.count) : 0;
+}
+
 /** Looks without counting: is `name:id` already over its limit? (For sign-in, where only failures count.) */
 export async function blocked(name: RuleName, id: string | number): Promise<Verdict> {
   const { limit, windowSec } = RULES[name];
@@ -94,14 +120,17 @@ function sweep() {
 }
 
 /**
- * The visitor's IP, but only when a proxy we run (nginx on the company server) sets it.
- * Set TRUST_PROXY=1 there. Without it the header could be forged, so IP limits are skipped
- * (the per-email and per-user limits still apply).
+ * The visitor's IP, only from a header that cannot be forged:
+ * - on Vercel, which overwrites x-real-ip itself;
+ * - on the company server, when our own nginx sets it (TRUST_PROXY=1).
+ * Anywhere else the header could be faked, so IP limits are skipped (the per-email, per-user and
+ * site-wide limits still apply).
  */
 export async function clientIp(): Promise<string | null> {
-  if (process.env.TRUST_PROXY !== '1') return null;
+  const onVercel = process.env.VERCEL === '1';
+  if (!onVercel && process.env.TRUST_PROXY !== '1') return null;
   const h = await headers();
-  const ip = h.get('x-real-ip') || h.get('x-forwarded-for')?.split(',')[0];
+  const ip = onVercel ? h.get('x-real-ip') || h.get('x-vercel-forwarded-for')?.split(',')[0] : h.get('x-real-ip') || h.get('x-forwarded-for')?.split(',')[0];
   const clean = ip?.trim().slice(0, 64);
   return clean || null;
 }

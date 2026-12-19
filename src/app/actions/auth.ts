@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import { audit, query, queryOne } from '@/lib/db';
 import { esc, mailConfigured, sendMail } from '@/lib/mail';
 import { siteUrl } from '@/lib/siteUrl';
-import { blocked, clientIp, hit, reset, waitText } from '@/lib/rateLimit';
+import { blocked, clientIp, countOf, hit, hitBoth, reset, waitText } from '@/lib/rateLimit';
 import {
   endSession,
   hasAnyAdmin,
@@ -31,22 +31,33 @@ export async function login(_prev: FormState, form: FormData): Promise<FormState
   const password = String(form.get('password') || '');
   if (!email || !password) return { error: 'Enter your email and password.' };
 
-  // Brakes on wrong passwords, kept in the database: per email, and per IP when we sit behind our own proxy.
+  // Brakes on wrong passwords, kept in the database. Per email (also per day), so a thousand IPs trying
+  // one account still stop; per IP; and when the whole site sees a wave of wrong passwords, any IP or
+  // email that already failed waits, while people who type their password right still get in.
   const ip = await clientIp();
-  const stop = (await blocked('loginEmail', email)).ok === false || (ip && (await blocked('loginIp', ip)).ok === false);
-  if (stop) return { error: 'Too many wrong attempts. Wait 10 minutes and try again.' };
+  const tooMany = { error: 'Too many wrong attempts. Wait 10 minutes and try again.' };
+  if ((await blocked('loginEmail', email)).ok === false || (await blocked('loginEmailDay', email)).ok === false) return tooMany;
+  if (ip && (await blocked('loginIp', ip)).ok === false) return tooMany;
+  if ((await blocked('loginAll', 'all')).ok === false) {
+    if ((ip && (await countOf('loginIp', ip)) > 0) || (await countOf('loginEmail', email)) >= 2) return tooMany;
+  }
 
-  const user = await queryOne<{ id: string; role: Role; password_hash: string; active: boolean }>(
-    'SELECT id, role, password_hash, active FROM users WHERE email = $1',
+  const user = await queryOne<{ id: string; role: Role; password_hash: string; active: boolean; approval: string }>(
+    'SELECT id, role, password_hash, active, approval FROM users WHERE email = $1',
     [email]
   );
   const ok = user ? await verifyPassword(password, user.password_hash) : false;
   if (!user || !ok) {
     await hit('loginEmail', email);
+    await hit('loginEmailDay', email);
+    await hit('loginAll', 'all');
     if (ip) await hit('loginIp', ip);
+    await new Promise((r) => setTimeout(r, 700)); // every wrong guess costs time
     return { error: 'Email or password is wrong.' };
   }
   if (!user.active) return { error: 'This account is disabled. Contact Al Midrar support.' };
+  if (user.approval === 'pending') return { error: 'Your account is waiting for the office to approve it. We will let you know on WhatsApp or email.' };
+  if (user.approval !== 'approved') return { error: 'This account was not approved. Please contact Al Midrar on WhatsApp.' };
 
   await reset('loginEmail', email);
   await startSession(Number(user.id));
@@ -93,8 +104,7 @@ export async function setupFirstAdmin(_prev: FormState, form: FormData): Promise
  */
 export async function signup(_prev: FormState, form: FormData): Promise<FormState> {
   if (String(form.get('website') || '')) return { error: 'Please try again.' }; // bots fill every field
-  const ip = await clientIp();
-  const v = ip ? await hit('signup', ip) : await hit('signupAll', 'all');
+  const v = await hitBoth('signup', 'signupAll', await clientIp());
   if (!v.ok) return { error: waitText(v.retryAfter) };
 
   const name = String(form.get('name') || '').trim().replace(/\s+/g, ' ').slice(0, 100);
@@ -110,14 +120,14 @@ export async function signup(_prev: FormState, form: FormData): Promise<FormStat
     return { error: 'An account with this email already exists. Please sign in.' };
   }
   const row = await queryOne<{ id: string }>(
-    `INSERT INTO users (name, email, phone, role, password_hash) VALUES ($1, $2, $3, 'student', $4)
+    `INSERT INTO users (name, email, phone, role, password_hash, approval) VALUES ($1, $2, $3, 'student', $4, 'pending')
      ON CONFLICT (email) DO NOTHING RETURNING id`,
     [name, email, phone, await hashPassword(password)]
   );
   if (!row) return { error: 'An account with this email already exists. Please sign in.' };
   await audit(Number(row.id), 'signup', 'user', Number(row.id), { email });
-  await startSession(Number(row.id));
-  redirect('/dashboard');
+  // No session: the account opens only after the office approves it.
+  redirect('/signup/pending');
 }
 
 export type ResetState = { error?: string; sent?: boolean } | undefined;
@@ -133,10 +143,13 @@ export async function requestReset(_prev: ResetState, form: FormData): Promise<R
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'Email does not look right.' };
   if (!mailConfigured()) return { error: 'Email is not set up yet. Please contact Al Midrar on WhatsApp.' };
   const ip = await clientIp();
-  if (ip && !(await hit('resetIp', ip)).ok) return { error: 'Too many requests. Please wait and try again.' };
+  if (!(await hitBoth('resetIp', 'resetAll', ip)).ok) return { error: 'Too many requests. Please wait and try again.' };
   if (!(await hit('resetEmail', email)).ok) return { sent: true }; // quietly: no flood of mails to one inbox
 
-  const user = await queryOne<{ id: string; name: string; active: boolean }>('SELECT id, name, active FROM users WHERE email = $1', [email]);
+  const user = await queryOne<{ id: string; name: string; active: boolean }>(
+    "SELECT id, name, active FROM users WHERE email = $1 AND approval = 'approved'",
+    [email]
+  );
   if (user?.active) {
     const token = crypto.randomBytes(32).toString('base64url');
     await query(`INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES ($1, $2, now() + interval '30 minutes')`, [
