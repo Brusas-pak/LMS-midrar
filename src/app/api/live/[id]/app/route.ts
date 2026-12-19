@@ -3,13 +3,14 @@ import { hit, tooMany } from '@/lib/rateLimit';
 import { openableActivity } from '@/lib/access';
 import { query } from '@/lib/db';
 import { classStatus, getLiveClass } from '@/lib/live';
+import { claimDevice, cleanDevice } from '@/lib/liveDevice';
 
 /**
  * Opens the class in the Zoom Workplace app. Same rules as joining in the page: students only once
  * the teacher has started. A student's join is counted (time in the app cannot be measured).
  * Staff get our start link, which Zoom opens in the app as host.
  */
-export async function POST(_request: Request, ctx: RouteContext<'/api/live/[id]/app'>) {
+export async function POST(request: Request, ctx: RouteContext<'/api/live/[id]/app'>) {
   const user = await getCurrentUser();
   if (!user) return Response.json({ ok: false, error: 'Sign in first.' }, { status: 401 });
   {
@@ -28,6 +29,11 @@ export async function POST(_request: Request, ctx: RouteContext<'/api/live/[id]/
     const error = state === 'waiting' ? 'The teacher has not started the class yet.' : state === 'upcoming' ? 'The class has not opened yet.' : 'This class has ended.';
     return Response.json({ ok: false, error, status: state }, { status: 403 });
   }
+  const body = (await request.json().catch(() => ({}))) as { device?: unknown; takeover?: unknown };
+  const device = cleanDevice(body.device);
+  if (!device) return Response.json({ ok: false, error: 'Reload the page and try again.' }, { status: 400 });
+  const claim = await claimDevice(user.id, id, device, 'app', body.takeover === true);
+  if (!claim.ok) return Response.json({ ok: false, error: claim.error, busy: !!claim.busy }, { status: 409 });
   // One "joined in the app" row per student per class (a second click does not add another).
   await query(
     `INSERT INTO live_attendance (user_id, activity_id)

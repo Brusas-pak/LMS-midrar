@@ -2,7 +2,8 @@ import { getCurrentUser } from '@/lib/auth';
 import { hit, tooMany } from '@/lib/rateLimit';
 import { openableActivity } from '@/lib/access';
 import { queryOne } from '@/lib/db';
-import { canJoin, classStatus, getLiveClass } from '@/lib/live';
+import { canJoin, classStatus, getLiveClass, markHost } from '@/lib/live';
+import { cleanDevice, keepDevice, releaseDevice } from '@/lib/liveDevice';
 
 /**
  * Live attendance from our own page (works on a free Zoom account; Zoom's own report comes later).
@@ -16,21 +17,30 @@ export async function POST(request: Request, ctx: RouteContext<'/api/live/[id]/a
     const v = await hit('liveAttend', user.id);
     if (!v.ok) return tooMany(v.retryAfter);
   }
-  if (user.role !== 'student') return Response.json({ ok: true });
   const id = Number((await ctx.params).id);
-
-  let body: { op?: unknown; att?: unknown };
+  let body: { op?: unknown; att?: unknown; device?: unknown };
   try {
     body = JSON.parse(await request.text());
   } catch {
     return Response.json({ ok: false }, { status: 400 });
   }
+  if (user.role !== 'student') {
+    // The teacher left the class from the portal: it no longer shows as live (unless Zoom says so).
+    if (body.op === 'hostleave' && (await openableActivity(user, id))) await markHost(id, false);
+    return Response.json({ ok: true });
+  }
+  const device = cleanDevice(body.device);
   const item = await openableActivity(user, id);
   const live = item?.kind === 'live' ? await getLiveClass(id) : null;
   if (!live) return Response.json({ ok: false }, { status: 404 });
   // Time only counts while the class can be joined (its window, or while Zoom says it is still running).
   if (body.op !== 'leave' && !canJoin(await classStatus(live.start_at, live.duration_min, live.zoom_meeting_id, live.zoom_account))) {
     return Response.json({ ok: false, error: 'Class is not open.' }, { status: 403 });
+  }
+
+  if (body.op === 'leave') await releaseDevice(user.id, id, device);
+  else if (!(await keepDevice(user.id, id, device))) {
+    return Response.json({ ok: false, kicked: true, error: 'This class was opened on another device.' }, { status: 409 });
   }
 
   if (body.op === 'join') {

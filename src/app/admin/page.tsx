@@ -131,7 +131,7 @@ async function Overview() {
                   </div>
                   {/* Staff always enter as host: start it, or rejoin after a drop. */}
                   <Link
-                    href={`/learn/${c.batch_id}/live/${c.id}`}
+                    href={`/admin/batches/${c.batch_id}/live/${c.id}`}
                     className={`shrink-0 py-1.5 text-xs ${c.status === 'live' ? 'btn-primary' : 'btn-ghost'}`}
                   >
                     {c.status === 'live' ? 'Rejoin as host' : 'Start as host'}

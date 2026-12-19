@@ -66,7 +66,7 @@ function Row({ item, canEdit, first, last }: { item: Item; canEdit: boolean; fir
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(item.title);
   const { pending, error, run } = useRun();
-  const href = item.kind === 'link' ? item.url! : item.kind === 'live' && item.live ? `/learn/${item.live.batchId}/live/${item.id}` : item.kind === 'exam' ? `/admin/exams/${item.id}` : `/api/files/${item.id}`;
+  const href = item.kind === 'link' ? item.url! : item.kind === 'live' && item.live ? `/admin/batches/${item.live.batchId}/live/${item.id}` : item.kind === 'exam' ? `/admin/exams/${item.id}` : `/api/files/${item.id}`;
 
   return (
     <div className={`group px-4 py-2.5 ${item.visible ? '' : 'bg-paper/60'}`}>

@@ -2,7 +2,21 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Hourglass, Maximize2, MonitorPlay, Video } from 'lucide-react';
+import { Hourglass, Maximize2, MonitorPlay, Smartphone, Video } from 'lucide-react';
+
+/** This browser's random id (same one the Zoom page uses): one device per student per class. */
+function deviceId() {
+  try {
+    let d = localStorage.getItem('lms.device') || '';
+    if (!/^[A-Za-z0-9-]{8,64}$/.test(d)) {
+      d = crypto.randomUUID();
+      localStorage.setItem('lms.device', d);
+    }
+    return d;
+  } catch {
+    return '';
+  }
+}
 
 /**
  * The Zoom client runs in its own frame (/zoom/meeting.html): it needs React 18 and its own page styles,
@@ -17,13 +31,23 @@ export function LiveFrame({ activityId, backHref, mustWait }: { activityId: numb
   const [inPage, setInPage] = useState(false);
   const [appMsg, setAppMsg] = useState('');
   const tried = useRef(false);
+  // 'busy': open on another device; 'kicked': another device took it over. takeover asks to move it here.
+  const [device, setDevice] = useState<'' | 'busy' | 'kicked'>('');
+  const [takeover, setTakeover] = useState(false);
+  const [frameKey, setFrameKey] = useState(0);
 
-  const openApp = async () => {
+  const openApp = async (move = false) => {
     setAppMsg('');
     try {
-      const r = await fetch(`/api/live/${activityId}/app`, { method: 'POST' });
+      const r = await fetch(`/api/live/${activityId}/app`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ device: deviceId(), takeover: move }),
+      });
       const d = await r.json();
+      if (d.busy) return setDevice('busy');
       if (!d.ok) return setAppMsg(d.error || 'Could not open the class.');
+      setDevice('');
       if (d.url.startsWith('zoommtg://') || d.url.startsWith('/api/live/')) window.location.href = d.url;
     } catch {
       setAppMsg('Connection problem. Try again.');
@@ -34,7 +58,7 @@ export function LiveFrame({ activityId, backHref, mustWait }: { activityId: numb
   useEffect(() => {
     if (waiting || inPage || tried.current) return;
     tried.current = true;
-    const t = setTimeout(openApp, 300);
+    const t = setTimeout(() => openApp(), 300);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [waiting, inPage]);
@@ -63,6 +87,8 @@ export function LiveFrame({ activityId, backHref, mustWait }: { activityId: numb
     const onMsg = (e: MessageEvent) => {
       if (e.origin !== location.origin || e.data?.source !== 'lms-zoom') return;
       if (e.data.type === 'left') setLeft(true);
+      if (e.data.type === 'busy') setDevice('busy');
+      if (e.data.type === 'kicked') setDevice('kicked');
     };
     window.addEventListener('message', onMsg);
     return () => window.removeEventListener('message', onMsg);
@@ -80,6 +106,35 @@ export function LiveFrame({ activityId, backHref, mustWait }: { activityId: numb
     );
   }
 
+  if (device) {
+    return (
+      <div className="card flex flex-col items-center gap-3 px-6 py-12 text-center">
+        <span className="grid h-14 w-14 place-items-center rounded-full bg-amber-50 text-amber-600">
+          <Smartphone size={26} />
+        </span>
+        <p className="font-semibold">{device === 'kicked' ? 'This class was opened on another device.' : 'This class is already open on another device.'}</p>
+        <p className="max-w-md text-sm text-muted">
+          You can be in a class on one device only. To continue here, move the class to this device (the other one is closed from the portal; a Zoom app there must be closed by hand).
+        </p>
+        <button
+          type="button"
+          className="btn-primary"
+          onClick={() => {
+            setDevice('');
+            if (inPage) {
+              setTakeover(true);
+              setLeft(false);
+              setFrameKey((k) => k + 1);
+            } else openApp(true);
+          }}
+        >
+          <Smartphone size={16} /> Use this device
+        </button>
+        {appMsg && <p className="text-sm text-red-600">{appMsg}</p>}
+      </div>
+    );
+  }
+
   if (!inPage) {
     return (
       <div className="card flex flex-col items-center gap-3 px-6 py-12 text-center">
@@ -89,7 +144,7 @@ export function LiveFrame({ activityId, backHref, mustWait }: { activityId: numb
         <p className="font-semibold">Opening the class in the Zoom Workplace app…</p>
         <p className="max-w-md text-sm text-muted">If your browser asks, choose &ldquo;Open Zoom Meetings&rdquo;. No Zoom app on this device? Join right here in the browser.</p>
         <div className="mt-1 flex flex-wrap justify-center gap-2">
-          <button type="button" className="btn-primary" onClick={openApp}>
+          <button type="button" className="btn-primary" onClick={() => openApp()}>
             <Video size={16} /> Open Zoom app
           </button>
           <button type="button" className="btn-ghost" onClick={() => setInPage(true)}>
@@ -120,7 +175,8 @@ export function LiveFrame({ activityId, backHref, mustWait }: { activityId: numb
   return (
     <div ref={box} className="relative overflow-hidden rounded-2xl bg-[#1f1f1f]">
       <iframe
-        src={`/zoom/meeting.html?a=${activityId}`}
+        key={frameKey}
+        src={`/zoom/meeting.html?a=${activityId}${takeover ? '&t=1' : ''}`}
         title="Live class"
         allow="camera; microphone; display-capture; fullscreen; autoplay; clipboard-write"
         allowFullScreen

@@ -1,5 +1,5 @@
 import 'server-only';
-import { queryOne } from '@/lib/db';
+import { query, queryOne } from '@/lib/db';
 import { getMeeting, zoomConfigured } from '@/lib/zoom';
 
 export type LiveClass = { zoom_meeting_id: string; zoom_passcode: string; start_at: Date | string; duration_min: number; zoom_account: number | null };
@@ -25,13 +25,41 @@ function mayBeOnAir(startAt: Date | string, durationMin: number, now = Date.now(
 const g = globalThis as unknown as { __zoomStatus?: Map<string, { started: boolean; at: number }> };
 const statusCache = (g.__zoomStatus ??= new Map());
 
-/** Zoom's own word on whether the meeting has started (teacher is in). Cached 30 s per meeting. */
+/** Forget the cached answer (the teacher just started or left from the portal). */
+export function forgetStatus(meetingId: string) {
+  statusCache.delete(meetingId);
+}
+
+/** Staff opened the class as host from the portal (or the Zoom app via our start link). */
+export async function markHost(activityId: number, on: boolean) {
+  const r = await queryOne<{ zoom_meeting_id: string }>(
+    on
+      ? 'UPDATE live_classes SET host_started_at = now(), host_left_at = NULL WHERE activity_id = $1 RETURNING zoom_meeting_id'
+      : 'UPDATE live_classes SET host_left_at = now() WHERE activity_id = $1 AND host_started_at IS NOT NULL RETURNING zoom_meeting_id',
+    [activityId]
+  );
+  if (r) forgetStatus(r.zoom_meeting_id);
+}
+
+/**
+ * Has the teacher started? Zoom's meeting status can lag behind, so our own signal counts too: the
+ * teacher started from the portal and has not left from it (until 30 minutes after the planned end).
+ * Cached 20 s per meeting.
+ */
 async function zoomStarted(meetingId: string, account: number | null): Promise<boolean> {
   const hit = statusCache.get(meetingId);
-  if (hit && Date.now() - hit.at < 30_000) return hit.started;
+  if (hit && Date.now() - hit.at < 20_000) return hit.started;
   let started = false;
+  const ours = await query<{ on: boolean }>(
+    `SELECT (host_started_at > now() - interval '6 hours'
+             AND (host_left_at IS NULL OR host_left_at < host_started_at)
+             AND now() < start_at + (duration_min + 30) * interval '1 minute') AS on
+       FROM live_classes WHERE zoom_meeting_id = $1`,
+    [meetingId]
+  );
+  started = ours.some((r) => r.on);
   try {
-    started = zoomConfigured() && (await getMeeting(meetingId, account)).status === 'started';
+    if (!started) started = zoomConfigured() && (await getMeeting(meetingId, account)).status === 'started';
   } catch (e) {
     console.error(e);
   }

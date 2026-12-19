@@ -59,7 +59,7 @@ async function accessToken(account: ZoomAccount): Promise<string> {
   return fresh.value;
 }
 
-async function api<T>(method: string, path: string, body?: unknown, account: ZoomAccount = null): Promise<T> {
+async function api<T>(method: string, path: string, body?: unknown, account: ZoomAccount = null, retried = false): Promise<T> {
   const res = await fetch(`https://api.zoom.us/v2${path}`, {
     method,
     headers: { Authorization: `Bearer ${await accessToken(account)}`, 'Content-Type': 'application/json' },
@@ -68,6 +68,11 @@ async function api<T>(method: string, path: string, body?: unknown, account: Zoo
   });
   if (res.status === 204) return {} as T;
   const j = (await res.json().catch(() => ({}))) as T & { message?: string };
+  // A scope added in Zoom only shows up in a fresh token: get one and try once more.
+  if (!res.ok && !retried && /scopes/i.test(String(j.message ?? ''))) {
+    tokens.delete(String(account ?? 'main'));
+    return api<T>(method, path, body, account, true);
+  }
   if (!res.ok) throw Object.assign(new Error(`Zoom ${method} ${path} failed (${res.status}) ${j.message ?? ''}`.trim()), { status: res.status });
   return j;
 }

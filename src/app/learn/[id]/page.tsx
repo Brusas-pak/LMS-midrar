@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { Activity, Award, CheckCircle2, ChevronLeft, ClipboardCheck, Download, ExternalLink, FileText, PlayCircle, Video } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
 import { openableBatch } from '@/lib/access';
@@ -46,6 +46,8 @@ type TabKey = (typeof TABS)[number]['key'];
 async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
   const user = await requireUser();
   const id = Number((await params).id);
+  // Staff see a batch in the staff panel (the student view here is for students).
+  if (user.role !== 'student' && Number.isInteger(id)) redirect(`/admin/batches/${id}`);
   const batch = await openableBatch(user, id);
   if (!batch) notFound();
   const sp = await searchParams;

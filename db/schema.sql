@@ -590,6 +590,24 @@ ALTER TABLE live_classes ADD COLUMN IF NOT EXISTS cloud_recording boolean NOT NU
 ALTER TABLE live_classes ADD COLUMN IF NOT EXISTS recording_activity_id bigint REFERENCES activities(id);
 ALTER TABLE live_classes ADD COLUMN IF NOT EXISTS zoom_deleted boolean NOT NULL DEFAULT false;
 
+-- Our own signal that the teacher is in the class (Zoom's meeting status can lag): set when staff start
+-- from the portal, cleared when they leave from the portal.
+ALTER TABLE live_classes ADD COLUMN IF NOT EXISTS host_started_at timestamptz;
+ALTER TABLE live_classes ADD COLUMN IF NOT EXISTS host_left_at timestamptz;
+
+-- One device per student per live class. via 'page' stays held while the page pings (75 s);
+-- via 'app' (Zoom app, cannot be watched) is held for 4 hours. Switching device is limited.
+CREATE TABLE IF NOT EXISTS live_devices (
+  user_id     bigint      NOT NULL REFERENCES users(id),
+  activity_id bigint      NOT NULL REFERENCES activities(id),
+  device      text        NOT NULL CHECK (length(device) BETWEEN 8 AND 64),
+  via         text        NOT NULL CHECK (via IN ('page', 'app')),
+  updated_at  timestamptz NOT NULL DEFAULT now(),
+  switches    integer     NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, activity_id)
+);
+CREATE OR REPLACE TRIGGER live_devices_no_delete BEFORE DELETE ON live_devices FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+
 -- Simple settings the office can change (one row per setting).
 CREATE TABLE IF NOT EXISTS app_settings (
   key        text PRIMARY KEY,

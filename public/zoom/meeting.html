@@ -31,32 +31,57 @@
   <div id="wm"></div>
   <script>
   (function () {
-    var id = Number(new URLSearchParams(location.search).get('a'));
+    var qs = new URLSearchParams(location.search);
+    var id = Number(qs.get('a'));
+    var takeover = qs.get('t') === '1';
+    // This browser's own random id: a student may be in a class on one device only.
+    var device = '';
+    try {
+      device = localStorage.getItem('lms.device') || '';
+      if (!/^[A-Za-z0-9-]{8,64}$/.test(device)) { device = crypto.randomUUID(); localStorage.setItem('lms.device', device); }
+    } catch (e) { device = 'nostore-' + Math.random().toString(36).slice(2, 12); }
+    var isHost = false;
     var msg = document.getElementById('msg');
     var wm = document.getElementById('wm');
     var att = null, timer = null;
     function say(t) { msg.textContent = t; msg.className = ''; }
     function tell(type) { try { parent.postMessage({ source: 'lms-zoom', type: type }, location.origin); } catch (e) {} }
     function attend(op, beacon) {
-      var body = JSON.stringify({ op: op, att: att });
+      var body = JSON.stringify({ op: op, att: att, device: device });
       var url = '/api/live/' + id + '/attend';
       if (beacon && navigator.sendBeacon) return navigator.sendBeacon(url, new Blob([body], { type: 'text/plain' }));
       return fetch(url, { method: 'POST', body: body, headers: { 'Content-Type': 'application/json' }, keepalive: true })
-        .then(function (r) { return r.json(); });
+        .then(function (r) { return r.json(); })
+        .then(function (r) {
+          // Another device took this class over: leave here.
+          if (r && r.kicked) {
+            if (timer) clearInterval(timer);
+            timer = null; att = null;
+            try { ZoomMtg.leaveMeeting({}); } catch (e) {}
+            tell('kicked');
+          }
+          return r;
+        });
     }
     function leave() {
       if (timer) clearInterval(timer);
       timer = null;
       if (att) attend('leave', true);
+      if (isHost) attend('hostleave', true);
       att = null;
     }
     if (!id) return say('Class not found.');
     if (typeof ZoomMtg === 'undefined') return say('Zoom could not load. Check the internet and reload the page.');
 
-    fetch('/api/live/' + id + '/join', { method: 'POST', credentials: 'same-origin' })
+    fetch('/api/live/' + id + '/join', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ device: device, takeover: takeover })
+    })
       .then(function (r) { return r.json(); })
       .then(function (c) {
-        if (!c.ok) return say(c.error || 'You cannot join this class.');
+        if (!c.ok) { if (c.busy) tell('busy'); return say(c.error || 'You cannot join this class.'); }
+        isHost = !!c.host;
         if (!c.host) document.body.classList.add('student');
         ZoomMtg.preLoadWasm();
         ZoomMtg.prepareWebSDK();

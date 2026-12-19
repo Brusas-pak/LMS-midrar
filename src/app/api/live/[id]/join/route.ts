@@ -1,11 +1,12 @@
 import { getCurrentUser } from '@/lib/auth';
 import { hit, tooMany } from '@/lib/rateLimit';
 import { openableActivity } from '@/lib/access';
-import { classStatus, getLiveClass } from '@/lib/live';
+import { classStatus, getLiveClass, markHost } from '@/lib/live';
+import { claimDevice, cleanDevice } from '@/lib/liveDevice';
 import { hostZak, sdkSignature, zoomConfigured } from '@/lib/zoom';
 
 /** Everything the in-page Zoom client needs to join, for a user allowed to open this class now. */
-export async function POST(_request: Request, ctx: RouteContext<'/api/live/[id]/join'>) {
+export async function POST(request: Request, ctx: RouteContext<'/api/live/[id]/join'>) {
   const user = await getCurrentUser();
   if (!user) return Response.json({ ok: false, error: 'Sign in first.' }, { status: 401 });
   {
@@ -29,6 +30,15 @@ export async function POST(_request: Request, ctx: RouteContext<'/api/live/[id]/
     return Response.json({ ok: false, error, status: state }, { status: 403 });
   }
 
+  // One device per student per class.
+  if (user.role === 'student') {
+    const body = (await request.json().catch(() => ({}))) as { device?: unknown; takeover?: unknown };
+    const device = cleanDevice(body.device);
+    if (!device) return Response.json({ ok: false, error: 'Reload the page and try again.' }, { status: 400 });
+    const claim = await claimDevice(user.id, id, device, 'page', body.takeover === true);
+    if (!claim.ok) return Response.json({ ok: false, error: claim.error, busy: !!claim.busy }, { status: 409 });
+  }
+
   // Admin / trainer start the class as host from our page (needs the Zoom host key). Students are participants.
   let zak = '';
   if (user.role !== 'student') {
@@ -41,6 +51,7 @@ export async function POST(_request: Request, ctx: RouteContext<'/api/live/[id]/
         { status: 502 }
       );
     }
+    await markHost(id, true);
   }
 
   return Response.json(
