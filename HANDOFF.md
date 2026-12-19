@@ -98,20 +98,16 @@ Then run `npm install`.
     - Deleting a live class archives it and deletes the meeting in Zoom. The S2S app "LMS Server" now has the scope `meeting:delete:meeting:admin` (added 2026-12-19) and already had `cloud_recording:read:list_recording_files:admin`.
 12. **Content tools:** drag to reorder qualifications, courses, batches, subjects, sections and items (`src/components/Sortable.tsx`, `src/app/actions/arrange.ts`); copy a whole section and paste it into any batch (files are shared, exams come hidden, live classes are left out).
 
-## Waiting to be tested (commit ddef016, local only, not pushed or deployed)
-
-The computer ran out of memory on 2026-12-19, so these are written but not tested:
-
-- One device per student per class: the first device holds the class; another device gets "Use this device" (at most 3 moves per class); a class open in the portal on the old device closes itself within 30 s. A Zoom app on the old device cannot be closed by us. Table `live_devices`, `src/lib/liveDevice.ts`.
-- Staff open live classes inside the staff panel (`/admin/batches/[id]/live/[aid]`) and are sent there from student pages, so leaving a class brings them back to the batch.
-- LIVE NOW also shows from our own signal (teacher started from the portal and has not left), because Zoom's meeting status lags.
-- Zoom calls get a fresh token once when Zoom says a scope is missing.
-
-To do: `BUILD_CPUS=1 npm run build`, test two devices on one class, the takeover, staff leaving a class, and deleting the local test class "Delete test class" (batch 1) so it is also deleted in Zoom. Then push and deploy.
+13. **Live classes, one device and staff view** (tested 2026-12-19 after a PC restart):
+    - One device per student per class: the first device holds the class; another device sees "This class is already open on another device" with "Use this device" (at most 3 moves per class, then "ask the office"). A class open in the portal on the old device closes itself within 30 s; closing the page frees the class at once. A Zoom app on the old device cannot be closed by us (that needs Zoom registration, a paid plan). Table `live_devices`, `src/lib/liveDevice.ts`.
+    - Staff open live classes inside the staff panel (`/admin/batches/[id]/live/[aid]`), and are sent from student pages (`/learn/...`) to the staff ones, so leaving a class brings them back to the batch.
+    - LIVE NOW also shows from our own signal (teacher started from the portal and has not left), because Zoom's meeting status lags. Columns `live_classes.host_started_at` / `host_left_at`.
+    - Deleting a live class deletes the meeting in Zoom too (tested with the new scope).
+    - Zoom calls get a fresh token once when Zoom says a scope is missing.
 
 ## Next steps (in order)
 
-0. Finish "Waiting to be tested" above. Queued after it: blogs, services pages; the owner has more items.
+0. Queued: blogs, services pages; the owner has more items.
 1. Install LibreTranslate on drive F only (`F:\libretranslate`, a Python 3.11 venv, with the pip cache, TMP and the Argos models also on F), then test Urdu ⇄ English. The first install attempt was stopped halfway.
 2. Vercel demo is live at https://almidrar-lms.vercel.app (project `almidrar-lms`, own free Supabase project, private bucket `lms`). Keys for it sit in the gitignored `.env.demo.local` (including `SETUP_CODE` for the first admin at /setup). Redeploy with `npx vercel --prod --yes` (commits must be authored by Brusas-pak or the deploy is blocked); `.vercelignore` uploads only src, public, db and config.
 3. Test result emails with the institute's Gmail App Password (SMTP_USER / SMTP_PASS in .env.local).

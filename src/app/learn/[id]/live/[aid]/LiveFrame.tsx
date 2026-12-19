@@ -57,8 +57,11 @@ export function LiveFrame({ activityId, backHref, mustWait }: { activityId: numb
   // Once the class can be joined, try the app by itself one time.
   useEffect(() => {
     if (waiting || inPage || tried.current) return;
-    tried.current = true;
-    const t = setTimeout(() => openApp(), 300);
+    // Marked inside the timer: if React runs this effect again, the cleared timer is simply set again.
+    const t = setTimeout(() => {
+      tried.current = true;
+      openApp();
+    }, 300);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [waiting, inPage]);
