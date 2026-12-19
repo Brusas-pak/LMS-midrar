@@ -1,5 +1,6 @@
 'use client';
 
+import { formatPrice } from '@/lib/price';
 import { initialsOf } from '@/lib/initials';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -113,7 +114,7 @@ export function HomeCourses({ batches }: { batches: PublicBatch[] }) {
                   </div>
                 )}
                 <div className="mt-auto flex items-center justify-between gap-2 pt-4">
-                  <span className="font-bold tracking-tight">{b.price || <span className="text-sm font-medium text-muted">{b.delivery === 'live' ? 'Live classes' : 'Recorded'}</span>}</span>
+                  <span className="font-bold tracking-tight">{formatPrice(b.price) || <span className="text-sm font-medium text-muted">{b.delivery === 'live' ? 'Live classes' : 'Recorded'}</span>}</span>
                   <Link href={`/courses/${b.id}`} className="btn-primary rounded-full px-4 py-1.5">
                     View course
                   </Link>

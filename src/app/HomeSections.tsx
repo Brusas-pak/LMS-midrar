@@ -43,7 +43,18 @@ export type ScheduleItem = { id: number; course: string; batch: string; start: s
 /** "Admissions open": the next batch with a countdown, and the schedule with All / Upcoming / Ongoing. */
 export function Admissions({ items }: { items: ScheduleItem[] }) {
   const [tab, setTab] = useState<'all' | 'upcoming' | 'ongoing'>('all');
-  const next = items.find((i) => i.upcoming && i.start);
+  // Worked out after load so it is right for the visitor's clock (the page itself may be cached).
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    tick();
+    const t = setInterval(tick, 60000);
+    return () => clearInterval(t);
+  }, []);
+  const future = (i: ScheduleItem) => !!i.start && now !== null && Date.parse(i.start) > now;
+  // The card: a coming-soon batch with a date still ahead (a countdown), else any coming-soon batch (no countdown).
+  const next = items.find((i) => i.upcoming && future(i)) ?? items.find((i) => i.upcoming);
+  const countdown = next ? future(next) : false;
   const shown = items.filter((i) => tab === 'all' || (tab === 'upcoming') === i.upcoming);
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
@@ -52,13 +63,21 @@ export function Admissions({ items }: { items: ScheduleItem[] }) {
           <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-brand/40 blur-3xl" />
           <p className="relative flex flex-wrap gap-2 text-xs font-bold uppercase tracking-wider">
             <span className="rounded-full bg-amber-300 px-3 py-1 text-night">★ New course</span>
-            <span className="rounded-full bg-white/15 px-3 py-1">Starts {next.startLabel}</span>
+            {countdown ? <span className="rounded-full bg-white/15 px-3 py-1">Starts {next.startLabel}</span> : <span className="rounded-full bg-white/15 px-3 py-1">Admissions open</span>}
           </p>
           <h3 className="relative mt-4 text-3xl font-extrabold tracking-tight">{next.course}</h3>
           <p className="relative text-white/70">{next.batch}</p>
           {next.facts && <p className="relative mt-3 text-sm text-white/85">{next.facts}</p>}
-          <p className="relative mt-6 text-xs font-bold uppercase tracking-[0.2em] text-white/60">Classes start in</p>
-          <Countdown to={next.start!} />
+          {countdown ? (
+            <>
+              <p className="relative mt-6 text-xs font-bold uppercase tracking-[0.2em] text-white/60">Classes start in</p>
+              <Countdown to={next.start!} />
+            </>
+          ) : (
+            <p className="relative mt-6 rounded-xl bg-white/10 px-4 py-3 text-sm text-white/85">
+              New batch starting soon. Enroll now to reserve your seat; we will share the start date with you.
+            </p>
+          )}
           <div className="relative mt-6 flex flex-wrap items-center gap-4">
             {next.price && <span className="text-3xl font-extrabold">{next.price}</span>}
             <Link href={`/courses/${next.id}`} className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-3 font-bold transition hover:-translate-y-0.5 hover:bg-brand-dark">
@@ -83,13 +102,14 @@ export function Admissions({ items }: { items: ScheduleItem[] }) {
         </div>
         <ul className="mt-4 divide-y divide-line">
           {shown.map((i) => {
-            const d = i.start ? new Date(i.start) : null;
+            const d = i.start ? i.start.slice(0, 10).split('-').map(Number) : null; // [y, m, d] as the office set it
+            const soon = i.upcoming && !future(i);
             return (
               <li key={i.id}>
                 <Link href={`/courses/${i.id}`} className="group flex items-center gap-4 py-3">
                   <span className={`grid h-14 w-14 shrink-0 place-items-center rounded-xl text-center leading-none ${i.upcoming ? 'bg-brand-soft text-brand-dark' : 'bg-emerald-50 text-emerald-700'}`}>
                     {i.upcoming && d ? (
-                      <span><span className="block text-xl font-extrabold">{d.getUTCDate()}</span><span className="text-[10px] font-bold uppercase">{d.toLocaleString('en', { month: 'short', timeZone: 'UTC' })}</span></span>
+                      <span><span className="block text-xl font-extrabold">{d[2]}</span><span className="text-[10px] font-bold uppercase">{MONTHS[d[1] - 1]}</span></span>
                     ) : (
                       <span className="text-[10px] font-extrabold uppercase"><Radio size={16} className="mx-auto mb-0.5" />Live</span>
                     )}
@@ -100,7 +120,7 @@ export function Admissions({ items }: { items: ScheduleItem[] }) {
                   </span>
                   <span className="shrink-0 text-right">
                     {i.price && <span className="block font-bold">{i.price}</span>}
-                    <span className={`text-[11px] font-semibold ${i.upcoming ? 'text-brand-dark' : 'text-emerald-700'}`}>{i.upcoming ? <DaysLeft to={i.start} /> : 'In progress'}</span>
+                    <span className={`text-[11px] font-semibold ${i.upcoming ? 'text-brand-dark' : 'text-emerald-700'}`}>{!i.upcoming ? 'In progress' : soon ? 'Admissions open' : <DaysLeft to={i.start} />}</span>
                   </span>
                 </Link>
               </li>
@@ -112,6 +132,8 @@ export function Admissions({ items }: { items: ScheduleItem[] }) {
     </div>
   );
 }
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** "37 days left" until a batch starts; worked out in the browser so it is right for the visitor's day. */
 function DaysLeft({ to }: { to: string | null }) {
@@ -143,7 +165,6 @@ function Countdown({ to }: { to: string }) {
     ['Mins', Math.floor(left / 60000) % 60],
     ['Secs', Math.floor(left / 1000) % 60],
   ] as const;
-  if (now !== null && left === 0) return <p className="relative mt-2 rounded-xl bg-white/10 py-3 text-center font-bold">Classes have started</p>;
   return (
     <div className="relative mt-2 grid grid-cols-4 gap-2" aria-label="Time until classes start">
       {parts.map(([k, v]) => (
@@ -187,14 +208,14 @@ export function VideoCard({ id, title }: { id: string; title: string }) {
 }
 
 /** A learner's review, cut to a few lines with "Read more". */
-export function ReviewText({ text }: { text: string }) {
+export function ReviewText({ text, dark = false }: { text: string; dark?: boolean }) {
   const [open, setOpen] = useState(false);
   const long = text.length > 260;
   return (
     <>
-      <p className={`whitespace-pre-line text-sm leading-relaxed text-muted ${open || !long ? '' : 'line-clamp-6'}`}>{text}</p>
+      <p className={`whitespace-pre-line text-sm leading-relaxed ${dark ? 'text-white/85' : 'text-muted'} ${open || !long ? '' : 'line-clamp-6'}`}>{text}</p>
       {long && (
-        <button type="button" onClick={() => setOpen(!open)} className="mt-2 text-sm font-semibold text-brand-dark hover:underline">
+        <button type="button" onClick={() => setOpen(!open)} className={`mt-2 text-sm font-semibold hover:underline ${dark ? 'text-brand' : 'text-brand-dark'}`}>
           {open ? 'Show less' : 'Read more'}
         </button>
       )}
@@ -208,7 +229,7 @@ export function ReviewVideo({ id, name }: { id: number; name: string }) {
   return (
     <div className="relative -mx-6 -mt-6 mb-4 aspect-video overflow-hidden rounded-t-2xl bg-night">
       {play ? (
-        <video src={`/api/review-video/${id}`} controls autoPlay playsInline className="absolute inset-0 h-full w-full object-contain" />
+        <video src={`/api/review-video/${id}`} controls autoPlay playsInline data-playing className="absolute inset-0 h-full w-full object-contain" />
       ) : (
         <button type="button" onClick={() => setPlay(true)} className="group absolute inset-0" aria-label={`Play ${name}'s video review`}>
           <video src={`/api/review-video/${id}#t=0.5`} preload="metadata" muted playsInline className="h-full w-full object-cover opacity-80" aria-hidden />
@@ -217,6 +238,72 @@ export function ReviewVideo({ id, name }: { id: number; name: string }) {
           </span>
           <span className="absolute bottom-3 left-3 rounded-full bg-black/60 px-2.5 py-1 text-xs font-semibold text-white">Video review</span>
         </button>
+      )}
+    </div>
+  );
+}
+
+/** Testimonials that slide by themselves (like almidrar.com), can be swiped, and stop while a visitor is reading or watching. */
+export function TestimonialSlider({ children, every = 5000 }: { children: React.ReactNode[]; every?: number }) {
+  const track = useRef<HTMLUListElement>(null);
+  const [page, setPage] = useState(0);
+  const [pages, setPages] = useState(1);
+  const [hold, setHold] = useState(false);
+  const holdUntil = useRef(0); // after a swipe, wait a little before sliding again
+  const measure = () => {
+    const el = track.current;
+    if (!el) return;
+    const n = Math.max(1, Math.round(el.scrollWidth / el.clientWidth));
+    setPages(n);
+    setPage(Math.min(n - 1, Math.round(el.scrollLeft / el.clientWidth)));
+  };
+  const go = (i: number) => {
+    const el = track.current;
+    if (el) el.scrollTo({ left: i * el.clientWidth, behavior: 'smooth' });
+  };
+
+  useEffect(() => {
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [children.length]);
+
+  useEffect(() => {
+    if (hold || pages < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const t = setInterval(() => {
+      const el = track.current;
+      if (!el || Date.now() < holdUntil.current || el.querySelector('video[data-playing]')) return; // swiping, or watching a video review
+      const at = Math.round(el.scrollLeft / el.clientWidth);
+      go(at + 1 >= pages ? 0 : at + 1);
+    }, every);
+    return () => clearInterval(t);
+  }, [hold, pages, every]);
+
+  return (
+    <div
+      data-paused={hold || undefined}
+      onMouseEnter={() => setHold(true)}
+      onMouseLeave={() => setHold(false)}
+      onTouchStart={() => (holdUntil.current = Date.now() + 10000)}
+      onFocusCapture={() => setHold(true)}
+      onBlurCapture={() => setHold(false)}
+    >
+      <ul ref={track} onScroll={measure} className="flex snap-x snap-mandatory gap-5 overflow-x-auto scroll-smooth pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {children}
+      </ul>
+      {pages > 1 && (
+        <div className="mt-6 flex justify-center gap-2.5">
+          {Array.from({ length: pages }, (_, i) => (
+            <button
+              key={i}
+              type="button"
+              aria-label={`Show testimonials ${i + 1}`}
+              aria-current={i === page}
+              onClick={() => go(i)}
+              className={`h-3 rounded-full border-2 border-white transition-all ${i === page ? 'w-7 bg-white' : 'w-3 bg-transparent'}`}
+            />
+          ))}
+        </div>
       )}
     </div>
   );

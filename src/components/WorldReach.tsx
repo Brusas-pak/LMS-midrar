@@ -1,5 +1,5 @@
 import { query } from '@/lib/db';
-import { studentsByCountry } from '@/lib/worldStudents';
+import { reachArcs, studentsByCountry } from '@/lib/worldStudents';
 import { CountUp } from '@/app/HomeSections';
 
 /** Where our students learn from: a dotted world map with a glowing pin per country,
@@ -10,6 +10,10 @@ export async function WorldReach() {
     query<{ label: string; value: string; suffix: string }>('SELECT label, value, suffix FROM home_stats WHERE visible ORDER BY sort, key'),
   ]);
   const top = pins[0]?.count ?? 1;
+  const { home, arcs } = reachArcs(pins);
+  // Map is 125 × 52: arcs are drawn in that space so they keep their shape at every width.
+  const X = (p: number) => (p * 125) / 100;
+  const Y = (p: number) => (p * 52) / 100;
 
   return (
     <div className="space-y-6">
@@ -17,6 +21,34 @@ export async function WorldReach() {
       <div className="relative aspect-[125/52] w-full">
         {/* eslint-disable-next-line @next/next/no-img-element -- a static SVG, nothing to optimise */}
         <img src="/world-dots.svg" alt="" className="absolute inset-0 h-full w-full opacity-25" />
+        {/* A soft light sweeping across the dots */}
+        <span className="map-sweep pointer-events-none absolute inset-0" aria-hidden />
+        {/* Arcs from Karachi that draw themselves, carry a light along, fade and start again */}
+        <svg viewBox="0 0 125 52" className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" aria-hidden>
+          <defs>
+            <linearGradient id="arc-fade" x1="0" x2="1" y1="0" y2="0">
+              <stop offset="0" stopColor="#f48a33" stopOpacity="0.15" />
+              <stop offset="0.5" stopColor="#f7a866" stopOpacity="0.95" />
+              <stop offset="1" stopColor="#f48a33" stopOpacity="0.15" />
+            </linearGradient>
+          </defs>
+          {arcs.map((a, i) => {
+            const x1 = X(home.x), y1 = Y(home.y), x2 = X(a.x), y2 = Y(a.y);
+            const lift = Math.min(18, Math.hypot(x2 - x1, y2 - y1) * 0.35);
+            const d = `M${x1.toFixed(2)},${y1.toFixed(2)} Q${((x1 + x2) / 2).toFixed(2)},${(Math.min(y1, y2) - lift).toFixed(2)} ${x2.toFixed(2)},${y2.toFixed(2)}`;
+            const delay = `${((i * 0.55) % 6).toFixed(2)}s`;
+            return (
+              <g key={a.name}>
+                <path d={d} pathLength={1} fill="none" stroke="url(#arc-fade)" strokeWidth={0.28} strokeLinecap="round" className="map-arc" style={{ animationDelay: delay }} />
+                <circle r={0.55} fill="#fff" className="map-arc-dot" style={{ animationDelay: delay }}>
+                  <animateMotion dur="6s" begin={delay} repeatCount="indefinite" keyPoints="0;1;1" keyTimes="0;0.4;1" calcMode="linear" path={d} />
+                </circle>
+                <circle cx={x2} cy={y2} r={0.5} fill="#f48a33" className="map-arc-end" style={{ animationDelay: delay }} />
+              </g>
+            );
+          })}
+          <circle cx={X(home.x)} cy={Y(home.y)} r={0.9} fill="#f48a33" />
+        </svg>
         {pins.map((p, i) => {
           const size = 8 + Math.round(10 * Math.sqrt(p.count / top));
           return (

@@ -6,7 +6,7 @@ import { CalendarDays, Clock, PlayCircle, Radio, X } from 'lucide-react';
 import { CoverImage } from './HomeCourses';
 
 export type PopupSlide = {
-  id: number; course: string; title: string; desc: string; start: string; hasCover: boolean;
+  id: number; course: string; title: string; desc: string; start: string; startIso: string | null; hasCover: boolean;
   duration: string; sessions: number | null; live: boolean;
 };
 
@@ -16,6 +16,7 @@ export type PopupSlide = {
  */
 export function HomePopup({ slides }: { slides: PopupSlide[] }) {
   const [open, setOpen] = useState(false);
+  const [openedAt, setOpenedAt] = useState(0);
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
   const seenKey = `popup-${slides.map((s) => s.id).join('-')}`;
@@ -27,7 +28,10 @@ export function HomePopup({ slides }: { slides: PopupSlide[] }) {
       seen = sessionStorage.getItem(seenKey) === '1';
     } catch {}
     if (seen) return;
-    const t = setTimeout(() => setOpen(true), 1500);
+    const t = setTimeout(() => {
+      setOpenedAt(Date.now());
+      setOpen(true);
+    }, 1500);
     return () => clearTimeout(t);
   }, [seenKey]);
 
@@ -77,7 +81,10 @@ export function HomePopup({ slides }: { slides: PopupSlide[] }) {
             <p className="text-muted">{s.title}</p>
             {s.desc && <p className="mt-3 text-sm text-muted">{s.desc}</p>}
             <ul className="mt-4 space-y-1.5 text-sm">
-              {s.start && <li className="flex items-center gap-2"><CalendarDays size={15} className="text-brand" /> Starts {s.start}</li>}
+              <li className="flex items-center gap-2">
+                <CalendarDays size={15} className="text-brand" />
+                {s.start && s.startIso && Date.parse(`${s.startIso}T23:59:59+05:00`) > openedAt ? `Starts ${s.start}` : 'Admissions open · starting soon'}
+              </li>
               {s.duration && <li className="flex items-center gap-2"><Clock size={15} className="text-brand" /> {s.duration}</li>}
               {s.sessions && <li className="flex items-center gap-2"><PlayCircle size={15} className="text-brand" /> {s.sessions} sessions</li>}
               <li className="flex items-center gap-2"><Radio size={15} className="text-brand" /> {s.live ? 'Live online classes' : 'Recorded classes'}</li>

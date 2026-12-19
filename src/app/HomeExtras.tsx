@@ -3,7 +3,7 @@ import { ArrowRight, BadgeCheck, ChevronDown, PlayCircle, Quote, Star } from 'lu
 import { query } from '@/lib/db';
 import { INSTITUTE } from '@/lib/institute';
 import { approvedReviews } from '@/lib/reviews';
-import { ReviewText, ReviewVideo, VideoCard } from './HomeSections';
+import { ReviewText, ReviewVideo, TestimonialSlider, VideoCard } from './HomeSections';
 
 type Row = { id: string; kind: 'faq' | 'review' | 'video'; title: string; body: string; extra: string; rating: number };
 
@@ -46,34 +46,41 @@ export async function HomeExtras() {
       )}
 
       {reviews.length > 0 && (
-        <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
-          <p className="text-center text-xs font-bold uppercase tracking-[0.25em] text-brand">Reviews</p>
-          <h2 className="text-center text-3xl font-extrabold tracking-tight">Voices of our learners</h2>
-          <ul className="mt-10 flex snap-x snap-mandatory gap-5 overflow-x-auto pb-4 [scrollbar-width:thin]">
-            {reviews.map((r) => (
-              <li key={r.id} className="card relative flex w-[85%] shrink-0 snap-start flex-col p-6 sm:w-[46%] lg:w-[31.5%]">
-                <Quote size={34} className="absolute right-5 top-5 text-brand/15" aria-hidden />
-                {r.hasVideo && <ReviewVideo id={r.id} name={r.name} />}
-                <span className="flex gap-0.5" aria-label={`${r.rating} out of 5 stars`}>
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <Star key={n} size={16} className={n <= r.rating ? 'fill-brand text-brand' : 'text-line'} aria-hidden />
-                  ))}
-                </span>
-                <div className="mt-3 flex-1">
-                  <ReviewText text={r.body} />
-                </div>
-                <div className="mt-5 flex items-center gap-3 border-t border-line pt-4">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand/10 font-bold text-brand-dark">{r.name[0]?.toUpperCase()}</span>
-                  <span className="min-w-0">
-                    <span className="flex items-center gap-1.5 truncate font-semibold">
-                      {r.name} <BadgeCheck size={15} className="shrink-0 text-emerald-600" aria-label="Verified student" />
+        <section className="relative overflow-hidden bg-[linear-gradient(135deg,#f7a866_0%,#f08b3a_55%,#dc7426_100%)] pb-16 pt-24">
+          <svg className="absolute inset-x-0 top-0 h-14 w-full text-paper" viewBox="0 0 1440 80" preserveAspectRatio="none" aria-hidden>
+            <path fill="currentColor" d="M0 0h1440v34c-180 30-420 46-720 22S180 6 0 40z" />
+          </svg>
+          <div className="mx-auto max-w-7xl px-4 sm:px-6">
+            <p className="text-center text-xs font-bold uppercase tracking-[0.25em] text-white/80">Reviews</p>
+            <h2 className="text-center text-3xl font-extrabold tracking-tight text-white sm:text-4xl">Student testimonials</h2>
+            <div className="mt-10">
+              <TestimonialSlider>
+                {reviews.map((r) => (
+                  <li key={r.id} className="relative flex w-full shrink-0 snap-start flex-col rounded-2xl bg-night p-6 text-white shadow-xl shadow-black/15 sm:w-[calc(50%-10px)] lg:w-[calc(33.333%-14px)]">
+                    <Quote size={34} className="absolute right-5 top-5 text-brand/40" aria-hidden />
+                    {r.hasVideo && <ReviewVideo id={r.id} name={r.name} />}
+                    <span className="flex gap-0.5" aria-label={`${r.rating} out of 5 stars`}>
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <Star key={n} size={16} className={n <= r.rating ? 'fill-brand text-brand' : 'text-white/20'} aria-hidden />
+                      ))}
                     </span>
-                    <span className="block truncate text-xs text-muted">Student · {r.course}</span>
-                  </span>
-                </div>
-              </li>
-            ))}
-          </ul>
+                    <div className="mt-3 flex-1">
+                      <ReviewText text={r.body} dark />
+                    </div>
+                    <div className="mt-5 flex items-center gap-3 border-t border-white/10 pt-4">
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand font-bold text-white">{r.name[0]?.toUpperCase()}</span>
+                      <span className="min-w-0">
+                        <span className="flex items-center gap-1.5 truncate font-semibold">
+                          {r.name} <BadgeCheck size={15} className="shrink-0 text-emerald-400" aria-label="Verified student" />
+                        </span>
+                        <span className="block truncate text-xs text-white/60">Student · {r.course}</span>
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </TestimonialSlider>
+            </div>
+          </div>
         </section>
       )}
 
@@ -98,20 +105,30 @@ export async function HomeExtras() {
   );
 }
 
-/** "Don't just learn, transform your life": the closing call to action. */
-export function HomeCta() {
+/** "Don't just learn, transform your life": the closing call to action. The picture stays still while the page scrolls past it. */
+export async function HomeCta() {
+  const banner = await query<{ id: string }>('SELECT id FROM home_banners WHERE visible AND NOT archived ORDER BY sort, id LIMIT 1');
+  const bg = banner[0] ? `url(/api/banner/${banner[0].id})` : undefined;
   return (
     <section className="px-4 pb-16 sm:px-6">
-      <div className="relative mx-auto max-w-6xl overflow-hidden rounded-3xl bg-[linear-gradient(135deg,#f7a866_0%,#f08b3a_55%,#dc7426_100%)] px-6 py-12 text-center text-white sm:px-12">
-        <span className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10" aria-hidden />
-        <span className="pointer-events-none absolute -bottom-20 -left-10 h-64 w-64 rounded-full bg-white/10" aria-hidden />
-        <h2 className="relative text-3xl font-extrabold tracking-tight sm:text-4xl">Don&rsquo;t just learn. Transform your life.</h2>
-        <p className="relative mx-auto mt-3 max-w-2xl text-white/90">
-          Every step you take in seeking knowledge brings you closer to Allah. Begin your journey with {INSTITUTE.name} today.
-        </p>
-        <Link href="/signup" className="relative mt-7 inline-flex items-center gap-2 rounded-full bg-white px-7 py-3 font-bold text-brand-dark shadow-lg shadow-black/10 transition hover:gap-3">
-          Start now <ArrowRight size={17} />
-        </Link>
+      <div
+        className="relative mx-auto max-w-6xl overflow-hidden rounded-3xl border border-brand/60 bg-night bg-cover bg-center px-6 py-14 text-white shadow-2xl shadow-black/20 sm:px-12 md:bg-fixed"
+        style={bg ? { backgroundImage: bg } : undefined}
+      >
+        <span className="pointer-events-none absolute inset-0 bg-[linear-gradient(100deg,rgba(20,14,10,0.92)_0%,rgba(60,32,14,0.78)_55%,rgba(220,116,38,0.55)_100%)]" aria-hidden />
+        <div className="relative flex flex-col items-start justify-between gap-8 md:flex-row md:items-center">
+          <div className="max-w-2xl">
+            <h2 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
+              <span className="text-brand">Don&rsquo;t just learn.</span> Transform your life.
+            </h2>
+            <p className="mt-3 text-white/85">
+              Every step you take in seeking knowledge brings you closer to Allah. Begin your journey with {INSTITUTE.name} today.
+            </p>
+          </div>
+          <Link href="/signup" className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-brand px-7 py-3.5 font-bold text-white shadow-lg shadow-black/20 transition hover:gap-3 hover:bg-brand-dark">
+            Start now <ArrowRight size={17} />
+          </Link>
+        </div>
       </div>
     </section>
   );

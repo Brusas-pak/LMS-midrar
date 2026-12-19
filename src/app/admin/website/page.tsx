@@ -67,8 +67,8 @@ async function Body({ searchParams }: { searchParams: PageProps<'/admin/website'
 }
 
 async function ReviewsTab() {
-  const rows = await query<{ id: string; name: string; email: string; course: string; rating: number; body: string; has_video: boolean; status: ModRow['status']; updated_at: Date | string }>(
-    `SELECT r.id, u.name, u.email, c.title AS course, r.rating, r.body, (r.video_key IS NOT NULL) AS has_video, r.status, r.updated_at
+  const rows = await query<{ id: string; name: string; email: string; course: string; rating: number; body: string; has_video: boolean; edited: boolean; status: ModRow['status']; updated_at: Date | string }>(
+    `SELECT r.id, u.name, u.email, c.title AS course, r.rating, r.body, (r.video_key IS NOT NULL) AS has_video, (r.original_video_key IS NOT NULL) AS edited, r.status, r.updated_at
        FROM course_reviews r JOIN users u ON u.id = r.user_id
        JOIN batches b ON b.id = r.batch_id JOIN courses c ON c.id = b.course_id
       ORDER BY r.updated_at DESC LIMIT 300`
@@ -76,7 +76,7 @@ async function ReviewsTab() {
   return (
     <ReviewModeration
       initial={rows.map((r) => ({
-        id: Number(r.id), name: r.name, email: r.email, course: r.course, rating: Number(r.rating), body: r.body, hasVideo: r.has_video, status: r.status,
+        id: Number(r.id), name: r.name, email: r.email, course: r.course, rating: Number(r.rating), body: r.body, hasVideo: r.has_video, edited: r.edited, status: r.status,
         updated: new Date(r.updated_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Karachi' }),
       }))}
     />

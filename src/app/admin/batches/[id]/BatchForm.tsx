@@ -19,6 +19,9 @@ type B = {
 export function BatchForm({ batch, canEdit }: { batch: B; canEdit: boolean }) {
   const [state, action] = useActionState(updateBatch, undefined);
   const [status, setStatus] = useState(batch.status);
+  const [start, setStart] = useState(batch.start_date);
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' }); // yyyy-mm-dd
+  const stale = status === 'coming_soon' && (!start || start <= today);
   return (
     <form action={action} className="space-y-3">
       <input type="hidden" name="id" value={batch.id} />
@@ -50,10 +53,17 @@ export function BatchForm({ batch, canEdit }: { batch: B; canEdit: boolean }) {
             </label>
           )}
         </div>
+        {stale && (
+          <p role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+            {start
+              ? 'The start date has passed. Set the new start date so the home page shows the “Classes start in” countdown.'
+              : 'Add a start date so the home page shows the “Classes start in” countdown.'}
+          </p>
+        )}
         <div className="grid grid-cols-2 gap-2">
           <div>
             <label className="label" htmlFor="start_date">Start date</label>
-            <input id="start_date" name="start_date" type="date" defaultValue={batch.start_date} className="input" />
+            <input id="start_date" name="start_date" type="date" defaultValue={batch.start_date} onChange={(e) => setStart(e.target.value)} className="input" />
           </div>
           <div>
             <label className="label" htmlFor="end_date">End date</label>

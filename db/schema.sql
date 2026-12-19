@@ -553,6 +553,9 @@ CREATE TABLE IF NOT EXISTS course_reviews (
   UNIQUE (user_id, batch_id)
 );
 CREATE INDEX IF NOT EXISTS course_reviews_status_idx ON course_reviews(status, updated_at DESC);
+-- The student's own video is kept when the office uploads an edited copy.
+ALTER TABLE course_reviews ADD COLUMN IF NOT EXISTS original_video_key text;
+ALTER TABLE course_reviews ADD COLUMN IF NOT EXISTS edited_by bigint REFERENCES users(id);
 CREATE OR REPLACE TRIGGER course_reviews_no_delete BEFORE DELETE ON course_reviews FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 INSERT INTO home_content (kind,title,body,sort) SELECT 'faq',v.t,v.b,v.s FROM (VALUES ('What courses does Al Midrar offer?','Islamic studies, Arabic, Quran and tajweed, and personal development programmes, for every level. Some are diplomas with semesters, others are short courses.',1),('How do I register for a course?','Press Join LMS and create your account, then choose a course and enrol with our team on WhatsApp or by phone. Once enrolled, the course opens in your account.',2),('Are there separate arrangements for men and women?','Yes. Classes and events have suitable arrangements for both, so everyone can learn in comfort and privacy.',3),('Can I study online from anywhere?','Yes. Live classes, recordings, exams and certificates are all in the portal, so you can learn from anywhere in the world.',4),('Do you teach Arabic?','Yes. The Diploma in Arabic Language and Applicative Quranic Arabic help you read Arabic and understand the Quran more deeply.',5),('Does Al Midrar offer counseling?','Yes. Faith-based counseling for marriage, family, career and personal matters. Book a session on the Counseling page.',6)) AS v(t,b,s)
   WHERE NOT EXISTS (SELECT 1 FROM home_content WHERE kind='faq');

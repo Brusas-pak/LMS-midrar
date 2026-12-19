@@ -196,6 +196,7 @@ export async function discardUpload(key: string) {
 
 export const REVIEW_VIDEO_TYPES: Record<string, string> = { '.mp4': 'video/mp4', '.mov': 'video/mp4', '.m4v': 'video/mp4', '.webm': 'video/webm' };
 export const MAX_REVIEW_VIDEO_BYTES = 60 * 1024 * 1024;
+export const MAX_EDITED_VIDEO_BYTES = 300 * 1024 * 1024; // the office's edited copy may be longer or sharper
 export const REVIEW_VIDEO_KEY = /^reviews\/[0-9a-f]{32}\.(mp4|webm)$/;
 
 /** True when the file's first bytes really are an MP4/MOV (ftyp box) or WebM (EBML) video. */

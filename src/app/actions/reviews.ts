@@ -41,7 +41,7 @@ export async function saveMyReview(batchId: number, rating: number, text: string
 export async function removeMyReviewVideo(reviewId: number): Promise<ActionResult> {
   const user = await requireUser('student');
   const row = await queryOne<{ id: string }>(
-    `UPDATE course_reviews SET video_key = NULL, video_mime = NULL, video_size = NULL, updated_at = now()
+    `UPDATE course_reviews SET video_key = NULL, video_mime = NULL, video_size = NULL, original_video_key = NULL, edited_by = NULL, updated_at = now()
       WHERE id = $1 AND user_id = $2 RETURNING id`,
     [Math.trunc(Number(reviewId)) || 0, user.id]
   );

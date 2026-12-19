@@ -5,6 +5,7 @@ import { ArrowRight, Award, ChevronRight, HeartHandshake, CheckCircle2, Clipboar
 import { hasAnyAdmin } from '@/lib/auth';
 import { query } from '@/lib/db';
 import { INSTITUTE } from '@/lib/institute';
+import { formatPrice } from '@/lib/price';
 import { PublicFooter, PublicHeader } from './PublicFrame';
 import { HomeCourses, type PublicBatch } from './HomeCourses';
 import { initialsOf } from '@/lib/initials';
@@ -152,7 +153,9 @@ export default function Home() {
           <HomeExtras />
         </Suspense>
 
-        <HomeCta />
+        <Suspense fallback={null}>
+          <HomeCta />
+        </Suspense>
       </main>
 
       <PublicFooter />
@@ -264,7 +267,7 @@ async function Popup() {
   return (
     <HomePopup
       slides={rows.map((r) => ({
-        id: Number(r.id), course: r.course, title: r.title, desc: r.short_desc, start: day(r.start_date), hasCover: !!r.cover_key,
+        id: Number(r.id), course: r.course, title: r.title, desc: r.short_desc, start: day(r.start_date), startIso: r.start_date ? new Date(r.start_date).toISOString().slice(0, 10) : null, hasCover: !!r.cover_key,
         duration: r.duration, sessions: r.sessions === null ? null : Number(r.sessions), live: r.delivery !== 'recorded',
       }))}
     />
@@ -414,7 +417,7 @@ async function Schedule() {
     const iso = r.start_date ? new Date(r.start_date).toISOString().slice(0, 10) : null;
     return {
       id: Number(r.id), course: r.course, batch: r.title, upcoming: r.status === 'coming_soon',
-      start: iso ? `${iso}T00:00:00+05:00` : null, startLabel: day(r.start_date), price: r.price,
+      start: iso ? `${iso}T00:00:00+05:00` : null, startLabel: day(r.start_date), price: formatPrice(r.price),
       facts: [r.delivery === 'recorded' ? 'Recorded' : 'Live online', r.duration, r.sessions ? `${r.sessions} sessions` : ''].filter(Boolean).join(' · '),
     };
   });

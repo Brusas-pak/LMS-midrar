@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { formatPrice } from '@/lib/price';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { BookOpen, CalendarDays, ChevronLeft, Clock, MessageCircle, PlayCircle, Radio } from 'lucide-react';
@@ -148,7 +149,7 @@ async function Content({ params }: PageProps<'/courses/[id]'>) {
 
         <aside className="card h-fit p-5 lg:sticky lg:top-24">
           {b.status === 'coming_soon' && <p className="mb-3 inline-block rounded-full bg-brand-soft px-3 py-0.5 text-xs font-semibold text-brand-dark">Coming soon</p>}
-          {b.price && <p className="text-3xl font-bold tracking-tight">{b.price}</p>}
+          {b.price && <p className="text-3xl font-bold tracking-tight">{formatPrice(b.price)}</p>}
           <dl className="mt-4 space-y-3 text-sm">
             {facts.map(([Icon, k, v]) => (
               <div key={k} className="flex items-center gap-3">
