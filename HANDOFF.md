@@ -82,7 +82,7 @@ Then run `npm install`.
    - "Upcoming & ongoing" schedule: picking a row shows that batch with its photo in the big card; the card rotates every 5 s. Past or missing start dates say "Admissions open"; prices show as "Rs 15,000" (`src/lib/price.ts`).
    - Instructors, welfare initiatives, counseling form, world map with arcs and counting numbers, videos, learner reviews (students send stars, words and an optional short video; shown after admin approval; office can download and replace the video, the original is kept).
    - FAQs copied from almidrar.com: 6 on the home page, all on `/faqs`. Terms page identical to almidrar.com.
-   - "Verify an official number" (`src/app/VerifyNumber.tsx`): answers with the team only, never a person; visitors can report fake numbers. Admin: Website → Official numbers.
+   - "Verify an official number" (`src/app/VerifyNumber.tsx`): answers with the designation and team (like "Team lead, Admissions team"), never a person; visitors can report fake numbers. Admin: Website → Official numbers.
    - Website settings in admin: home numbers, instructors, counseling, FAQs, numbers.
 9. **Accounts and security** (Dec 17–19):
    - Sign up, password reset by email, profile page, help center tickets, invoices and payments.

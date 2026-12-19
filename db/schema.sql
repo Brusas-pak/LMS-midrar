@@ -645,6 +645,11 @@ CREATE TABLE IF NOT EXISTS official_numbers (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+-- The role behind the number, like "Team lead" (a role, never a name). Empty: only the team is shown.
+ALTER TABLE official_numbers ADD COLUMN IF NOT EXISTS designation text NOT NULL DEFAULT '';
+DO $$ BEGIN
+  ALTER TABLE official_numbers ADD CONSTRAINT official_numbers_designation_len CHECK (length(designation) <= 60);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 CREATE OR REPLACE TRIGGER official_numbers_no_delete BEFORE DELETE ON official_numbers FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 -- The numbers almidrar.com already shows publicly.
 INSERT INTO official_numbers (phone, team) VALUES

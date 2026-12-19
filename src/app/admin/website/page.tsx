@@ -96,8 +96,8 @@ async function ItemsTab({ kind }: { kind: HomeKind }) {
 
 async function VerifyTab() {
   const [numbers, reports] = await Promise.all([
-    query<{ id: string; phone: string; team: string; whatsapp: boolean; calls: boolean; active: boolean }>(
-      'SELECT id, phone, team, whatsapp, calls, active FROM official_numbers ORDER BY active DESC, id'
+    query<{ id: string; phone: string; team: string; designation: string; whatsapp: boolean; calls: boolean; active: boolean }>(
+      'SELECT id, phone, team, designation, whatsapp, calls, active FROM official_numbers ORDER BY active DESC, id'
     ),
     query<{ id: string; phone: string; note: string; status: ReportRow['status']; created_at: Date | string; count: string }>(
       `SELECT id, phone, note, status, created_at, count(*) OVER (PARTITION BY phone) AS count

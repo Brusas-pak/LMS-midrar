@@ -6,7 +6,7 @@ import { markReportChecked, saveOfficialNumber, type OfficialNumber } from '@/ap
 
 export type ReportRow = { id: number; phone: string; note: string; status: 'new' | 'checked'; when: string; count: number };
 
-const EMPTY: OfficialNumber = { id: null, phone: '', team: '', whatsapp: true, calls: true, active: true };
+const EMPTY: OfficialNumber = { id: null, phone: '', team: '', designation: '', whatsapp: true, calls: true, active: true };
 
 /** Official numbers the public can verify, and the fake numbers visitors reported. */
 export function OfficialNumbers({ numbers, reports }: { numbers: OfficialNumber[]; reports: ReportRow[] }) {
@@ -35,7 +35,7 @@ export function OfficialNumbers({ numbers, reports }: { numbers: OfficialNumber[
             </button>
           )}
         </div>
-        <p className="mt-1 text-xs text-muted">Visitors see only the team, never a name. Write a team like “Admissions team”, not a person.</p>
+        <p className="mt-1 text-xs text-muted">Visitors see the designation and the team, never a name. For example “Team lead” of “Admissions team”.</p>
         <ul className="mt-4 divide-y divide-line">
           {adding && (
             <li className="py-3">
@@ -53,6 +53,12 @@ export function OfficialNumbers({ numbers, reports }: { numbers: OfficialNumber[
             </li>
           ))}
         </ul>
+        <datalist id="number-designations">
+          {['Team lead', 'Coordinator', 'Team member', 'Office', 'Help desk'].map((d) => <option key={d} value={d} />)}
+        </datalist>
+        <datalist id="number-teams">
+          {[...new Set(['Admissions team', 'Student affairs team', 'Accounts team', 'Exams team', 'Al Midrar office', ...rows.map((r) => r.team)])].filter(Boolean).map((t) => <option key={t} value={t} />)}
+        </datalist>
         {msg && <p className={`mt-3 text-sm ${msg.ok ? 'text-emerald-700' : 'text-red-600'}`}>{msg.text}</p>}
       </div>
 
@@ -91,9 +97,19 @@ export function OfficialNumbers({ numbers, reports }: { numbers: OfficialNumber[
 
 function Editor({ n, onChange }: { n: OfficialNumber; onChange: (p: Partial<OfficialNumber>) => void }) {
   return (
-    <div className="grid gap-2 sm:grid-cols-[1fr_1fr]">
-      <input className="input" inputMode="tel" maxLength={30} placeholder="+92 300 1234567" value={n.phone} onChange={(e) => onChange({ phone: e.target.value })} aria-label="Number" />
-      <input className="input" maxLength={60} placeholder="Admissions team" value={n.team} onChange={(e) => onChange({ team: e.target.value })} aria-label="Team" />
+    <div className="grid gap-2 sm:grid-cols-3">
+      <label className="text-xs text-muted">
+        Number
+        <input className="input mt-1" inputMode="tel" maxLength={30} placeholder="+92 300 1234567" value={n.phone} onChange={(e) => onChange({ phone: e.target.value })} />
+      </label>
+      <label className="text-xs text-muted">
+        Designation
+        <input className="input mt-1" maxLength={60} list="number-designations" placeholder="Team lead" value={n.designation} onChange={(e) => onChange({ designation: e.target.value })} />
+      </label>
+      <label className="text-xs text-muted">
+        Team
+        <input className="input mt-1" maxLength={60} list="number-teams" placeholder="Admissions team" value={n.team} onChange={(e) => onChange({ team: e.target.value })} />
+      </label>
       <div className="flex flex-wrap gap-4 text-sm sm:col-span-2">
         <label className="flex items-center gap-2"><input type="checkbox" checked={n.whatsapp} onChange={(e) => onChange({ whatsapp: e.target.checked })} /> WhatsApp</label>
         <label className="flex items-center gap-2"><input type="checkbox" checked={n.calls} onChange={(e) => onChange({ calls: e.target.checked })} /> Calls</label>

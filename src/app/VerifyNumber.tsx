@@ -86,7 +86,7 @@ export function VerifyNumber() {
                 <div>
                   <p className="font-bold">Official Al Midrar number</p>
                   <p className="text-sm">
-                    {res.phone} · {res.team}
+                    {res.phone} · {res.designation ? `${res.designation}, ${res.team}` : res.team}
                   </p>
                   <p className="mt-1 text-xs">
                     {[res.whatsapp && 'WhatsApp', res.calls && 'calls'].filter(Boolean).join(' and ') || 'Messages'} from this number are from us.
