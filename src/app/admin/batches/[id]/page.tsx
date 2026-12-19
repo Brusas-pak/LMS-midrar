@@ -116,6 +116,9 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
     expired: r.expired, watched: Number(r.watched),
   }));
 
+  const recDefault = editing
+    ? Boolean((await queryOne<{ value: { autoAdd?: boolean } }>("SELECT value FROM app_settings WHERE key = 'recordings'"))?.value?.autoAdd)
+    : false;
   const zoomAccounts = editing
     ? (await query<{ id: string; label: string }>('SELECT id, label FROM zoom_accounts WHERE active ORDER BY id')).map((a) => ({ id: Number(a.id), label: a.label }))
     : [];
@@ -213,7 +216,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
                       </div>
                     }
                   >
-                    <SectionItems sectionId={Number(sec.id)} items={items} canEdit zoomReady={zoomConfigured()} zoomAccounts={zoomAccounts} />
+                    <SectionItems sectionId={Number(sec.id)} items={items} canEdit zoomReady={zoomConfigured()} zoomAccounts={zoomAccounts} recDefault={recDefault} />
                   </SectionFold>
                 ) : (
                   // View mode: each section folds; the first one starts open.

@@ -5,11 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
   <meta name="robots" content="noindex" />
   <title>Live class</title>
+  <link rel="icon" href="/zoom/class-icon.svg" type="image/svg+xml" />
   <style>
     html, body { margin: 0; height: 100%; background: #1f1f1f; font-family: system-ui, sans-serif; }
     #msg { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #eee;
            text-align: center; padding: 24px; font-size: 15px; line-height: 1.5; z-index: 1; }
     #msg.hide { display: none; }
+    #msg button { margin-top: 14px; padding: 9px 18px; border: 0; border-radius: 10px; background: #f08a24; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
     /* Students: no participant list (button, side panel or window) and no annotate tools. */
     body.student [aria-label*="participants" i], body.student [aria-label*="Participants Settings" i],
     body.student .participants-section-container, body.student #wc-container-right .participants-wrapper__inner,
@@ -34,6 +36,8 @@
     var qs = new URLSearchParams(location.search);
     var id = Number(qs.get('a'));
     var takeover = qs.get('t') === '1';
+    // Opened in its own browser tab (not inside the portal page): it shows its own messages.
+    var tabMode = window.top === window;
     // This browser's own random id: a student may be in a class on one device only.
     var device = '';
     try {
@@ -44,8 +48,32 @@
     var msg = document.getElementById('msg');
     var wm = document.getElementById('wm');
     var att = null, timer = null;
-    function say(t) { msg.textContent = t; msg.className = ''; }
-    function tell(type) { try { parent.postMessage({ source: 'lms-zoom', type: type }, location.origin); } catch (e) {} }
+    function say(t, button, onClick) {
+      msg.textContent = '';
+      var box = document.createElement('div');
+      var p = document.createElement('div');
+      p.textContent = t;
+      box.appendChild(p);
+      if (button) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = button;
+        b.onclick = onClick;
+        box.appendChild(b);
+      }
+      msg.appendChild(box);
+      msg.className = '';
+    }
+    // Move the class to this device: open this page again asking to take it over.
+    function takeHere() { location.replace('/zoom/meeting.html?a=' + id + '&t=1'); }
+    function tell(type) {
+      if (tabMode) {
+        if (type === 'busy') say('This class is already open on another device. You can be in a class on one device only.', 'Use this device', takeHere);
+        if (type === 'kicked') say('This class was opened on another device.', 'Use this device', takeHere);
+        return;
+      }
+      try { parent.postMessage({ source: 'lms-zoom', type: type }, location.origin); } catch (e) {}
+    }
     function attend(op, beacon) {
       var body = JSON.stringify({ op: op, att: att, device: device });
       var url = '/api/live/' + id + '/attend';
@@ -80,14 +108,19 @@
     })
       .then(function (r) { return r.json(); })
       .then(function (c) {
-        if (!c.ok) { if (c.busy) tell('busy'); return say(c.error || 'You cannot join this class.'); }
+        if (!c.ok) {
+          if (!c.busy) return say(c.error || 'You cannot join this class.');
+          if (!tabMode) say(c.error);
+          return tell('busy');
+        }
         isHost = !!c.host;
+        if (c.title) document.title = c.title;
         if (!c.host) document.body.classList.add('student');
         ZoomMtg.preLoadWasm();
         ZoomMtg.prepareWebSDK();
         ZoomMtg.i18n.load('en-US');
         ZoomMtg.init({
-          leaveUrl: '/zoom/left.html',
+          leaveUrl: '/zoom/left.html?a=' + id,
           patchJsMedia: true,
           disableCORP: !window.crossOriginIsolated,
           disableInvite: true,

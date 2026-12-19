@@ -29,12 +29,14 @@ export function SectionItems({
   canEdit,
   zoomReady,
   zoomAccounts = [],
+  recDefault = false,
 }: {
   sectionId: number;
   items: Item[];
   canEdit: boolean;
   zoomReady: boolean;
   zoomAccounts?: ZoomChoice[];
+  recDefault?: boolean;
 }) {
   return (
     <div className="border-t border-line">
@@ -44,7 +46,7 @@ export function SectionItems({
           <Row key={it.id} item={it} canEdit={canEdit} first={i === 0} last={i === items.length - 1} />
         ))}
       </Sortable>
-      {canEdit && <AddBar sectionId={sectionId} zoomReady={zoomReady} zoomAccounts={zoomAccounts} />}
+      {canEdit && <AddBar sectionId={sectionId} zoomReady={zoomReady} zoomAccounts={zoomAccounts} recDefault={recDefault} />}
     </div>
   );
 }
@@ -166,7 +168,7 @@ function Row({ item, canEdit, first, last }: { item: Item; canEdit: boolean; fir
 
 type Upload = { name: string; percent: number; error?: string };
 
-function AddBar({ sectionId, zoomReady, zoomAccounts }: { sectionId: number; zoomReady: boolean; zoomAccounts: ZoomChoice[] }) {
+function AddBar({ sectionId, zoomReady, zoomAccounts, recDefault }: { sectionId: number; zoomReady: boolean; zoomAccounts: ZoomChoice[]; recDefault: boolean }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploads, setUploads] = useState<Upload[]>([]);
@@ -178,7 +180,8 @@ function AddBar({ sectionId, zoomReady, zoomAccounts }: { sectionId: number; zoo
   const [liveWhen, setLiveWhen] = useState('');
   const [liveMin, setLiveMin] = useState('60');
   const [liveAcc, setLiveAcc] = useState('');
-  const [liveRec, setLiveRec] = useState(false);
+  const [liveRec, setLiveRec] = useState(recDefault);
+  const [liveAuto, setLiveAuto] = useState(recDefault);
   const [examOpen, setExamOpen] = useState(false);
   const [exam, setExam] = useState({ title: '', opens: '', closes: '', minutes: '30' });
   const [drag, setDrag] = useState(false);
@@ -305,17 +308,33 @@ function AddBar({ sectionId, zoomReady, zoomAccounts }: { sectionId: number; zoo
               </select>
             </label>
           </div>
-          <label className="flex items-center gap-2 text-xs">
-            <input type="checkbox" checked={liveRec} onChange={(e) => setLiveRec(e.target.checked)} />
-            Record in Zoom cloud (paid Zoom plan; added to this section by itself if that is on in System settings)
-          </label>
+          <div className="space-y-1.5 rounded-xl border border-line p-2.5">
+            <Toggle
+              on={liveRec}
+              onChange={(v) => {
+                setLiveRec(v);
+                if (!v) setLiveAuto(false);
+              }}
+              label="Record in Zoom cloud"
+              hint="Needs a paid Zoom plan."
+            />
+            <Toggle
+              on={liveAuto}
+              onChange={(v) => {
+                setLiveAuto(v);
+                if (v) setLiveRec(true);
+              }}
+              label="Upload the recording here by itself"
+              hint={liveAuto ? 'After class, the recording is added to this section.' : 'Off: nothing is added; you upload the video yourself.'}
+            />
+          </div>
           <div className="flex gap-2">
             <button
               type="button"
               className="btn-primary py-1.5"
               disabled={pending}
               onClick={() =>
-                run(() => scheduleLiveClass(sectionId, liveTitle, liveWhen, Number(liveMin), { account: liveAcc ? Number(liveAcc) : null, record: liveRec }), () => {
+                run(() => scheduleLiveClass(sectionId, liveTitle, liveWhen, Number(liveMin), { account: liveAcc ? Number(liveAcc) : null, record: liveRec, autoAdd: liveAuto }), () => {
                   setLiveTitle('');
                   setLiveWhen('');
                   setLiveOpen(false);
@@ -402,6 +421,21 @@ function AddBar({ sectionId, zoomReady, zoomAccounts }: { sectionId: number; zoo
         </div>
       )}
     </div>
+  );
+}
+
+/** An on/off switch with a label. */
+function Toggle({ on, onChange, label, hint }: { on: boolean; onChange: (v: boolean) => void; label: string; hint: string }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex w-full items-center gap-3 text-left">
+      <span className={`relative h-5 w-9 shrink-0 rounded-full transition ${on ? 'bg-brand' : 'bg-line'}`}>
+        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${on ? 'left-[18px]' : 'left-0.5'}`} />
+      </span>
+      <span className="text-xs">
+        <span className="block font-semibold">{label}</span>
+        <span className="text-muted">{hint}</span>
+      </span>
+    </button>
   );
 }
 

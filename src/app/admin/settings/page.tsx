@@ -30,8 +30,8 @@ async function Body() {
       <section className="card h-fit p-5">
         <h2 className="font-bold tracking-tight">Cloud recordings</h2>
         <p className="mb-4 mt-1 text-sm text-muted">
-          Classes scheduled with &ldquo;Record in Zoom cloud&rdquo; are recorded by Zoom (needs a paid Zoom plan). With this on, each recording is added to its section as
-          soon as Zoom has it ready. This setting belongs to this site only: the demo and the real site each keep their own.
+          Each new live class has its own switch &ldquo;Upload the recording here by itself&rdquo; (Zoom cloud recording needs a paid Zoom plan). This sets where that
+          switch starts. It belongs to this site only: the demo and the real site each keep their own.
         </p>
         <RecordingSwitch on={!!rec?.value?.autoAdd} />
       </section>

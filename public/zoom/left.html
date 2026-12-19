@@ -1,7 +1,23 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
 <title>Class left</title>
-<style>html,body{margin:0;height:100%;display:flex;align-items:center;justify-content:center;background:#1f1f1f;color:#eee;font-family:system-ui,sans-serif}</style>
-</head><body><p>You left the class.</p>
-<script>try{parent.postMessage({source:'lms-zoom',type:'left'},location.origin)}catch(e){}</script>
+<link rel="icon" href="/zoom/class-icon.svg" type="image/svg+xml" />
+<style>html,body{margin:0;height:100%;display:flex;align-items:center;justify-content:center;background:#1f1f1f;color:#eee;font-family:system-ui,sans-serif;text-align:center}
+#acts{display:none;gap:10px;justify-content:center;margin-top:14px}
+button{padding:9px 18px;border:0;border-radius:10px;font:inherit;font-weight:600;cursor:pointer;background:#f08a24;color:#fff}
+button.ghost{background:#3a3a3a}</style>
+</head><body><div><p>You left the class.</p>
+<div id="acts"><button type="button" class="ghost" id="again">Join again</button><button type="button" id="close">Close this tab</button></div></div>
+<script>
+(function(){
+  if (window.top !== window) { try{parent.postMessage({source:'lms-zoom',type:'left'},location.origin)}catch(e){} return; }
+  // In its own tab: join again, or close the tab and go back to the portal tab.
+  var id = Number(new URLSearchParams(location.search).get('a'));
+  var acts = document.getElementById('acts');
+  acts.style.display = 'flex';
+  document.getElementById('again').onclick = function(){ if (id) location.replace('/zoom/meeting.html?a=' + id); };
+  document.getElementById('close').onclick = function(){ window.close(); setTimeout(function(){ location.replace('/dashboard'); }, 300); };
+})();
+</script>
 </body></html>

@@ -63,6 +63,7 @@ export async function POST(request: Request, ctx: RouteContext<'/api/live/[id]/j
       sdkKey: (process.env.ZOOM_SDK_CLIENT_ID || '').trim(),
       meetingNumber: live.zoom_meeting_id,
       passWord: live.zoom_passcode,
+      title: item?.title ?? '',
       userName: user.name,
       userEmail: user.email,
       track: user.role === 'student',

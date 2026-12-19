@@ -589,6 +589,8 @@ ALTER TABLE live_classes ADD COLUMN IF NOT EXISTS zoom_account_id bigint REFEREN
 ALTER TABLE live_classes ADD COLUMN IF NOT EXISTS cloud_recording boolean NOT NULL DEFAULT false;
 ALTER TABLE live_classes ADD COLUMN IF NOT EXISTS recording_activity_id bigint REFERENCES activities(id);
 ALTER TABLE live_classes ADD COLUMN IF NOT EXISTS zoom_deleted boolean NOT NULL DEFAULT false;
+-- Chosen per class: add its cloud recording to the section by itself.
+ALTER TABLE live_classes ADD COLUMN IF NOT EXISTS auto_add_recording boolean NOT NULL DEFAULT false;
 
 -- Our own signal that the teacher is in the class (Zoom's meeting status can lag): set when staff start
 -- from the portal, cleared when they leave from the portal.

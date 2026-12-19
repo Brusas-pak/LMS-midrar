@@ -46,7 +46,7 @@ export async function setZoomAccountActive(id: number, active: boolean): Promise
   return { ok: true };
 }
 
-/** Whether ended classes' cloud recordings are added to their section by themselves (per site: the demo has its own). */
+/** The starting position of the class form's "upload the recording by itself" switch (per site: the demo has its own). */
 export async function setRecordingAutoAdd(on: boolean): Promise<ActionResult> {
   const admin = await requireUser('admin');
   await query(
@@ -60,19 +60,17 @@ export async function setRecordingAutoAdd(on: boolean): Promise<ActionResult> {
 }
 
 /**
- * Looks for finished classes recorded in the Zoom cloud and, when auto-add is on, puts each recording
+ * Looks for finished classes recorded in the Zoom cloud whose switch "upload the recording" was on, and puts each recording
  * in the class's section as a link (Zoom keeps the video; our storage is not used). Staff only.
  */
 export async function syncRecordings(): Promise<{ ok: true; added: number } | { ok: false; error: string }> {
   const staff = await requireUser('admin', 'trainer');
-  const setting = await queryOne<{ value: { autoAdd?: boolean } }>("SELECT value FROM app_settings WHERE key = 'recordings'");
-  if (!setting?.value?.autoAdd) return { ok: true, added: 0 };
   const { getRecording, zoomConfigured } = await import('@/lib/zoom');
   if (!zoomConfigured()) return { ok: true, added: 0 };
   const due = await query<{ activity_id: string; section_id: string; title: string; zoom_meeting_id: string; zoom_account_id: string | null }>(
     `SELECT l.activity_id, a.section_id, a.title, l.zoom_meeting_id, l.zoom_account_id
        FROM live_classes l JOIN activities a ON a.id = l.activity_id AND NOT a.archived
-      WHERE l.cloud_recording AND l.recording_activity_id IS NULL AND NOT l.zoom_deleted
+      WHERE l.cloud_recording AND l.auto_add_recording AND l.recording_activity_id IS NULL AND NOT l.zoom_deleted
         AND l.start_at + (l.duration_min + 20) * interval '1 minute' < now()
         AND l.start_at > now() - interval '30 days'
       ORDER BY l.start_at LIMIT 5`

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Hourglass, Maximize2, MonitorPlay, Smartphone, Video } from 'lucide-react';
+import { ExternalLink, Hourglass, Maximize2, MonitorPlay, Smartphone, Video } from 'lucide-react';
 
 /** This browser's random id (same one the Zoom page uses): one device per student per class. */
 function deviceId() {
@@ -35,6 +35,34 @@ export function LiveFrame({ activityId, backHref, mustWait }: { activityId: numb
   const [device, setDevice] = useState<'' | 'busy' | 'kicked'>('');
   const [takeover, setTakeover] = useState(false);
   const [frameKey, setFrameKey] = useState(0);
+  // The browser class opens in its own tab, so Zoom fills the whole window. 'open' / 'closed' track that tab.
+  const tab = useRef<Window | null>(null);
+  const [tabState, setTabState] = useState<'' | 'open' | 'closed'>('');
+
+  const openTab = (move = false) => {
+    const url = `/zoom/meeting.html?a=${activityId}${move ? '&t=1' : ''}`;
+    if (!move && tab.current && !tab.current.closed) {
+      tab.current.focus();
+      return;
+    }
+    const w = window.open(url, `lms-class-${activityId}`);
+    if (!w) {
+      // Pop-ups blocked: run the class inside this page instead.
+      if (move) setTakeover(true);
+      setInPage(true);
+      return;
+    }
+    tab.current = w;
+    setTabState('open');
+  };
+
+  useEffect(() => {
+    if (tabState !== 'open') return;
+    const t = setInterval(() => {
+      if (tab.current?.closed) setTabState('closed');
+    }, 1500);
+    return () => clearInterval(t);
+  }, [tabState]);
 
   const openApp = async (move = false) => {
     setAppMsg('');
@@ -124,7 +152,8 @@ export function LiveFrame({ activityId, backHref, mustWait }: { activityId: numb
           className="btn-primary"
           onClick={() => {
             setDevice('');
-            if (inPage) {
+            if (tabState) openTab(true);
+            else if (inPage) {
               setTakeover(true);
               setLeft(false);
               setFrameKey((k) => k + 1);
@@ -134,6 +163,28 @@ export function LiveFrame({ activityId, backHref, mustWait }: { activityId: numb
           <Smartphone size={16} /> Use this device
         </button>
         {appMsg && <p className="text-sm text-red-600">{appMsg}</p>}
+      </div>
+    );
+  }
+
+  if (tabState && !inPage) {
+    return (
+      <div className="card flex flex-col items-center gap-3 px-6 py-12 text-center">
+        <span className="grid h-14 w-14 place-items-center rounded-full bg-brand/10 text-brand-dark">
+          <ExternalLink size={26} />
+        </span>
+        <p className="font-semibold">{tabState === 'open' ? 'The class is open in a new tab.' : 'The class tab was closed.'}</p>
+        <p className="max-w-md text-sm text-muted">
+          {tabState === 'open' ? 'Zoom fills that whole tab. Close it when the class is over to come back here.' : 'Join again whenever you like.'}
+        </p>
+        <div className="mt-1 flex flex-wrap justify-center gap-2">
+          <button type="button" className="btn-primary" onClick={() => openTab()}>
+            <ExternalLink size={16} /> {tabState === 'open' ? 'Go to the class tab' : 'Join again'}
+          </button>
+          <button type="button" className="btn-ghost" onClick={() => router.push(backHref)}>
+            Back
+          </button>
+        </div>
       </div>
     );
   }
@@ -150,7 +201,7 @@ export function LiveFrame({ activityId, backHref, mustWait }: { activityId: numb
           <button type="button" className="btn-primary" onClick={() => openApp()}>
             <Video size={16} /> Open Zoom app
           </button>
-          <button type="button" className="btn-ghost" onClick={() => setInPage(true)}>
+          <button type="button" className="btn-ghost" onClick={() => openTab()}>
             <MonitorPlay size={16} /> Join in the browser
           </button>
         </div>

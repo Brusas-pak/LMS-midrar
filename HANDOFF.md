@@ -104,6 +104,8 @@ Then run `npm install`.
     - LIVE NOW also shows from our own signal (teacher started from the portal and has not left), because Zoom's meeting status lags. Columns `live_classes.host_started_at` / `host_left_at`.
     - Deleting a live class deletes the meeting in Zoom too (tested with the new scope).
     - Zoom calls get a fresh token once when Zoom says a scope is missing.
+    - Each new live class has two switches: "Record in Zoom cloud" and "Upload the recording here by itself" (`live_classes.auto_add_recording`). Only classes with the second switch on get their recording added; the System settings switch only sets where it starts.
+    - "Join in the browser" opens the Zoom page (`/zoom/meeting.html`) in its own tab, so Zoom fills the whole window; the tab shows the class name and a video icon (`/zoom/class-icon.svg`). In its own tab the page shows its own messages (another device, left the class with Join again / Close this tab). If pop-ups are blocked it runs inside the portal page as before.
 
 ## Next steps (in order)
 

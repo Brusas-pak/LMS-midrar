@@ -163,14 +163,15 @@ export async function scheduleLiveClass(
   title: string,
   when: string,
   durationMin: number,
-  opts: { account?: number | null; record?: boolean } = {}
+  opts: { account?: number | null; record?: boolean; autoAdd?: boolean } = {}
 ): Promise<ActionResult> {
   const admin = await requireUser('admin');
   const account = opts.account == null ? null : Math.trunc(Number(opts.account));
   if (account !== null && !(await queryOne('SELECT 1 FROM zoom_accounts WHERE id = $1 AND active', [account]))) {
     return { ok: false, error: 'That Zoom account is not available.' };
   }
-  const record = !!opts.record;
+  const autoAdd = !!opts.autoAdd;
+  const record = !!opts.record || autoAdd; // uploading a recording needs one
   const { zoomConfigured, createMeeting } = await import('@/lib/zoom');
   if (!zoomConfigured()) return { ok: false, error: 'Zoom keys are not set on the server yet.' };
   const t = cleanTitle(title);
@@ -204,11 +205,11 @@ export async function scheduleLiveClass(
   );
   const id = Number(row!.id);
   await query(
-    `INSERT INTO live_classes (activity_id, zoom_meeting_id, zoom_passcode, start_at, duration_min, zoom_account_id, cloud_recording)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-    [id, String(meeting.id), meeting.password ?? '', start.toISOString(), dur, account, record]
+    `INSERT INTO live_classes (activity_id, zoom_meeting_id, zoom_passcode, start_at, duration_min, zoom_account_id, cloud_recording, auto_add_recording)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [id, String(meeting.id), meeting.password ?? '', start.toISOString(), dur, account, record, autoAdd]
   );
-  await audit(admin.id, 'create', 'activity', id, { kind: 'live', title: t, start: start.toISOString(), duration: dur, meeting: String(meeting.id), account, record });
+  await audit(admin.id, 'create', 'activity', id, { kind: 'live', title: t, start: start.toISOString(), duration: dur, meeting: String(meeting.id), account, record, autoAdd });
   refresh(Number(section.batch_id));
   revalidatePath('/dashboard');
   return { ok: true, id };
