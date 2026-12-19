@@ -17,6 +17,9 @@ The owner builds it together with Claude. This file lets a new session, on anoth
 - UI headings use a sans font (Plus Jakarta Sans) with tight tracking, never serif. Urdu text uses Amiri.
 - Commit with explicit file paths, never `git add -A`: the owner's own folder `Portals Ex/` sits inside this one.
 - After each finished piece: type-check, lint, build, test in the browser as admin and as student, then commit and push to GitHub (`Brusas-pak/LMS-midrar`, branch `main`). Commits must be authored by `Brusas-pak`.
+- With every feature, check its security and list the security work briefly in the reply.
+- Test every write path locally, then deploy the demo and open it in a browser to check. Never make test accounts on the live demo.
+- Items are archived, hidden or switched off, never deleted (no-delete triggers on the tables).
 
 ## Stack and how to run
 
@@ -27,13 +30,14 @@ The owner builds it together with Claude. This file lets a new session, on anoth
 - Uploaded files: `.data/uploads` (a Bunny storage driver is planned).
 - Dev server: `npm run dev -- -p 3010` (configuration `lms-dev` in `.claude/launch.json`).
 - Checks: `npx next typegen`, then `npx tsc --noEmit`, `npx eslint src`, `npx next build`.
+  On a computer with little free memory build with one worker: `BUILD_CPUS=1 npm run build` (each worker opens its own database).
 - Demo data: `node scripts/seed-demo.mjs` (refuses to run against a real database).
 
 ## Moving to another computer
 
 GitHub holds the code only. Copy these by hand (USB or a private drive), never through GitHub:
 
-- `.env.local`: the Zoom SDK keys, and later `LIBRETRANSLATE_URL` and (on the server) `TRUST_PROXY=1`.
+- `.env.local`: the Zoom keys (S2S and SDK), SMTP, `DATA_KEY` (encrypts stored secrets such as extra Zoom accounts; never change it once secrets are stored), and later `LIBRETRANSLATE_URL` and (on the server) `TRUST_PROXY=1`.
 - `.data/`: the local database and uploaded files.
 - `LOCAL_TEST_ACCOUNTS.md`: the local test logins.
 
@@ -72,12 +76,46 @@ Then run `npm install`.
    - Email: "Email all" sends each student their marks and a link, through a free Gmail account. Needs `SMTP_USER` (the Gmail address) and `SMTP_PASS` (its App Password) in the server env, and `SITE_URL` (e.g. https://lms.almidrar.com) so links never come from a forged Host header. Every email is logged in `result_emails`. Not yet tested with a real mailbox.
    - Printed-copy requests (addresses, phones) are shown to admins only, not trainers.
 
+8. **Public website (home page like almidrar.com)** (Dec 17–19):
+   - Banners, course cards with filters, course pages, Login / Join LMS pills, phone menu, day/night theme (sun/moon), Back button everywhere.
+   - Popup of coming-soon batches: shows on every visit to the home page (also when coming back from another page) and again 10 minutes after closing.
+   - "Upcoming & ongoing" schedule: picking a row shows that batch with its photo in the big card; the card rotates every 5 s. Past or missing start dates say "Admissions open"; prices show as "Rs 15,000" (`src/lib/price.ts`).
+   - Instructors, welfare initiatives, counseling form, world map with arcs and counting numbers, videos, learner reviews (students send stars, words and an optional short video; shown after admin approval; office can download and replace the video, the original is kept).
+   - FAQs copied from almidrar.com: 6 on the home page, all on `/faqs`. Terms page identical to almidrar.com.
+   - "Verify an official number" (`src/app/VerifyNumber.tsx`): answers with the team only, never a person; visitors can report fake numbers. Admin: Website → Official numbers.
+   - Website settings in admin: home numbers, instructors, counseling, FAQs, numbers.
+9. **Accounts and security** (Dec 17–19):
+   - Sign up, password reset by email, profile page, help center tickets, invoices and payments.
+   - New sign-ups wait for admin approval (Users page: Approve / Reject). Existing users stay approved.
+   - Brakes against attacks from many IPs: per-email limits (5 per 10 min, 20 per day), a site-wide login ceiling, 0.7 s delay per wrong password; signup, reset, counseling, verify and report have per-IP plus site-wide limits. On Vercel the IP comes from `x-real-ip`.
+   - Trainers see only their own batches and students' names (no contact details), can start classes as host and prepare results.
+   - Profile photo for everyone (`src/components/PhotoPicker.tsx`): cut to a 320 px JPEG in the browser (drops GPS/EXIF), `/api/avatar`. Students can see their own and staff photos, never other students'. Logout sits in the avatar menu (staff too: `StaffAccountMenu`).
+10. **QR attendance** (`/admin/attendance`, `src/app/actions/qrAttendance.ts`): admin or trainer picks a batch and scans the student card (Profile page; QR plus the printed code) with the camera (jsQR) or types the code. Once a day per student per batch; wrong batch and fake codes are refused. Table `qr_attendance`.
+11. **Zoom, more** (`src/lib/zoom.ts`, `src/app/actions/zoomAdmin.ts`, `/admin/settings`):
+    - Classes open in the Zoom Workplace app first (`/api/live/[id]/app`), with "Join in the browser" as the fallback.
+    - Extra Zoom accounts in System settings: keys checked with Zoom, secret stored encrypted with `DATA_KEY` (`src/lib/secretBox.ts`), never shown again. The class form lets you pick the account.
+    - "Record in Zoom cloud" per class (needs a paid Zoom plan); with "Add recordings by themselves" on, finished recordings are added to the section as links. The setting is per site (demo and real site each have their own).
+    - Deleting a live class archives it and deletes the meeting in Zoom. The S2S app "LMS Server" now has the scope `meeting:delete:meeting:admin` (added 2026-12-19) and already had `cloud_recording:read:list_recording_files:admin`.
+12. **Content tools:** drag to reorder qualifications, courses, batches, subjects, sections and items (`src/components/Sortable.tsx`, `src/app/actions/arrange.ts`); copy a whole section and paste it into any batch (files are shared, exams come hidden, live classes are left out).
+
+## Waiting to be tested (commit ddef016, local only, not pushed or deployed)
+
+The computer ran out of memory on 2026-12-19, so these are written but not tested:
+
+- One device per student per class: the first device holds the class; another device gets "Use this device" (at most 3 moves per class); a class open in the portal on the old device closes itself within 30 s. A Zoom app on the old device cannot be closed by us. Table `live_devices`, `src/lib/liveDevice.ts`.
+- Staff open live classes inside the staff panel (`/admin/batches/[id]/live/[aid]`) and are sent there from student pages, so leaving a class brings them back to the batch.
+- LIVE NOW also shows from our own signal (teacher started from the portal and has not left), because Zoom's meeting status lags.
+- Zoom calls get a fresh token once when Zoom says a scope is missing.
+
+To do: `BUILD_CPUS=1 npm run build`, test two devices on one class, the takeover, staff leaving a class, and deleting the local test class "Delete test class" (batch 1) so it is also deleted in Zoom. Then push and deploy.
+
 ## Next steps (in order)
 
+0. Finish "Waiting to be tested" above. Queued after it: blogs, services pages; the owner has more items.
 1. Install LibreTranslate on drive F only (`F:\libretranslate`, a Python 3.11 venv, with the pip cache, TMP and the Argos models also on F), then test Urdu ⇄ English. The first install attempt was stopped halfway.
-2. Vercel demo is live at https://almidrar-lms.vercel.app (project `almidrar-lms`, own free Supabase project, private bucket `lms`). Keys for it sit in the gitignored `.env.demo.local` (including `SETUP_CODE` for the first admin at /setup). Redeploy with `npx vercel --prod`; `.vercelignore` uploads only src, public, db and config.
+2. Vercel demo is live at https://almidrar-lms.vercel.app (project `almidrar-lms`, own free Supabase project, private bucket `lms`). Keys for it sit in the gitignored `.env.demo.local` (including `SETUP_CODE` for the first admin at /setup). Redeploy with `npx vercel --prod --yes` (commits must be authored by Brusas-pak or the deploy is blocked); `.vercelignore` uploads only src, public, db and config.
 3. Test result emails with the institute's Gmail App Password (SMTP_USER / SMTP_PASS in .env.local).
 4. Admin dashboard charts: enrollment, live attendance against recording views, students at risk.
-5. Later: Zoom cloud recordings (phase 4: needs Zoom Pro and a public URL), Bunny storage, a mobile app, merging LoR into the LMS.
+5. Later: Bunny storage, a mobile app, merging LoR into the LMS.
 
 Reference plans: `LMS-clone-plan.md` and `LMS-admin-crawl.md` in the owner's `Lor midrar` folder.
