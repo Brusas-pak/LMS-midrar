@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Award, BookOpen, ChevronDown, LifeBuoy, LogOut, ReceiptText, UserRound } from 'lucide-react';
+import { Award, BookOpen, ChevronDown, LifeBuoy, LogOut, ReceiptText, Star, UserRound } from 'lucide-react';
 import { logout } from '@/app/actions/auth';
 
 const LINKS = [
@@ -10,6 +10,7 @@ const LINKS = [
   { href: '/dashboard/profile', label: 'Profile', icon: UserRound },
   { href: '/dashboard/certificates', label: 'My certificates', icon: Award },
   { href: '/dashboard/invoices', label: 'Invoices', icon: ReceiptText },
+  { href: '/dashboard/review', label: 'Write a review', icon: Star },
   { href: '/dashboard/support', label: 'Help center', icon: LifeBuoy },
 ];
 

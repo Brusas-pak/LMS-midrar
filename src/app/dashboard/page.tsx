@@ -1,7 +1,7 @@
 import { Greeting } from '@/components/Greeting';
 import { Suspense } from 'react';
 import Link from 'next/link';
-import { CalendarDays, ChevronRight, HeartHandshake, Lock, PlayCircle, Sparkles, Video } from 'lucide-react';
+import { CalendarDays, ChevronRight, HeartHandshake, Lock, PlayCircle, Sparkles, Star, Video } from 'lucide-react';
 import { Slider } from '@/components/Slider';
 import { requireUser } from '@/lib/auth';
 import { myBatches, type MyBatch } from '@/lib/access';
@@ -314,6 +314,14 @@ function Reminders({ live, upcoming, past }: { live: Ev[]; upcoming: Ev[]; past:
         <Group label="Upcoming" items={upcoming} empty="Nothing this week" kind="next" />
         <Group label="Past" items={past} empty="No recent classes" kind="past" />
       </div>
+      <Link href="/dashboard/review" className="card mt-4 flex items-center gap-3 p-4 transition hover:border-brand">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand/10 text-brand"><Star size={18} /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-bold tracking-tight">Share your experience</span>
+          <span className="block text-xs text-muted">A few words or a short video about your course.</span>
+        </span>
+        <ChevronRight size={16} className="text-muted" />
+      </Link>
     </aside>
   );
 }

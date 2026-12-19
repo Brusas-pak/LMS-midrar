@@ -11,6 +11,7 @@ import { CounselingRequests, type CounselingRow } from './CounselingRequests';
 import type { CounselingStatus } from '@/lib/counseling';
 import { Numbers } from './Numbers';
 import { HomeItems } from './HomeItems';
+import { ReviewModeration, type ModRow } from './ReviewModeration';
 import type { HomeItem, HomeKind } from '@/lib/homeContent';
 
 export const metadata = { title: 'Website settings' };
@@ -19,7 +20,7 @@ const TABS = [
   { id: 'banners', label: 'Banners', icon: Images, note: 'Pictures that slide at the top of the home page. With none, a course banner is made from your batches.' },
   { id: 'courses', label: 'Courses & popup', icon: Megaphone, note: 'Which batches the home page shows, and which ones appear in the popup.' },
   { id: 'numbers', label: 'Numbers', icon: TrendingUp, note: 'The big numbers on the home page, beside the world map. They count up when a visitor scrolls to them.' },
-  { id: 'reviews', label: 'Reviews', icon: MessageSquareQuote, note: 'Voices of our learners on the home page. Add only reviews the person agreed to share; a first name is enough.' },
+  { id: 'reviews', label: 'Reviews', icon: MessageSquareQuote, note: 'Students write reviews from their own account, with stars and an optional short video. Approve the ones to show on the home page.' },
   { id: 'videos', label: 'Videos', icon: Clapperboard, note: 'YouTube videos on the home page. Paste a link; it plays on the page without leaving the site.' },
   { id: 'faqs', label: 'Questions', icon: CircleHelp, note: 'Frequently asked questions near the bottom of the home page.' },
   { id: 'instructors', label: 'Instructors', icon: GraduationCap, note: 'Shown on the home page and on the page of each course they teach. Tick “counsellor” to offer them on the counseling page.' },
@@ -56,12 +57,29 @@ async function Body({ searchParams }: { searchParams: PageProps<'/admin/website'
       {tab === 'courses' && <Courses />}
       {tab === 'welfare' && <Welfare canEdit={user.role === 'admin'} />}
       {tab === 'numbers' && <NumbersTab />}
-      {tab === 'reviews' && <ItemsTab kind="review" />}
+      {tab === 'reviews' && <ReviewsTab />}
       {tab === 'videos' && <ItemsTab kind="video" />}
       {tab === 'faqs' && <ItemsTab kind="faq" />}
       {tab === 'instructors' && <InstructorsTab />}
       {tab === 'counseling' && <CounselingTab />}
     </>
+  );
+}
+
+async function ReviewsTab() {
+  const rows = await query<{ id: string; name: string; email: string; course: string; rating: number; body: string; has_video: boolean; status: ModRow['status']; updated_at: Date | string }>(
+    `SELECT r.id, u.name, u.email, c.title AS course, r.rating, r.body, (r.video_key IS NOT NULL) AS has_video, r.status, r.updated_at
+       FROM course_reviews r JOIN users u ON u.id = r.user_id
+       JOIN batches b ON b.id = r.batch_id JOIN courses c ON c.id = b.course_id
+      ORDER BY r.updated_at DESC LIMIT 300`
+  );
+  return (
+    <ReviewModeration
+      initial={rows.map((r) => ({
+        id: Number(r.id), name: r.name, email: r.email, course: r.course, rating: Number(r.rating), body: r.body, hasVideo: r.has_video, status: r.status,
+        updated: new Date(r.updated_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Karachi' }),
+      }))}
+    />
   );
 }
 

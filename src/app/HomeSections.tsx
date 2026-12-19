@@ -201,3 +201,23 @@ export function ReviewText({ text }: { text: string }) {
     </>
   );
 }
+
+/** A learner's video review: a still frame with a play button, then the player. */
+export function ReviewVideo({ id, name }: { id: number; name: string }) {
+  const [play, setPlay] = useState(false);
+  return (
+    <div className="relative -mx-6 -mt-6 mb-4 aspect-video overflow-hidden rounded-t-2xl bg-night">
+      {play ? (
+        <video src={`/api/review-video/${id}`} controls autoPlay playsInline className="absolute inset-0 h-full w-full object-contain" />
+      ) : (
+        <button type="button" onClick={() => setPlay(true)} className="group absolute inset-0" aria-label={`Play ${name}'s video review`}>
+          <video src={`/api/review-video/${id}#t=0.5`} preload="metadata" muted playsInline className="h-full w-full object-cover opacity-80" aria-hidden />
+          <span className="absolute left-1/2 top-1/2 grid h-14 w-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-brand text-white shadow-lg shadow-black/30 transition group-hover:scale-110">
+            <svg viewBox="0 0 24 24" className="ml-1 h-6 w-6 fill-current" aria-hidden><path d="M8 5v14l11-7z" /></svg>
+          </span>
+          <span className="absolute bottom-3 left-3 rounded-full bg-black/60 px-2.5 py-1 text-xs font-semibold text-white">Video review</span>
+        </button>
+      )}
+    </div>
+  );
+}

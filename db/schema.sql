@@ -535,6 +535,25 @@ CREATE TABLE IF NOT EXISTS home_content (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE OR REPLACE TRIGGER home_content_no_delete BEFORE DELETE ON home_content FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+
+-- Reviews written by enrolled students (optionally with a short video). Shown on the home page only after an admin approves.
+CREATE TABLE IF NOT EXISTS course_reviews (
+  id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id     bigint      NOT NULL REFERENCES users(id),
+  batch_id    bigint      NOT NULL REFERENCES batches(id),
+  rating      int         NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  body        text        NOT NULL,
+  video_key   text,
+  video_mime  text,
+  video_size  bigint,
+  status      text        NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'hidden')),
+  reviewed_by bigint      REFERENCES users(id),
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  updated_at  timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, batch_id)
+);
+CREATE INDEX IF NOT EXISTS course_reviews_status_idx ON course_reviews(status, updated_at DESC);
+CREATE OR REPLACE TRIGGER course_reviews_no_delete BEFORE DELETE ON course_reviews FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 INSERT INTO home_content (kind,title,body,sort) SELECT 'faq',v.t,v.b,v.s FROM (VALUES ('What courses does Al Midrar offer?','Islamic studies, Arabic, Quran and tajweed, and personal development programmes, for every level. Some are diplomas with semesters, others are short courses.',1),('How do I register for a course?','Press Join LMS and create your account, then choose a course and enrol with our team on WhatsApp or by phone. Once enrolled, the course opens in your account.',2),('Are there separate arrangements for men and women?','Yes. Classes and events have suitable arrangements for both, so everyone can learn in comfort and privacy.',3),('Can I study online from anywhere?','Yes. Live classes, recordings, exams and certificates are all in the portal, so you can learn from anywhere in the world.',4),('Do you teach Arabic?','Yes. The Diploma in Arabic Language and Applicative Quranic Arabic help you read Arabic and understand the Quran more deeply.',5),('Does Al Midrar offer counseling?','Yes. Faith-based counseling for marriage, family, career and personal matters. Book a session on the Counseling page.',6)) AS v(t,b,s)
   WHERE NOT EXISTS (SELECT 1 FROM home_content WHERE kind='faq');
 INSERT INTO home_content (kind,title,extra,sort) SELECT 'video',v.t,v.e,v.s FROM (VALUES ('Duniya Me Allah Se Mulaqat Ka Shauk Hai?','KmctxwhCyuQ',1),('Zindagi Tumhara Faisla Hai Beta','Fjt4HCoGPLw',2),('Understanding Your Enemies | Podcast 19','TZftOEDoGMM',3),('The Secret to Self-Control & Inner Battle | Podcast 17','Qv-5yyy6o98',4),('Madarsay ka bacha aur kamyabi ka mayar','Of3sW25nIJk',5),('Logon Ki Selection','xUktTri9IV4',6),('Ghulami and Price of Independence | Podcast 20','jiMGcy6raYo',7),('When Life Hits You | Podcast 21','fwNDsTLs1Tg',8)) AS v(t,e,s)

@@ -1,18 +1,19 @@
 import Link from 'next/link';
-import { ArrowRight, ChevronDown, PlayCircle, Quote, Star } from 'lucide-react';
+import { ArrowRight, BadgeCheck, ChevronDown, PlayCircle, Quote, Star } from 'lucide-react';
 import { query } from '@/lib/db';
 import { INSTITUTE } from '@/lib/institute';
-import { ReviewText, VideoCard } from './HomeSections';
+import { approvedReviews } from '@/lib/reviews';
+import { ReviewText, ReviewVideo, VideoCard } from './HomeSections';
 
 type Row = { id: string; kind: 'faq' | 'review' | 'video'; title: string; body: string; extra: string; rating: number };
 
 async function load() {
   const rows = await query<Row>(
-    `SELECT id, kind, title, body, extra, rating FROM home_content WHERE visible AND NOT archived ORDER BY sort, id`
+    `SELECT id, kind, title, body, extra, rating FROM home_content WHERE visible AND NOT archived AND kind <> 'review' ORDER BY sort, id`
   );
   return {
     faqs: rows.filter((r) => r.kind === 'faq'),
-    reviews: rows.filter((r) => r.kind === 'review'),
+    reviews: await approvedReviews(12),
     videos: rows.filter((r) => r.kind === 'video' && /^[A-Za-z0-9_-]{11}$/.test(r.extra)),
   };
 }
@@ -52,6 +53,7 @@ export async function HomeExtras() {
             {reviews.map((r) => (
               <li key={r.id} className="card relative flex w-[85%] shrink-0 snap-start flex-col p-6 sm:w-[46%] lg:w-[31.5%]">
                 <Quote size={34} className="absolute right-5 top-5 text-brand/15" aria-hidden />
+                {r.hasVideo && <ReviewVideo id={r.id} name={r.name} />}
                 <span className="flex gap-0.5" aria-label={`${r.rating} out of 5 stars`}>
                   {[1, 2, 3, 4, 5].map((n) => (
                     <Star key={n} size={16} className={n <= r.rating ? 'fill-brand text-brand' : 'text-line'} aria-hidden />
@@ -61,10 +63,12 @@ export async function HomeExtras() {
                   <ReviewText text={r.body} />
                 </div>
                 <div className="mt-5 flex items-center gap-3 border-t border-line pt-4">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand/10 font-bold text-brand-dark">{r.title.trim()[0]?.toUpperCase()}</span>
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand/10 font-bold text-brand-dark">{r.name[0]?.toUpperCase()}</span>
                   <span className="min-w-0">
-                    <span className="block truncate font-semibold">{r.title}</span>
-                    {r.extra && <span className="block truncate text-xs text-muted">{r.extra}</span>}
+                    <span className="flex items-center gap-1.5 truncate font-semibold">
+                      {r.name} <BadgeCheck size={15} className="shrink-0 text-emerald-600" aria-label="Verified student" />
+                    </span>
+                    <span className="block truncate text-xs text-muted">Student · {r.course}</span>
                   </span>
                 </div>
               </li>

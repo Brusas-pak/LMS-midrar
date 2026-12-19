@@ -191,3 +191,34 @@ export async function discardUpload(key: string) {
   }
   fs.rmSync(fullPath(key), { force: true });
 }
+
+// ── Short review videos ──────────────────────────────────────────────────────
+
+export const REVIEW_VIDEO_TYPES: Record<string, string> = { '.mp4': 'video/mp4', '.mov': 'video/mp4', '.m4v': 'video/mp4', '.webm': 'video/webm' };
+export const MAX_REVIEW_VIDEO_BYTES = 60 * 1024 * 1024;
+export const REVIEW_VIDEO_KEY = /^reviews\/[0-9a-f]{32}\.(mp4|webm)$/;
+
+/** True when the file's first bytes really are an MP4/MOV (ftyp box) or WebM (EBML) video. */
+export async function looksLikeVideo(key: string): Promise<boolean> {
+  let b: Buffer;
+  try {
+    if (remote) {
+      const res = await fetch(sbObject(key, 'authenticated'), { headers: { ...sbHeaders(), Range: 'bytes=0-11' }, cache: 'no-store' });
+      if (!res.ok) return false;
+      b = Buffer.from(await res.arrayBuffer());
+    } else {
+      const fd = fs.openSync(fullPath(key), 'r');
+      b = Buffer.alloc(12);
+      try {
+        fs.readSync(fd, b, 0, 12, 0);
+      } finally {
+        fs.closeSync(fd);
+      }
+    }
+  } catch {
+    return false;
+  }
+  const mp4 = b.toString('latin1', 4, 8) === 'ftyp';
+  const webm = b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3;
+  return mp4 || webm;
+}
