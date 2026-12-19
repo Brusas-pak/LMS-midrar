@@ -17,7 +17,7 @@ async function Live({ params }: PageProps<'/learn/[id]/live/[aid]'>) {
   if (!item || String(item.batch_id) !== id || item.kind !== 'live') notFound();
   const live = await getLiveClass(Number(item.id));
   if (!live) notFound();
-  const state = await classStatus(live.start_at, live.duration_min, live.zoom_meeting_id);
+  const state = await classStatus(live.start_at, live.duration_min, live.zoom_meeting_id, live.zoom_account);
   const joinable = canJoin(state) || user.role !== 'student';
 
   return (

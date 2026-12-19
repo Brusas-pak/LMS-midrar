@@ -69,12 +69,42 @@ export async function renameActivity(id: number, title: string): Promise<ActionR
   return { ok: true };
 }
 
-/** Hides the item for good (kept in the database and the file stays in storage). */
+/**
+ * Removes the item from the course (kept in the database and the file stays in storage, so it can be brought back).
+ * For a live class the meeting is also deleted in Zoom, so the link stops working there too.
+ */
 export async function archiveActivity(id: number): Promise<ActionResult> {
   const admin = await requireUser('admin');
+  const item = await queryOne<{ kind: string }>('SELECT kind FROM activities WHERE id = $1 AND NOT archived', [id]);
+  if (!item) return { ok: false, error: 'Not found.' };
+  let zoomNote = '';
+  if (item.kind === 'live') {
+    const live = await queryOne<{ zoom_meeting_id: string; zoom_account_id: string | null; zoom_deleted: boolean }>(
+      'SELECT zoom_meeting_id, zoom_account_id, zoom_deleted FROM live_classes WHERE activity_id = $1',
+      [id]
+    );
+    if (live && !live.zoom_deleted) {
+      const { deleteMeeting, zoomConfigured } = await import('@/lib/zoom');
+      if (!zoomConfigured()) return { ok: false, error: 'Zoom keys are not set, so the meeting cannot be deleted in Zoom.' };
+      try {
+        await deleteMeeting(live.zoom_meeting_id, live.zoom_account_id === null ? null : Number(live.zoom_account_id));
+      } catch (e) {
+        console.error(e);
+        const scope = /scopes/i.test(String((e as Error)?.message));
+        return {
+          ok: false,
+          error: scope
+            ? 'The Zoom app is not allowed to delete meetings yet: add the scope meeting:delete:meeting:admin in the Zoom Marketplace app. Nothing was changed.'
+            : 'Zoom did not delete the meeting. Nothing was changed; try again.',
+        };
+      }
+      await query('UPDATE live_classes SET zoom_deleted = true WHERE activity_id = $1', [id]);
+      zoomNote = live.zoom_meeting_id;
+    }
+  }
   const row = await queryOne<{ title: string }>('UPDATE activities SET archived = true WHERE id = $1 RETURNING title', [id]);
   if (!row) return { ok: false, error: 'Not found.' };
-  await audit(admin.id, 'archive', 'activity', id, { title: row.title });
+  await audit(admin.id, 'archive', 'activity', id, { title: row.title, ...(zoomNote ? { zoomDeleted: zoomNote } : {}) });
   refresh(await batchOfActivity(id));
   return { ok: true };
 }
@@ -128,8 +158,19 @@ export async function setEnrollmentStatus(id: number, status: 'allowed' | 'block
 // ── Live Zoom classes ────────────────────────────────────────────────────────
 
 /** Schedules a Zoom meeting and adds it as a 'live' item in the section. `when` is Pakistan time from a datetime-local input. */
-export async function scheduleLiveClass(sectionId: number, title: string, when: string, durationMin: number): Promise<ActionResult> {
+export async function scheduleLiveClass(
+  sectionId: number,
+  title: string,
+  when: string,
+  durationMin: number,
+  opts: { account?: number | null; record?: boolean } = {}
+): Promise<ActionResult> {
   const admin = await requireUser('admin');
+  const account = opts.account == null ? null : Math.trunc(Number(opts.account));
+  if (account !== null && !(await queryOne('SELECT 1 FROM zoom_accounts WHERE id = $1 AND active', [account]))) {
+    return { ok: false, error: 'That Zoom account is not available.' };
+  }
+  const record = !!opts.record;
   const { zoomConfigured, createMeeting } = await import('@/lib/zoom');
   if (!zoomConfigured()) return { ok: false, error: 'Zoom keys are not set on the server yet.' };
   const t = cleanTitle(title);
@@ -149,7 +190,7 @@ export async function scheduleLiveClass(sectionId: number, title: string, when: 
 
   let meeting;
   try {
-    meeting = await createMeeting(t, start.toISOString().replace(/\.\d{3}Z$/, 'Z'), dur);
+    meeting = await createMeeting(t, start.toISOString().replace(/\.\d{3}Z$/, 'Z'), dur, { account, record });
   } catch (e) {
     console.error(e);
     return { ok: false, error: 'Zoom did not accept the class. Check the Zoom keys and try again.' };
@@ -163,10 +204,11 @@ export async function scheduleLiveClass(sectionId: number, title: string, when: 
   );
   const id = Number(row!.id);
   await query(
-    `INSERT INTO live_classes (activity_id, zoom_meeting_id, zoom_passcode, start_at, duration_min) VALUES ($1, $2, $3, $4, $5)`,
-    [id, String(meeting.id), meeting.password ?? '', start.toISOString(), dur]
+    `INSERT INTO live_classes (activity_id, zoom_meeting_id, zoom_passcode, start_at, duration_min, zoom_account_id, cloud_recording)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    [id, String(meeting.id), meeting.password ?? '', start.toISOString(), dur, account, record]
   );
-  await audit(admin.id, 'create', 'activity', id, { kind: 'live', title: t, start: start.toISOString(), duration: dur, meeting: String(meeting.id) });
+  await audit(admin.id, 'create', 'activity', id, { kind: 'live', title: t, start: start.toISOString(), duration: dur, meeting: String(meeting.id), account, record });
   refresh(Number(section.batch_id));
   revalidatePath('/dashboard');
   return { ok: true, id };

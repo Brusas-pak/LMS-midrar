@@ -2,11 +2,12 @@
 
 import { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Archive, ArrowDown, ArrowUp, Check, ClipboardCheck, Download, Eye, EyeOff, Link2, Pencil, Upload, Video, X } from 'lucide-react';
+import { Trash2, ArrowDown, ArrowUp, Check, ClipboardCheck, Download, Eye, EyeOff, Link2, Pencil, Upload, Video, X } from 'lucide-react';
 import { createExam } from '@/app/actions/exams';
 import { addLink, archiveActivity, moveActivity, renameActivity, scheduleLiveClass, setActivityFlag } from '@/app/actions/content';
 import type { ActionResult } from '@/app/actions/courses';
 import { IconBtn } from '@/components/tree';
+import { Sortable } from '@/components/Sortable';
 import { KindIcon, KIND_LABEL, formatSize } from '@/components/kinds';
 
 export type Item = {
@@ -20,26 +21,30 @@ export type Item = {
   live?: { when: string; minutes: number; attended: number; batchId: number };
 };
 
+export type ZoomChoice = { id: number; label: string };
+
 export function SectionItems({
   sectionId,
   items,
   canEdit,
   zoomReady,
+  zoomAccounts = [],
 }: {
   sectionId: number;
   items: Item[];
   canEdit: boolean;
   zoomReady: boolean;
+  zoomAccounts?: ZoomChoice[];
 }) {
   return (
     <div className="border-t border-line">
       {items.length === 0 && <p className="px-4 py-3 text-xs text-muted">No content yet.</p>}
-      <ul className="divide-y divide-line">
+      <Sortable kind="activity" parentId={sectionId} ids={items.map((it) => it.id)} disabled={!canEdit} className="divide-y divide-line [&>div]:rounded-none">
         {items.map((it, i) => (
           <Row key={it.id} item={it} canEdit={canEdit} first={i === 0} last={i === items.length - 1} />
         ))}
-      </ul>
-      {canEdit && <AddBar sectionId={sectionId} zoomReady={zoomReady} />}
+      </Sortable>
+      {canEdit && <AddBar sectionId={sectionId} zoomReady={zoomReady} zoomAccounts={zoomAccounts} />}
     </div>
   );
 }
@@ -64,7 +69,7 @@ function Row({ item, canEdit, first, last }: { item: Item; canEdit: boolean; fir
   const href = item.kind === 'link' ? item.url! : item.kind === 'live' && item.live ? `/learn/${item.live.batchId}/live/${item.id}` : item.kind === 'exam' ? `/admin/exams/${item.id}` : `/api/files/${item.id}`;
 
   return (
-    <li className={`group px-4 py-2.5 ${item.visible ? '' : 'bg-paper/60'}`}>
+    <div className={`group px-4 py-2.5 ${item.visible ? '' : 'bg-paper/60'}`}>
       <div className="flex items-center gap-3">
         <KindIcon kind={item.kind} />
         {editing ? (
@@ -140,25 +145,28 @@ function Row({ item, canEdit, first, last }: { item: Item; canEdit: boolean; fir
               <Pencil size={14} />
             </IconBtn>
             <IconBtn
-              label="Archive item"
+              label={item.kind === 'live' ? 'Delete class (also in Zoom)' : 'Delete item'}
               onClick={() => {
-                if (confirm(`Archive "${item.title}"? It will be hidden, not deleted.`)) run(() => archiveActivity(item.id));
+                const msg = item.kind === 'live'
+                  ? `Delete the live class "${item.title}"? The meeting is deleted in Zoom too, and the link stops working. The record stays in the archive.`
+                  : `Delete "${item.title}"? Students will not see it any more. A copy stays in the archive.`;
+                if (confirm(msg)) run(() => archiveActivity(item.id));
               }}
               disabled={pending}
             >
-              <Archive size={14} />
+              <Trash2 size={14} />
             </IconBtn>
           </span>
         )}
       </div>
       {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
-    </li>
+    </div>
   );
 }
 
 type Upload = { name: string; percent: number; error?: string };
 
-function AddBar({ sectionId, zoomReady }: { sectionId: number; zoomReady: boolean }) {
+function AddBar({ sectionId, zoomReady, zoomAccounts }: { sectionId: number; zoomReady: boolean; zoomAccounts: ZoomChoice[] }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploads, setUploads] = useState<Upload[]>([]);
@@ -169,6 +177,8 @@ function AddBar({ sectionId, zoomReady }: { sectionId: number; zoomReady: boolea
   const [liveTitle, setLiveTitle] = useState('');
   const [liveWhen, setLiveWhen] = useState('');
   const [liveMin, setLiveMin] = useState('60');
+  const [liveAcc, setLiveAcc] = useState('');
+  const [liveRec, setLiveRec] = useState(false);
   const [examOpen, setExamOpen] = useState(false);
   const [exam, setExam] = useState({ title: '', opens: '', closes: '', minutes: '30' });
   const [drag, setDrag] = useState(false);
@@ -287,14 +297,25 @@ function AddBar({ sectionId, zoomReady }: { sectionId: number; zoomReady: boolea
               Length (minutes)
               <input type="number" min={10} max={600} className="input w-28 py-1.5" value={liveMin} onChange={(e) => setLiveMin(e.target.value)} />
             </label>
+            <label className="text-xs text-muted">
+              Zoom account
+              <select className="input py-1.5" value={liveAcc} onChange={(e) => setLiveAcc(e.target.value)}>
+                <option value="">Main account</option>
+                {zoomAccounts.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+              </select>
+            </label>
           </div>
+          <label className="flex items-center gap-2 text-xs">
+            <input type="checkbox" checked={liveRec} onChange={(e) => setLiveRec(e.target.checked)} />
+            Record in Zoom cloud (paid Zoom plan; added to this section by itself if that is on in System settings)
+          </label>
           <div className="flex gap-2">
             <button
               type="button"
               className="btn-primary py-1.5"
               disabled={pending}
               onClick={() =>
-                run(() => scheduleLiveClass(sectionId, liveTitle, liveWhen, Number(liveMin)), () => {
+                run(() => scheduleLiveClass(sectionId, liveTitle, liveWhen, Number(liveMin), { account: liveAcc ? Number(liveAcc) : null, record: liveRec }), () => {
                   setLiveTitle('');
                   setLiveWhen('');
                   setLiveOpen(false);

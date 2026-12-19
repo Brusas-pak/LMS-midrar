@@ -2,17 +2,19 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Award, BookOpen, ClipboardList, Globe, LayoutDashboard, LifeBuoy, ReceiptText, Users } from 'lucide-react';
+import { Award, BookOpen, ClipboardList, Globe, LayoutDashboard, LifeBuoy, QrCode, ReceiptText, Settings, Users } from 'lucide-react';
 
 const ITEMS = [
   { href: '/admin', label: 'Overview', icon: LayoutDashboard, exact: true, also: '', admin: false },
   { href: '/admin/courses', label: 'Course Management', icon: BookOpen, exact: false, also: '/admin/batches', admin: false },
   { href: '/admin/users', label: 'Users', icon: Users, exact: false, also: '', admin: true },
+  { href: '/admin/attendance', label: 'QR attendance', icon: QrCode, exact: false, also: '', admin: false },
   { href: '/admin/results', label: 'Results', icon: ClipboardList, exact: false, also: '', admin: false },
   { href: '/admin/certificates', label: 'Certificates', icon: Award, exact: false, also: '', admin: true },
   { href: '/admin/invoices', label: 'Invoices', icon: ReceiptText, exact: false, also: '', admin: true },
   { href: '/admin/support', label: 'Support Tickets', icon: LifeBuoy, exact: false, also: '', admin: true },
   { href: '/admin/website', label: 'Website', icon: Globe, exact: false, also: '', admin: true },
+  { href: '/admin/settings', label: 'System settings', icon: Settings, exact: false, also: '', admin: true },
 ];
 
 // Trainers see only what they use: overview, their courses and results. The pages check the role too.

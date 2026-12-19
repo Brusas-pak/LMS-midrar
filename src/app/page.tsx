@@ -410,8 +410,8 @@ function CardsSkeleton() {
 }
 
 async function Schedule() {
-  const rows = await query<{ id: string; course: string; title: string; status: string; start_date: string | Date | null; price: string; duration: string; sessions: number | null; delivery: string }>(
-    `SELECT b.id, c.title AS course, b.title, b.status, b.start_date, b.price, b.duration, b.sessions, b.delivery
+  const rows = await query<{ id: string; course: string; title: string; status: string; start_date: string | Date | null; price: string; duration: string; sessions: number | null; delivery: string; has_cover: boolean }>(
+    `SELECT b.id, c.title AS course, b.title, b.status, b.start_date, b.price, b.duration, b.sessions, b.delivery, (b.cover_key IS NOT NULL) AS has_cover
        FROM batches b JOIN courses c ON c.id = b.course_id JOIN qualifications q ON q.id = c.qualification_id
       WHERE NOT b.archived AND NOT c.archived AND NOT q.archived AND b.status IN ('published', 'coming_soon')
       ORDER BY (b.status = 'coming_soon') DESC, b.start_date ASC NULLS LAST, b.id DESC LIMIT 12`
@@ -420,7 +420,7 @@ async function Schedule() {
     const iso = r.start_date ? new Date(r.start_date).toISOString().slice(0, 10) : null;
     return {
       id: Number(r.id), course: r.course, batch: r.title, upcoming: r.status === 'coming_soon',
-      start: iso ? `${iso}T00:00:00+05:00` : null, startLabel: day(r.start_date), price: formatPrice(r.price),
+      start: iso ? `${iso}T00:00:00+05:00` : null, startLabel: day(r.start_date), price: formatPrice(r.price), hasCover: r.has_cover,
       facts: [r.delivery === 'recorded' ? 'Recorded' : 'Live online', r.duration, r.sessions ? `${r.sessions} sessions` : ''].filter(Boolean).join(' · '),
     };
   });

@@ -11,7 +11,7 @@ import { BackButton } from './BackButton';
 async function Account() {
   const user = await getCurrentUser();
   if (!user) return null;
-  return <AccountMenu name={user.name} email={user.email} />;
+  return <AccountMenu id={user.id} name={user.name} email={user.email} photo={user.photo} />;
 }
 
 /** Header and page frame for the student side. */

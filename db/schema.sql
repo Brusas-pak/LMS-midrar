@@ -19,6 +19,8 @@ CREATE TABLE IF NOT EXISTS users (
 ALTER TABLE users ADD COLUMN IF NOT EXISTS approval text NOT NULL DEFAULT 'approved';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS approved_by bigint REFERENCES users(id);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS approved_at timestamptz;
+-- Profile photo (a small square JPEG made in the browser). Older photos stay in storage.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS photo_key text;
 DO $$ BEGIN
   ALTER TABLE users ADD CONSTRAINT users_approval_chk CHECK (approval IN ('pending', 'approved', 'rejected'));
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
@@ -567,6 +569,48 @@ CREATE INDEX IF NOT EXISTS course_reviews_status_idx ON course_reviews(status, u
 ALTER TABLE course_reviews ADD COLUMN IF NOT EXISTS original_video_key text;
 ALTER TABLE course_reviews ADD COLUMN IF NOT EXISTS edited_by bigint REFERENCES users(id);
 CREATE OR REPLACE TRIGGER course_reviews_no_delete BEFORE DELETE ON course_reviews FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+
+-- More Zoom accounts (the main one stays in the server's env). The client secret is stored encrypted
+-- with DATA_KEY and is never sent back to the browser. Switched off, never deleted.
+CREATE TABLE IF NOT EXISTS zoom_accounts (
+  id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  label       text        NOT NULL CHECK (length(label) BETWEEN 2 AND 80),
+  account_id  text        NOT NULL,
+  client_id   text        NOT NULL,
+  secret_enc  text        NOT NULL,
+  active      boolean     NOT NULL DEFAULT true,
+  added_by    bigint      REFERENCES users(id),
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (account_id, client_id)
+);
+CREATE OR REPLACE TRIGGER zoom_accounts_no_delete BEFORE DELETE ON zoom_accounts FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+-- Which Zoom account a class was made on (NULL = the main one), and its cloud recording.
+ALTER TABLE live_classes ADD COLUMN IF NOT EXISTS zoom_account_id bigint REFERENCES zoom_accounts(id);
+ALTER TABLE live_classes ADD COLUMN IF NOT EXISTS cloud_recording boolean NOT NULL DEFAULT false;
+ALTER TABLE live_classes ADD COLUMN IF NOT EXISTS recording_activity_id bigint REFERENCES activities(id);
+ALTER TABLE live_classes ADD COLUMN IF NOT EXISTS zoom_deleted boolean NOT NULL DEFAULT false;
+
+-- Simple settings the office can change (one row per setting).
+CREATE TABLE IF NOT EXISTS app_settings (
+  key        text PRIMARY KEY,
+  value      jsonb       NOT NULL,
+  updated_by bigint      REFERENCES users(id),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+INSERT INTO app_settings (key, value) VALUES ('recordings', '{"autoAdd": false}') ON CONFLICT (key) DO NOTHING;
+
+-- Attendance by scanning the student card QR in class: one mark per student, batch and day (Pakistan date).
+CREATE TABLE IF NOT EXISTS qr_attendance (
+  id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id    bigint      NOT NULL REFERENCES users(id),
+  batch_id   bigint      NOT NULL REFERENCES batches(id),
+  day        date        NOT NULL,
+  scanned_by bigint      REFERENCES users(id),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, batch_id, day)
+);
+CREATE INDEX IF NOT EXISTS qr_attendance_batch_idx ON qr_attendance(batch_id, day);
+CREATE OR REPLACE TRIGGER qr_attendance_no_delete BEFORE DELETE ON qr_attendance FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 
 -- Official numbers the public can check ("is this WhatsApp really Al Midrar?"). The check answers with the team only,
 -- never a person's name. Numbers are kept as +countrycode digits. Switched off, never deleted.

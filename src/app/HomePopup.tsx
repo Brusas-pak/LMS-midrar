@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { CalendarDays, Clock, PlayCircle, Radio, X } from 'lucide-react';
 import { CoverImage } from './HomeCourses';
@@ -11,7 +11,7 @@ export type PopupSlide = {
 };
 
 /**
- * Announces coming-soon batches. Kept gentle: it waits a moment, shows once per visit, closes with
+ * Announces coming-soon batches. It waits a moment, shows on every visit to the home page and again 10 minutes after it was closed, closes with
  * Esc, a click outside or "No thanks", and slides between batches slowly (not at all for reduced motion).
  */
 export function HomePopup({ slides }: { slides: PopupSlide[] }) {
@@ -19,27 +19,36 @@ export function HomePopup({ slides }: { slides: PopupSlide[] }) {
   const [openedAt, setOpenedAt] = useState(0);
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
-  const seenKey = `popup-${slides.map((s) => s.id).join('-')}`;
   const n = slides.length;
+  const [round, setRound] = useState(0); // each opening, so the timer below restarts after a close
+
+  // Opens a moment after the page is shown: on every visit to the home page (also when coming back from
+  // another page), and again 10 minutes after the visitor closed it while staying on the page.
+  // Next keeps the page alive (with its state) when the visitor goes to another page and comes back.
+  // Effects with no inputs run again each time the page is shown, so this marks a fresh visit.
+  const freshVisit = useRef(true);
+  useEffect(() => {
+    freshVisit.current = true;
+  }, []);
 
   useEffect(() => {
-    let seen = false;
-    try {
-      seen = sessionStorage.getItem(seenKey) === '1';
-    } catch {}
-    if (seen) return;
-    const t = setTimeout(() => {
-      setOpenedAt(Date.now());
-      setOpen(true);
-    }, 1500);
+    if (open) return;
+    const soon = round === 0 || freshVisit.current;
+    freshVisit.current = false;
+    const t = setTimeout(
+      () => {
+        setOpenedAt(Date.now());
+        setI(0);
+        setOpen(true);
+      },
+      soon ? 1500 : 10 * 60_000
+    );
     return () => clearTimeout(t);
-  }, [seenKey]);
+  }, [open, round]);
 
   const close = () => {
     setOpen(false);
-    try {
-      sessionStorage.setItem(seenKey, '1');
-    } catch {}
+    setRound((r) => r + 1);
   };
 
   useEffect(() => {

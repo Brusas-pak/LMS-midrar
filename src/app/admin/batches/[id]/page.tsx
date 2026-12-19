@@ -14,6 +14,8 @@ import { zoomConfigured } from '@/lib/zoom';
 import { Students, type Enrolled } from './Students';
 import { CoverEditor } from './CoverEditor';
 import { SectionFold } from './SectionFold';
+import { CopySectionButton, PasteSection } from './SectionClipboard';
+import { Sortable } from '@/components/Sortable';
 import { Trainers } from './Trainers';
 import { BatchCover } from '@/components/BatchCover';
 
@@ -114,6 +116,10 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
     expired: r.expired, watched: Number(r.watched),
   }));
 
+  const zoomAccounts = editing
+    ? (await query<{ id: string; label: string }>('SELECT id, label FROM zoom_accounts WHERE active ORDER BY id')).map((a) => ({ id: Number(a.id), label: a.label }))
+    : [];
+
   const trainers = editing
     ? await query<{ id: string; name: string; on: boolean }>(
         `SELECT u.id, u.name, EXISTS (SELECT 1 FROM batch_trainers t WHERE t.batch_id = $1 AND t.user_id = u.id AND t.active) AS on
@@ -159,6 +165,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
         <div className="card">
           {/* Subject tabs */}
           <div className="flex flex-wrap items-center gap-1 border-b border-line px-3 pt-3">
+            <Sortable kind="subject" parentId={id} ids={subjects.map((s) => Number(s.id))} disabled={!editing} grip={false} className="flex flex-wrap items-center gap-1">
             {subjects.map((s) => {
               const active = current && s.id === current.id;
               return (
@@ -179,14 +186,16 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
                 </div>
               );
             })}
+            </Sortable>
             {canEdit && <InlineAdd kind="subject" parentId={id} className="px-2 py-2" />}
           </div>
 
           {/* Sections of the chosen subject */}
           <div className="space-y-3 p-4">
             {!current && <p className="text-sm text-muted">Add a subject first (for example “Grammar”).</p>}
-            {current &&
-              sections.map((sec, i) => {
+            {current && (
+              <Sortable kind="section" parentId={Number(current.id)} ids={sections.map((s) => Number(s.id))} disabled={!editing} className="space-y-3">
+              {sections.map((sec, i) => {
                 const items = itemsBySection.get(String(sec.id)) ?? [];
                 return editing ? (
                   <SectionFold
@@ -194,12 +203,17 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
                     defaultOpen={i === 0}
                     count={items.length}
                     title={
-                      <EditableTitle kind="section" id={Number(sec.id)} title={sec.title} canEdit>
-                        <h3 className="truncate font-semibold">{sec.title}</h3>
-                      </EditableTitle>
+                      <div className="flex items-center gap-1">
+                        <div className="min-w-0 flex-1">
+                          <EditableTitle kind="section" id={Number(sec.id)} title={sec.title} canEdit>
+                            <h3 className="truncate font-semibold">{sec.title}</h3>
+                          </EditableTitle>
+                        </div>
+                        <CopySectionButton id={Number(sec.id)} title={sec.title} />
+                      </div>
                     }
                   >
-                    <SectionItems sectionId={Number(sec.id)} items={items} canEdit zoomReady={zoomConfigured()} />
+                    <SectionItems sectionId={Number(sec.id)} items={items} canEdit zoomReady={zoomConfigured()} zoomAccounts={zoomAccounts} />
                   </SectionFold>
                 ) : (
                   // View mode: each section folds; the first one starts open.
@@ -213,7 +227,10 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
                   </details>
                 );
               })}
+              </Sortable>
+            )}
             {current && sections.length === 0 && <p className="text-sm text-muted">No sections in this subject yet.</p>}
+            {current && editing && <PasteSection subjectId={Number(current.id)} />}
             {current && canEdit && <InlineAdd kind="section" parentId={Number(current.id)} />}
           </div>
         </div>

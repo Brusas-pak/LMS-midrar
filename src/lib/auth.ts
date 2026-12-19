@@ -11,6 +11,8 @@ export interface CurrentUser {
   name: string;
   email: string;
   role: Role;
+  /** A short version of the profile photo (changes when it changes), or null when there is none. */
+  photo: string | null;
 }
 
 export const SESSION_COOKIE = 'lms_session';
@@ -71,14 +73,19 @@ export async function endSession() {
 export async function getCurrentUser(): Promise<CurrentUser | null> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
-  const row = await queryOne<{ id: string; name: string; email: string; role: Role }>(
-    `SELECT u.id, u.name, u.email, u.role
+  const row = await queryOne<{ id: string; name: string; email: string; role: Role; photo_key: string | null }>(
+    `SELECT u.id, u.name, u.email, u.role, u.photo_key
        FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = $1 AND s.expires_at > now() AND u.active AND u.approval = 'approved'`,
     [hashToken(token)]
   );
-  return row ? { ...row, id: Number(row.id) } : null;
+  if (!row) return null;
+  const { photo_key, ...rest } = row;
+  return { ...rest, id: Number(row.id), photo: photoVersion(photo_key) };
 }
+
+/** The part of a photo key used to refresh cached copies; never the storage path itself. */
+export const photoVersion = (key: string | null) => (key ? key.slice(-12, -4).replace(/[^0-9a-f]/g, '') || null : null);
 
 /** Use at the top of every protected page and server action. */
 export async function requireUser(...roles: Role[]): Promise<CurrentUser> {

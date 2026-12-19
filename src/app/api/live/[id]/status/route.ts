@@ -15,6 +15,6 @@ export async function GET(_request: Request, ctx: RouteContext<'/api/live/[id]/s
   const item = await openableActivity(user, id);
   const live = item?.kind === 'live' ? await getLiveClass(id) : null;
   if (!live) return Response.json({ ok: false }, { status: 404 });
-  const status = await classStatus(live.start_at, live.duration_min, live.zoom_meeting_id);
+  const status = await classStatus(live.start_at, live.duration_min, live.zoom_meeting_id, live.zoom_account);
   return Response.json({ ok: true, status }, { headers: { 'Cache-Control': 'no-store' } });
 }

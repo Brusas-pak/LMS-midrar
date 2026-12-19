@@ -2,7 +2,7 @@ import 'server-only';
 import { queryOne } from '@/lib/db';
 import { getMeeting, zoomConfigured } from '@/lib/zoom';
 
-export type LiveClass = { zoom_meeting_id: string; zoom_passcode: string; start_at: Date | string; duration_min: number };
+export type LiveClass = { zoom_meeting_id: string; zoom_passcode: string; start_at: Date | string; duration_min: number; zoom_account: number | null };
 
 /** Students may join from 15 minutes before the start until 30 minutes after the planned end. */
 export function liveState(startAt: Date | string, durationMin: number, now = Date.now()) {
@@ -26,12 +26,12 @@ const g = globalThis as unknown as { __zoomStatus?: Map<string, { started: boole
 const statusCache = (g.__zoomStatus ??= new Map());
 
 /** Zoom's own word on whether the meeting has started (teacher is in). Cached 30 s per meeting. */
-async function zoomStarted(meetingId: string): Promise<boolean> {
+async function zoomStarted(meetingId: string, account: number | null): Promise<boolean> {
   const hit = statusCache.get(meetingId);
   if (hit && Date.now() - hit.at < 30_000) return hit.started;
   let started = false;
   try {
-    started = zoomConfigured() && (await getMeeting(meetingId)).status === 'started';
+    started = zoomConfigured() && (await getMeeting(meetingId, account)).status === 'started';
   } catch (e) {
     console.error(e);
   }
@@ -46,8 +46,8 @@ export type ClassStatus = 'live' | 'waiting' | 'upcoming' | 'ended';
  * waiting  = inside the join window but not started yet (join opens, "waiting for teacher")
  * upcoming / ended = outside the window and not running.
  */
-export async function classStatus(startAt: Date | string, durationMin: number, meetingId: string): Promise<ClassStatus> {
-  const started = mayBeOnAir(startAt, durationMin) ? await zoomStarted(meetingId) : false;
+export async function classStatus(startAt: Date | string, durationMin: number, meetingId: string, account: number | null = null): Promise<ClassStatus> {
+  const started = mayBeOnAir(startAt, durationMin) ? await zoomStarted(meetingId, account) : false;
   if (started) return 'live';
   const w = liveState(startAt, durationMin);
   return w === 'open' ? 'waiting' : w;
@@ -55,11 +55,14 @@ export async function classStatus(startAt: Date | string, durationMin: number, m
 
 export const canJoin = (s: ClassStatus) => s === 'live' || s === 'waiting';
 
-export function getLiveClass(activityId: number) {
-  return queryOne<LiveClass>(
-    'SELECT zoom_meeting_id, zoom_passcode, start_at, duration_min FROM live_classes WHERE activity_id = $1',
+export async function getLiveClass(activityId: number): Promise<LiveClass | null> {
+  const r = await queryOne<Omit<LiveClass, 'zoom_account'> & { zoom_account_id: string | null }>(
+    'SELECT zoom_meeting_id, zoom_passcode, start_at, duration_min, zoom_account_id FROM live_classes WHERE activity_id = $1',
     [activityId]
   );
+  if (!r) return null;
+  const { zoom_account_id, ...rest } = r;
+  return { ...rest, zoom_account: zoom_account_id === null ? null : Number(zoom_account_id) };
 }
 
 /** "Sat 13 Dec, 7:30 pm" in Pakistan time. */

@@ -48,7 +48,7 @@ export function BatchForm({ batch, canEdit }: { batch: B; canEdit: boolean }) {
               <input type="checkbox" name="in_popup" defaultChecked={batch.in_popup} className="mt-1 accent-[#f48a33]" />
               <span>
                 <span className="font-semibold">Show in the home page popup</span>
-                <span className="block text-xs text-muted">Visitors see it once per visit. With more than one ticked, the popup slides between them.</span>
+                <span className="block text-xs text-muted">Visitors see it each time they open the home page, and again every 10 minutes. With more than one ticked, the popup slides between them.</span>
               </span>
             </label>
           )}

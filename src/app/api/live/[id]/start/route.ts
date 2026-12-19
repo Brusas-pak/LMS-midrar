@@ -13,7 +13,7 @@ export async function GET(_request: Request, ctx: RouteContext<'/api/live/[id]/s
   const live = item?.kind === 'live' ? await getLiveClass(id) : null;
   if (!live) return new Response('Not found.', { status: 404 });
   try {
-    const m = await getMeeting(live.zoom_meeting_id);
+    const m = await getMeeting(live.zoom_meeting_id, live.zoom_account);
     return Response.redirect(m.start_url, 302);
   } catch (e) {
     console.error(e);

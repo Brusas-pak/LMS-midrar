@@ -6,6 +6,7 @@ import { queryOne } from '@/lib/db';
 import { cardCodeFor } from '@/lib/card';
 import { StudentShell } from '@/components/StudentShell';
 import { ProfileForms } from './ProfileForms';
+import { PhotoPicker } from '@/components/PhotoPicker';
 
 export const metadata = { title: 'Profile' };
 
@@ -19,7 +20,6 @@ async function Profile() {
   const code = await cardCodeFor(user.id);
   // Drawn on the server as SVG: the code never needs a third-party QR service.
   const qr = await QRCode.toString(code, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#1d1b19', light: '#ffffff' } });
-  const initials = u.name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('');
   const place = [u.city, u.country].filter(Boolean).join(', ');
   const since = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(new Date(u.created_at));
 
@@ -31,9 +31,7 @@ async function Profile() {
           <span className="absolute left-5 top-4 text-[11px] font-bold uppercase tracking-[0.2em] text-white/80">Student card</span>
         </div>
         <div className="-mt-12 px-6 pb-6 text-center">
-          <span className="relative mx-auto grid h-24 w-24 place-items-center rounded-full border-4 border-surface bg-night text-3xl font-extrabold text-white shadow-lg">
-            {initials}
-          </span>
+          <PhotoPicker id={user.id} name={u.name} photo={user.photo} />
           <h1 className="mt-3 text-2xl font-extrabold tracking-tight">{u.name}</h1>
           <p className="text-sm text-muted">Student since {since}</p>
           <div className="mt-4 space-y-1.5 text-sm">
@@ -42,7 +40,8 @@ async function Profile() {
             {place && <p className="flex items-center justify-center gap-2"><MapPin size={14} className="text-brand" /> {place}</p>}
           </div>
           <div className="mx-auto mt-5 w-44 rounded-2xl border border-line bg-white p-3" dangerouslySetInnerHTML={{ __html: qr }} />
-          <p className="mt-2 text-xs text-muted">Show this code when the office scans for attendance.</p>
+          <p className="mt-2 font-mono text-sm font-semibold tracking-wider">{code}</p>
+          <p className="mt-1 text-xs text-muted">Show this code when the office scans for attendance.</p>
         </div>
       </section>
 

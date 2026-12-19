@@ -26,6 +26,7 @@ type Row = {
   start_at: Date | string | null;
   duration_min: number | null;
   zoom_meeting_id: string | null;
+  zoom_account_id: string | null;
   opens_at: Date | string | null;
   closes_at: Date | string | null;
   exam_minutes: number | null;
@@ -64,7 +65,7 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
   const items = sections.length
     ? await query<Row>(
         `SELECT a.id, a.section_id, a.kind, a.title, a.size_bytes, a.url, a.allow_download,
-                w.seconds_watched, w.duration_sec, w.completed, l.start_at, l.duration_min, l.zoom_meeting_id,
+                w.seconds_watched, w.duration_sec, w.completed, l.start_at, l.duration_min, l.zoom_meeting_id, l.zoom_account_id,
                 e.opens_at, e.closes_at, e.duration_min AS exam_minutes,
                 (SELECT max(t.score) FROM exam_attempts t WHERE t.activity_id = a.id AND t.user_id = $2 AND t.submitted_at IS NOT NULL) AS best,
                 (SELECT max(t.total) FROM exam_attempts t WHERE t.activity_id = a.id AND t.user_id = $2 AND t.submitted_at IS NOT NULL) AS best_total
@@ -83,7 +84,7 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
   const liveRows = await Promise.all(
     byTab('live')
       .filter((it) => it.start_at && it.zoom_meeting_id)
-      .map(async (it) => ({ it, state: await classStatus(it.start_at!, it.duration_min ?? 60, it.zoom_meeting_id!) }))
+      .map(async (it) => ({ it, state: await classStatus(it.start_at!, it.duration_min ?? 60, it.zoom_meeting_id!, it.zoom_account_id == null ? null : Number(it.zoom_account_id)) }))
   );
   const liveOpen = liveRows.some((r) => r.state === 'live' || r.state === 'waiting');
   const liveOn = liveRows.some((r) => r.state === 'live');

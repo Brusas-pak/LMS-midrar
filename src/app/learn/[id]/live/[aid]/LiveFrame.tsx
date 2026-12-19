@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Hourglass, Maximize2 } from 'lucide-react';
+import { Hourglass, Maximize2, MonitorPlay, Video } from 'lucide-react';
 
 /**
  * The Zoom client runs in its own frame (/zoom/meeting.html): it needs React 18 and its own page styles,
@@ -13,6 +13,31 @@ export function LiveFrame({ activityId, backHref, mustWait }: { activityId: numb
   const box = useRef<HTMLDivElement>(null);
   const [left, setLeft] = useState(false);
   const [waiting, setWaiting] = useState(mustWait);
+  // The Zoom Workplace app comes first; the in-page client is the fallback.
+  const [inPage, setInPage] = useState(false);
+  const [appMsg, setAppMsg] = useState('');
+  const tried = useRef(false);
+
+  const openApp = async () => {
+    setAppMsg('');
+    try {
+      const r = await fetch(`/api/live/${activityId}/app`, { method: 'POST' });
+      const d = await r.json();
+      if (!d.ok) return setAppMsg(d.error || 'Could not open the class.');
+      if (d.url.startsWith('zoommtg://') || d.url.startsWith('/api/live/')) window.location.href = d.url;
+    } catch {
+      setAppMsg('Connection problem. Try again.');
+    }
+  };
+
+  // Once the class can be joined, try the app by itself one time.
+  useEffect(() => {
+    if (waiting || inPage || tried.current) return;
+    tried.current = true;
+    const t = setTimeout(openApp, 300);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waiting, inPage]);
 
   // Wait here, not inside Zoom, until the teacher starts (Zoom emails the host for every early join).
   useEffect(() => {
@@ -51,6 +76,27 @@ export function LiveFrame({ activityId, backHref, mustWait }: { activityId: numb
         </span>
         <p className="font-semibold">Waiting for the teacher to start the class</p>
         <p className="max-w-sm text-sm text-muted">Keep this page open. You will join automatically as soon as the class starts.</p>
+      </div>
+    );
+  }
+
+  if (!inPage) {
+    return (
+      <div className="card flex flex-col items-center gap-3 px-6 py-12 text-center">
+        <span className="grid h-14 w-14 place-items-center rounded-full bg-brand/10 text-brand-dark">
+          <Video size={26} />
+        </span>
+        <p className="font-semibold">Opening the class in the Zoom Workplace app…</p>
+        <p className="max-w-md text-sm text-muted">If your browser asks, choose &ldquo;Open Zoom Meetings&rdquo;. No Zoom app on this device? Join right here in the browser.</p>
+        <div className="mt-1 flex flex-wrap justify-center gap-2">
+          <button type="button" className="btn-primary" onClick={openApp}>
+            <Video size={16} /> Open Zoom app
+          </button>
+          <button type="button" className="btn-ghost" onClick={() => setInPage(true)}>
+            <MonitorPlay size={16} /> Join in the browser
+          </button>
+        </div>
+        {appMsg && <p className="text-sm text-red-600">{appMsg}</p>}
       </div>
     );
   }

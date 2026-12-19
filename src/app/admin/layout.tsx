@@ -7,6 +7,7 @@ import { requireUser } from '@/lib/auth';
 import { Nav, NavFallback } from './NavLink';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { BackButton } from '@/components/BackButton';
+import { StaffAccountMenu } from '@/components/StaffAccountMenu';
 
 /** The menu for this user's role (needs the session, so it streams in). */
 async function RoleNav({ compact }: { compact?: boolean }) {
@@ -16,19 +17,14 @@ async function RoleNav({ compact }: { compact?: boolean }) {
 
 async function Who() {
   const user = await requireUser('admin', 'trainer');
-  const initials = user.name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase())
-    .join('');
   return (
     <div className="flex items-center gap-3">
       <ThemeToggle />
-      <div className="text-right">
+      <div className="hidden text-right sm:block">
         <p className="text-sm font-semibold leading-tight">{user.name}</p>
         <p className="text-xs capitalize text-muted">{user.role}</p>
       </div>
-      <span className="grid h-9 w-9 place-items-center rounded-full bg-brand text-sm font-bold text-white">{initials}</span>
+      <StaffAccountMenu id={user.id} name={user.name} email={user.email} photo={user.photo} role={user.role} />
     </div>
   );
 }
@@ -71,11 +67,6 @@ export default function AdminLayout({ children }: LayoutProps<'/admin'>) {
               <Suspense fallback={null}>
                 <Who />
               </Suspense>
-              <form action={logout} className="md:hidden">
-                <button className="rounded-lg p-2 text-muted hover:bg-paper" title="Sign out">
-                  <LogOut size={18} />
-                </button>
-              </form>
             </div>
           </div>
           {/* Phones: the sidebar becomes a scrolling strip */}

@@ -14,6 +14,8 @@ const nextConfig: NextConfig = {
   env: { APP_BUILD: process.env.APP_BUILD },
   cacheComponents: true,
   partialPrefetching: true,
+  // BUILD_CPUS=2 lets a low-memory computer build (each worker opens its own database).
+  ...(process.env.BUILD_CPUS ? { experimental: { cpus: Number(process.env.BUILD_CPUS) } } : {}),
   // Database drivers run as plain Node packages (PGlite ships WebAssembly files).
   serverExternalPackages: ['@electric-sql/pglite', 'postgres'],
   // The schema is read at runtime: make sure it ships with the server code on hosts like Vercel.

@@ -4,6 +4,7 @@ import { BookOpen, ChevronRight, FileText, GraduationCap, PlayCircle, Video } fr
 import { requireUser } from '@/lib/auth';
 import { query, queryOne } from '@/lib/db';
 import { classStatus, formatClassTime } from '@/lib/live';
+import { RecordingsAutoSync } from './RecordingsAutoSync';
 
 export const metadata = { title: 'Overview' };
 
@@ -45,9 +46,9 @@ async function Overview() {
     [mine]
   );
   const classes = await query<{
-    id: string; title: string; batch_id: string; batch: string; start_at: Date | string; duration_min: number; zoom_meeting_id: string; joined: string;
+    id: string; title: string; batch_id: string; batch: string; start_at: Date | string; duration_min: number; zoom_meeting_id: string; zoom_account_id: string | null; joined: string;
   }>(
-    `SELECT a.id, a.title, s.batch_id, b.title AS batch, l.start_at, l.duration_min, l.zoom_meeting_id,
+    `SELECT a.id, a.title, s.batch_id, b.title AS batch, l.start_at, l.duration_min, l.zoom_meeting_id, l.zoom_account_id,
             (SELECT count(DISTINCT t.user_id) FROM live_attendance t WHERE t.activity_id = a.id) AS joined
        FROM live_classes l
        JOIN activities a ON a.id = l.activity_id AND NOT a.archived
@@ -59,7 +60,7 @@ async function Overview() {
     [mine]
   );
   const withStatus = await Promise.all(
-    classes.map(async (c) => ({ ...c, status: await classStatus(c.start_at, c.duration_min, c.zoom_meeting_id) }))
+    classes.map(async (c) => ({ ...c, status: await classStatus(c.start_at, c.duration_min, c.zoom_meeting_id, c.zoom_account_id === null ? null : Number(c.zoom_account_id)) }))
   );
   // The site-wide log is for admins only.
   const recent = isAdmin
@@ -77,6 +78,7 @@ async function Overview() {
 
   return (
     <div className="mx-auto max-w-[1680px]">
+      <RecordingsAutoSync />
       <div className="mb-5">
         <h1 className="text-xl font-bold tracking-tight">Overview</h1>
         <p className="text-sm text-muted">{isAdmin ? 'Al Midrar LMS today.' : 'The batches you teach.'}</p>

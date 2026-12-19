@@ -149,6 +149,8 @@ export async function readStream(key: string, range?: { start: number; end: numb
 
 export const IMAGE_TYPES: Record<string, string> = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+export const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
+export const PHOTO_KEY = /^avatars\/[0-9a-f]{32}\.(jpg|jpeg|png|webp)$/;
 export const IMAGE_KEY = /^images\/[0-9a-f]{32}\.(jpg|jpeg|png|webp)$/;
 
 /** True when the file's first bytes really are a JPEG, PNG or WebP (the extension alone is not trusted). */

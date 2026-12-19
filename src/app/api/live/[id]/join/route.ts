@@ -18,7 +18,7 @@ export async function POST(_request: Request, ctx: RouteContext<'/api/live/[id]/
   if (!live) return Response.json({ ok: false, error: 'Class not found.' }, { status: 404 });
   if (!zoomConfigured()) return Response.json({ ok: false, error: 'Zoom is not set up yet.' }, { status: 503 });
 
-  const state = await classStatus(live.start_at, live.duration_min, live.zoom_meeting_id);
+  const state = await classStatus(live.start_at, live.duration_min, live.zoom_meeting_id, live.zoom_account);
   // Students enter Zoom only once the teacher has started it. Joining earlier puts them in Zoom's
   // "waiting for host" room, and Zoom emails the host for every such join.
   if (user.role === 'student' && state !== 'live') {
@@ -33,7 +33,7 @@ export async function POST(_request: Request, ctx: RouteContext<'/api/live/[id]/
   let zak = '';
   if (user.role !== 'student') {
     try {
-      zak = await hostZak();
+      zak = await hostZak(live.zoom_account);
     } catch (e) {
       console.error(e);
       return Response.json(

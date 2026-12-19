@@ -17,69 +17,124 @@ export function zoomConfigured() {
   );
 }
 
-const g = globalThis as unknown as { __zoomToken?: { value: string; until: number } };
+/** Which Zoom account: null = the main one in env, a number = a row of zoom_accounts. */
+export type ZoomAccount = number | null;
+type Creds = { accountId: string; clientId: string; secret: string };
 
-async function accessToken(): Promise<string> {
-  if (g.__zoomToken && g.__zoomToken.until > Date.now() + 60_000) return g.__zoomToken.value;
-  const basic = Buffer.from(`${env('ZOOM_S2S_CLIENT_ID')}:${env('ZOOM_S2S_CLIENT_SECRET')}`).toString('base64');
-  const q = new URLSearchParams({ grant_type: 'account_credentials', account_id: env('ZOOM_S2S_ACCOUNT_ID') });
-  const res = await fetch(`https://zoom.us/oauth/token?${q}`, {
-    method: 'POST',
-    headers: { Authorization: `Basic ${basic}` },
-    cache: 'no-store',
-  });
-  const j = (await res.json().catch(() => ({}))) as { access_token?: string; expires_in?: number; reason?: string };
-  if (!res.ok || !j.access_token) throw new Error(`Zoom sign-in failed (${res.status}) ${j.reason ?? ''}`.trim());
-  g.__zoomToken = { value: j.access_token, until: Date.now() + (j.expires_in ?? 3600) * 1000 };
-  return j.access_token;
+const g = globalThis as unknown as { __zoomTokens?: Map<string, { value: string; until: number }> };
+const tokens = (g.__zoomTokens ??= new Map());
+
+async function credsFor(account: ZoomAccount): Promise<Creds> {
+  if (account === null) return { accountId: env('ZOOM_S2S_ACCOUNT_ID'), clientId: env('ZOOM_S2S_CLIENT_ID'), secret: env('ZOOM_S2S_CLIENT_SECRET') };
+  const { queryOne } = await import('@/lib/db');
+  const { open } = await import('@/lib/secretBox');
+  const row = await queryOne<{ account_id: string; client_id: string; secret_enc: string }>(
+    'SELECT account_id, client_id, secret_enc FROM zoom_accounts WHERE id = $1',
+    [account]
+  );
+  if (!row) throw new Error('Zoom account not found.');
+  return { accountId: row.account_id, clientId: row.client_id, secret: open(row.secret_enc) };
 }
 
-async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
+/** Checks a new account's keys by asking Zoom for a token (nothing is stored). */
+export async function testCreds(c: Creds) {
+  await fetchToken(c);
+}
+
+async function fetchToken(c: Creds) {
+  const basic = Buffer.from(`${c.clientId}:${c.secret}`).toString('base64');
+  const q = new URLSearchParams({ grant_type: 'account_credentials', account_id: c.accountId });
+  const res = await fetch(`https://zoom.us/oauth/token?${q}`, { method: 'POST', headers: { Authorization: `Basic ${basic}` }, cache: 'no-store' });
+  const j = (await res.json().catch(() => ({}))) as { access_token?: string; expires_in?: number; reason?: string };
+  if (!res.ok || !j.access_token) throw new Error(`Zoom sign-in failed (${res.status}) ${j.reason ?? ''}`.trim());
+  return { value: j.access_token, until: Date.now() + (j.expires_in ?? 3600) * 1000 };
+}
+
+async function accessToken(account: ZoomAccount): Promise<string> {
+  const k = String(account ?? 'main');
+  const t = tokens.get(k);
+  if (t && t.until > Date.now() + 60_000) return t.value;
+  const fresh = await fetchToken(await credsFor(account));
+  tokens.set(k, fresh);
+  return fresh.value;
+}
+
+async function api<T>(method: string, path: string, body?: unknown, account: ZoomAccount = null): Promise<T> {
   const res = await fetch(`https://api.zoom.us/v2${path}`, {
     method,
-    headers: { Authorization: `Bearer ${await accessToken()}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${await accessToken(account)}`, 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
     cache: 'no-store',
   });
+  if (res.status === 204) return {} as T;
   const j = (await res.json().catch(() => ({}))) as T & { message?: string };
-  if (!res.ok) throw new Error(`Zoom ${method} ${path} failed (${res.status}) ${j.message ?? ''}`.trim());
+  if (!res.ok) throw Object.assign(new Error(`Zoom ${method} ${path} failed (${res.status}) ${j.message ?? ''}`.trim()), { status: res.status });
   return j;
 }
 
 export type ZoomMeeting = { id: number; password?: string; start_url: string; join_url: string; status?: string };
 
-/** Schedules a meeting on the account owner's Zoom. startAt is an ISO time. */
-export function createMeeting(topic: string, startAt: string, durationMin: number) {
-  return api<ZoomMeeting>('POST', '/users/me/meetings', {
-    topic,
-    type: 2,
-    start_time: startAt,
-    duration: durationMin,
-    timezone: 'Asia/Karachi',
-    settings: {
-      join_before_host: false,
-      waiting_room: false,
-      mute_upon_entry: true,
-      host_video: true,
-      participant_video: false,
-      approval_type: 2,
-      auto_recording: 'none', // phase 4 turns on cloud recording (needs a Pro account)
+/** Schedules a meeting on the chosen account. startAt is an ISO time. Cloud recording needs a paid Zoom plan. */
+export function createMeeting(topic: string, startAt: string, durationMin: number, opts: { account?: ZoomAccount; record?: boolean } = {}) {
+  return api<ZoomMeeting>(
+    'POST',
+    '/users/me/meetings',
+    {
+      topic,
+      type: 2,
+      start_time: startAt,
+      duration: durationMin,
+      timezone: 'Asia/Karachi',
+      settings: {
+        join_before_host: false,
+        waiting_room: false,
+        mute_upon_entry: true,
+        host_video: true,
+        participant_video: false,
+        approval_type: 2,
+        auto_recording: opts.record ? 'cloud' : 'none',
+      },
     },
-  });
+    opts.account ?? null
+  );
 }
 
 /** Fresh meeting details; start_url is only valid for about two hours, so it is never stored. */
-export function getMeeting(meetingId: string) {
-  return api<ZoomMeeting>('GET', `/meetings/${encodeURIComponent(meetingId)}`);
+export function getMeeting(meetingId: string, account: ZoomAccount = null) {
+  return api<ZoomMeeting>('GET', `/meetings/${encodeURIComponent(meetingId)}`, undefined, account);
+}
+
+/** Deletes the meeting in Zoom. A meeting Zoom no longer has counts as deleted. */
+export async function deleteMeeting(meetingId: string, account: ZoomAccount = null) {
+  try {
+    await api('DELETE', `/meetings/${encodeURIComponent(meetingId)}?schedule_for_reminder=false`, undefined, account);
+  } catch (e) {
+    if ((e as { status?: number }).status === 404) return;
+    throw e;
+  }
+}
+
+export type ZoomRecording = { share_url?: string; password?: string; recording_files?: { file_type?: string; status?: string }[] };
+
+/** The cloud recording of a meeting, or null while Zoom has none (yet). */
+export async function getRecording(meetingId: string, account: ZoomAccount = null): Promise<ZoomRecording | null> {
+  try {
+    const r = await api<ZoomRecording>('GET', `/meetings/${encodeURIComponent(meetingId)}/recordings`, undefined, account);
+    const ready = r.recording_files?.some((f) => f.file_type === 'MP4' && f.status === 'completed');
+    return ready && r.share_url ? r : null;
+  } catch (e) {
+    if ((e as { status?: number }).status === 404) return null;
+    throw e;
+  }
 }
 
 /** Host key (ZAK) of the account owner, so staff can start the class as host inside our page. Needs scope user:read:token:admin. */
-export async function hostZak() {
+export async function hostZak(account: ZoomAccount = null) {
   try {
-    return (await api<{ token: string }>('GET', '/users/me/token?type=zak')).token;
+    return (await api<{ token: string }>('GET', '/users/me/token?type=zak', undefined, account)).token;
   } catch {
-    g.__zoomToken = undefined; // a scope added in Zoom only shows up in a fresh token
-    return (await api<{ token: string }>('GET', '/users/me/token?type=zak')).token;
+    tokens.delete(String(account ?? 'main')); // a scope added in Zoom only shows up in a fresh token
+    return (await api<{ token: string }>('GET', '/users/me/token?type=zak', undefined, account)).token;
   }
 }
 

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, CalendarDays, Radio } from 'lucide-react';
+import { CoverImage } from './HomeCourses';
 
 /** Shows the real number; if it starts out of view, it counts up from 0 when scrolled to. */
 export function CountUp({ to, suffix = '' }: { to: number; suffix?: string }) {
@@ -38,9 +39,13 @@ export function CountUp({ to, suffix = '' }: { to: number; suffix?: string }) {
   return <span ref={el}>{n.toLocaleString('en-US')}{suffix}</span>;
 }
 
-export type ScheduleItem = { id: number; course: string; batch: string; start: string | null; startLabel: string; upcoming: boolean; facts: string; price: string };
+export type ScheduleItem = { id: number; course: string; batch: string; start: string | null; startLabel: string; upcoming: boolean; facts: string; price: string; hasCover: boolean };
 
-/** "Admissions open": the next batch with a countdown, and the schedule with All / Upcoming / Ongoing. */
+/**
+ * "Admissions open": a big card with the chosen batch (picture, details, countdown) beside the schedule.
+ * Like almidrar.com, the card moves to the next batch every 5 seconds; picking a row shows that batch,
+ * and hovering or focusing the section holds it still.
+ */
 export function Admissions({ items }: { items: ScheduleItem[] }) {
   const [tab, setTab] = useState<'all' | 'upcoming' | 'ongoing'>('all');
   // Worked out after load so it is right for the visitor's clock (the page itself may be cached).
@@ -52,37 +57,82 @@ export function Admissions({ items }: { items: ScheduleItem[] }) {
     return () => clearInterval(t);
   }, []);
   const future = (i: ScheduleItem) => !!i.start && now !== null && Date.parse(i.start) > now;
-  // The card: a coming-soon batch with a date still ahead (a countdown), else any coming-soon batch (no countdown).
-  const next = items.find((i) => i.upcoming && future(i)) ?? items.find((i) => i.upcoming);
-  const countdown = next ? future(next) : false;
   const shown = items.filter((i) => tab === 'all' || (tab === 'upcoming') === i.upcoming);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [hold, setHold] = useState(false);
+  const skip = useRef(0); // ticks to wait after a visitor picks a row
+  const cur = shown.find((i) => i.id === picked) ?? shown.find((i) => i.upcoming && future(i)) ?? shown[0];
+
+  useEffect(() => {
+    if (hold || shown.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const t = setInterval(() => {
+      if (skip.current > 0) {
+        skip.current -= 1;
+        return;
+      }
+      setPicked((p) => {
+        const at = Math.max(0, shown.findIndex((i) => i.id === (p ?? cur?.id)));
+        return shown[(at + 1) % shown.length].id;
+      });
+    }, 5000);
+    return () => clearInterval(t);
+  }, [hold, shown, cur?.id]);
+
+  const pick = (id: number) => {
+    setPicked(id);
+    skip.current = 2; // a visitor's choice stays about 15 seconds before it moves on
+  };
+  const countdown = cur ? cur.upcoming && future(cur) : false;
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
-      {next ? (
-        <div className="rise relative overflow-hidden rounded-3xl bg-night p-7 text-white">
-          <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-brand/40 blur-3xl" />
-          <p className="relative flex flex-wrap gap-2 text-xs font-bold uppercase tracking-wider">
-            <span className="rounded-full bg-amber-300 px-3 py-1 text-night">★ New course</span>
-            {countdown ? <span className="rounded-full bg-white/15 px-3 py-1">Starts {next.startLabel}</span> : <span className="rounded-full bg-white/15 px-3 py-1">Admissions open</span>}
-          </p>
-          <h3 className="relative mt-4 text-3xl font-extrabold tracking-tight">{next.course}</h3>
-          <p className="relative text-white/70">{next.batch}</p>
-          {next.facts && <p className="relative mt-3 text-sm text-white/85">{next.facts}</p>}
-          {countdown ? (
-            <>
-              <p className="relative mt-6 text-xs font-bold uppercase tracking-[0.2em] text-white/60">Classes start in</p>
-              <Countdown to={next.start!} />
-            </>
-          ) : (
-            <p className="relative mt-6 rounded-xl bg-white/10 px-4 py-3 text-sm text-white/85">
-              New batch starting soon. Enroll now to reserve your seat; we will share the start date with you.
+    <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]" onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)}>
+      {cur ? (
+        <div key={cur.id} className="rise relative flex flex-col overflow-hidden rounded-3xl bg-night text-white">
+          <div className="relative aspect-[16/8] w-full overflow-hidden bg-black/40">
+            {cur.hasCover && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={`/api/cover/${cur.id}`} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-110 object-cover opacity-40 blur-xl" />
+            )}
+            <CoverImage b={cur} className="absolute inset-0 h-full w-full !object-contain" />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-night to-transparent" />
+            <p className="absolute left-4 top-4 flex flex-wrap gap-2 text-xs font-bold uppercase tracking-wider">
+              {cur.upcoming ? (
+                <span className="rounded-full bg-amber-300 px-3 py-1 text-night">★ New course</span>
+              ) : (
+                <span className="rounded-full bg-emerald-400 px-3 py-1 text-night">● Classes running</span>
+              )}
+              <span className="rounded-full bg-black/50 px-3 py-1 backdrop-blur">{countdown ? `Starts ${cur.startLabel}` : cur.upcoming ? 'Admissions open' : 'Join the batch'}</span>
             </p>
-          )}
-          <div className="relative mt-6 flex flex-wrap items-center gap-4">
-            {next.price && <span className="text-3xl font-extrabold">{next.price}</span>}
-            <Link href={`/courses/${next.id}`} className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-3 font-bold transition hover:-translate-y-0.5 hover:bg-brand-dark">
-              Enroll now <ArrowRight size={16} />
-            </Link>
+          </div>
+          <div className="relative flex flex-1 flex-col p-7 pt-2">
+            <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-brand/30 blur-3xl" />
+            <h3 className="relative text-3xl font-extrabold tracking-tight">{cur.course}</h3>
+            <p className="relative text-white/70">{cur.batch}</p>
+            {cur.facts && <p className="relative mt-2 text-sm text-white/85">{cur.facts}</p>}
+            {countdown ? (
+              <>
+                <p className="relative mt-5 text-xs font-bold uppercase tracking-[0.2em] text-white/60">Classes start in</p>
+                <Countdown to={cur.start!} />
+              </>
+            ) : (
+              <p className="relative mt-5 rounded-xl bg-white/10 px-4 py-3 text-sm text-white/85">
+                {cur.upcoming
+                  ? 'New batch starting soon. Enroll now to reserve your seat; we will share the start date with you.'
+                  : 'Classes are running now. Enroll and the office will add you to this batch.'}
+              </p>
+            )}
+            <div className="relative mt-auto flex flex-wrap items-center gap-4 pt-6">
+              {cur.price && <span className="text-3xl font-extrabold">{cur.price}</span>}
+              <Link href={`/courses/${cur.id}`} className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-3 font-bold transition hover:-translate-y-0.5 hover:bg-brand-dark">
+                Enroll now <ArrowRight size={16} />
+              </Link>
+            </div>
+            {shown.length > 1 && (
+              <div className="relative mt-5 flex gap-1.5" aria-hidden>
+                {shown.map((i) => (
+                  <span key={i.id} className={`h-1.5 rounded-full transition-all ${i.id === cur.id ? 'w-6 bg-brand' : 'w-1.5 bg-white/30'}`} />
+                ))}
+              </div>
+            )}
           </div>
         </div>
       ) : (
@@ -106,7 +156,13 @@ export function Admissions({ items }: { items: ScheduleItem[] }) {
             const soon = i.upcoming && !future(i);
             return (
               <li key={i.id}>
-                <Link href={`/courses/${i.id}`} className="group flex items-center gap-4 py-3">
+                <button
+                  type="button"
+                  onClick={() => pick(i.id)}
+                  aria-pressed={cur?.id === i.id}
+                  className={`group relative flex w-full items-center gap-4 rounded-xl px-2 py-3 text-left transition ${cur?.id === i.id ? 'bg-brand-soft/50' : 'hover:bg-paper'}`}
+                >
+                  {cur?.id === i.id && <span className="absolute inset-y-3 left-0 w-1 rounded-full bg-brand" />}
                   <span className={`grid h-14 w-14 shrink-0 place-items-center rounded-xl text-center leading-none ${i.upcoming ? 'bg-brand-soft text-brand-dark' : 'bg-emerald-50 text-emerald-700'}`}>
                     {i.upcoming && d ? (
                       <span><span className="block text-xl font-extrabold">{d[2]}</span><span className="text-[10px] font-bold uppercase">{MONTHS[d[1] - 1]}</span></span>
@@ -115,14 +171,14 @@ export function Admissions({ items }: { items: ScheduleItem[] }) {
                     )}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold group-hover:text-brand-dark">{i.course}</span>
+                    <span className={`block truncate font-semibold ${cur?.id === i.id ? 'text-brand-dark' : 'group-hover:text-brand-dark'}`}>{i.course}</span>
                     <span className="block truncate text-xs text-muted">{i.facts || i.batch}</span>
                   </span>
                   <span className="shrink-0 text-right">
                     {i.price && <span className="block font-bold">{i.price}</span>}
                     <span className={`text-[11px] font-semibold ${i.upcoming ? 'text-brand-dark' : 'text-emerald-700'}`}>{!i.upcoming ? 'In progress' : soon ? 'Admissions open' : <DaysLeft to={i.start} />}</span>
                   </span>
-                </Link>
+                </button>
               </li>
             );
           })}

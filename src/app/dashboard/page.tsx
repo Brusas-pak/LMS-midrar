@@ -82,9 +82,9 @@ async function Courses() {
   // Live classes in open courses that have not ended yet (the next 7 days).
   const classes = openIds.length
     ? await query<{
-        id: string; title: string; batch_id: string; batch: string; start_at: Date | string; duration_min: number; zoom_meeting_id: string;
+        id: string; title: string; batch_id: string; batch: string; start_at: Date | string; duration_min: number; zoom_meeting_id: string; zoom_account_id: string | null;
       }>(
-        `SELECT a.id, a.title, s.batch_id, b.title AS batch, l.start_at, l.duration_min, l.zoom_meeting_id
+        `SELECT a.id, a.title, s.batch_id, b.title AS batch, l.start_at, l.duration_min, l.zoom_meeting_id, l.zoom_account_id
            FROM live_classes l
            JOIN activities a ON a.id = l.activity_id AND NOT a.archived AND a.visible
            JOIN sections x ON x.id = a.section_id AND NOT x.archived
@@ -114,7 +114,7 @@ async function Courses() {
   const progress = new Map(progressRows.map((r) => [String(r.batch_id), { done: Number(r.done), total: Number(r.total) }]));
 
   const withStatus = await Promise.all(
-    classes.map(async (c) => ({ ...c, status: await classStatus(c.start_at, c.duration_min, c.zoom_meeting_id) }))
+    classes.map(async (c) => ({ ...c, status: await classStatus(c.start_at, c.duration_min, c.zoom_meeting_id, c.zoom_account_id === null ? null : Number(c.zoom_account_id)) }))
   );
   // Coming soon: every upcoming batch the student is not already in (for cross-selling, as in the prototype).
   const comingSoon = await query<{ id: string; title: string; course: string; start_date: Date | string | null; short_desc: string; cover_key: string | null }>(

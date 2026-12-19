@@ -44,6 +44,7 @@ export const RULES = {
   fileDownload: { limit: 600, windowSec: 600 }, // video seeking makes many range requests,
   // Admin work.
   upload: { limit: 120, windowSec: 600 },
+  qrScan: { limit: 120, windowSec: 60 }, // attendance scans, per staff member (a busy class door)
   review: { limit: 10, windowSec: 3600 }, // student reviews and their videos, per user
   reviewVideo: { limit: 600, windowSec: 600 }, // playing review videos (range requests), per IP
   importCsv: { limit: 20, windowSec: 600 },

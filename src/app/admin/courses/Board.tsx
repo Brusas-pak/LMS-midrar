@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ChevronDown, ChevronRight, Search } from 'lucide-react';
 import { EditableTitle, InlineAdd } from '@/components/tree';
 import { StatusBadge } from '@/components/StatusBadge';
+import { Sortable } from '@/components/Sortable';
 
 export type BoardBatch = { id: number; title: string; status: string };
 export type BoardCourse = { id: number; title: string; batches: BoardBatch[] };
@@ -36,11 +37,11 @@ export function Board({ data, canEdit }: { data: BoardQualification[]; canEdit: 
           No qualifications yet. {canEdit && 'Use “Add qualification” to make the first column.'}
         </div>
       ) : (
-        <div className="flex gap-4 overflow-x-auto pb-4">
+        <Sortable kind="qualification" parentId={null} ids={data.map((q) => q.id)} disabled={!canEdit} grip={false} className="flex gap-4 overflow-x-auto pb-4">
           {data.map((q) => (
             <Column key={q.id} q={q} canEdit={canEdit} />
           ))}
-        </div>
+        </Sortable>
       )}
     </div>
   );
@@ -65,12 +66,14 @@ function Column({ q, canEdit }: { q: BoardQualification; canEdit: boolean }) {
           />
         </div>
       </div>
-      <ul className="flex-1 space-y-2 overflow-y-auto p-3">
-        {courses.map((c) => (
-          <CourseRow key={c.id} c={c} canEdit={canEdit} />
-        ))}
-        {courses.length === 0 && <li className="px-1 text-sm text-muted">No courses.</li>}
-      </ul>
+      <div className="flex-1 overflow-y-auto p-3 pl-4">
+        <Sortable kind="course" parentId={q.id} ids={courses.map((c) => c.id)} disabled={!canEdit || !!filter} className="space-y-2">
+          {courses.map((c) => (
+            <CourseRow key={c.id} c={c} canEdit={canEdit} />
+          ))}
+        </Sortable>
+        {courses.length === 0 && <p className="px-1 text-sm text-muted">No courses.</p>}
+      </div>
       {canEdit && (
         <div className="border-t border-line p-3">
           <InlineAdd kind="course" parentId={q.id} />
@@ -83,7 +86,7 @@ function Column({ q, canEdit }: { q: BoardQualification; canEdit: boolean }) {
 function CourseRow({ c, canEdit }: { c: BoardCourse; canEdit: boolean }) {
   const [open, setOpen] = useState(false);
   return (
-    <li className="rounded-xl border border-line">
+    <div className="rounded-xl border border-line bg-surface">
       <div className="flex items-center gap-1 px-2 py-1.5">
         <button
           onClick={() => setOpen(!open)}
@@ -100,6 +103,7 @@ function CourseRow({ c, canEdit }: { c: BoardCourse; canEdit: boolean }) {
       </div>
       {open && (
         <div className="space-y-1 border-t border-line bg-paper/60 p-2">
+          <Sortable kind="batch" parentId={c.id} ids={c.batches.map((b) => b.id)} disabled={!canEdit} grip={false} className="space-y-1">
           {c.batches.map((b) => (
             <div key={b.id} className="flex items-center rounded-lg bg-surface px-2 py-1">
               <EditableTitle kind="batch" id={b.id} title={b.title} canEdit={canEdit}>
@@ -110,10 +114,11 @@ function CourseRow({ c, canEdit }: { c: BoardCourse; canEdit: boolean }) {
               </EditableTitle>
             </div>
           ))}
+          </Sortable>
           {c.batches.length === 0 && <p className="px-2 text-xs text-muted">No batches yet.</p>}
           {canEdit && <InlineAdd kind="batch" parentId={c.id} className="px-2 pt-1" />}
         </div>
       )}
-    </li>
+    </div>
   );
 }
