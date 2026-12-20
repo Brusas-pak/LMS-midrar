@@ -786,6 +786,20 @@ INSERT INTO home_content (kind,title,body,sort,visible) SELECT 'faq',v.t,v.b,v.s
 INSERT INTO home_content (kind,title,extra,sort) SELECT 'video',v.t,v.e,v.s FROM (VALUES ('Duniya Me Allah Se Mulaqat Ka Shauk Hai?','KmctxwhCyuQ',1),('Zindagi Tumhara Faisla Hai Beta','Fjt4HCoGPLw',2),('Understanding Your Enemies | Podcast 19','TZftOEDoGMM',3),('The Secret to Self-Control & Inner Battle | Podcast 17','Qv-5yyy6o98',4),('Madarsay ka bacha aur kamyabi ka mayar','Of3sW25nIJk',5),('Logon Ki Selection','xUktTri9IV4',6),('Ghulami and Price of Independence | Podcast 20','jiMGcy6raYo',7),('When Life Hits You | Podcast 21','fwNDsTLs1Tg',8)) AS v(t,e,s)
   WHERE NOT EXISTS (SELECT 1 FROM home_content WHERE kind='video');
 
+-- Notices from the office to the students of a batch (a cancelled or changed class, an apology).
+-- Shown on the student's dashboard and course page until `until`; hidden by archiving, never deleted.
+CREATE TABLE IF NOT EXISTS notices (
+  id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  batch_id   bigint      NOT NULL REFERENCES batches(id),
+  body       text        NOT NULL CHECK (length(body) BETWEEN 2 AND 2000),
+  until      timestamptz NOT NULL,
+  archived   boolean     NOT NULL DEFAULT false,
+  created_by bigint      REFERENCES users(id),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS notices_batch_idx ON notices(batch_id, until);
+CREATE OR REPLACE TRIGGER notices_no_delete BEFORE DELETE ON notices FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+
 -- ── Supabase only: close its automatic public API ───────────────────────────
 -- Supabase publishes every table in "public" through a web API for the roles anon/authenticated.
 -- This app talks to Postgres directly and never uses that API, so those roles get no rights at all,

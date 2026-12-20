@@ -5,6 +5,7 @@ import { LogOut } from 'lucide-react';
 import { logout } from '@/app/actions/auth';
 import { requireUser } from '@/lib/auth';
 import { Nav, NavFallback } from './NavLink';
+import { MorningCheck } from './MorningCheck';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { BackButton } from '@/components/BackButton';
 import { StaffAccountMenu } from '@/components/StaffAccountMenu';
@@ -54,6 +55,9 @@ export default function AdminLayout({ children }: LayoutProps<'/admin'>) {
         </form>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
+        <Suspense fallback={null}>
+          <MorningCheck />
+        </Suspense>
         <header className="sticky top-0 z-20 border-b border-line bg-surface/85 backdrop-blur">
           <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6">
             <div className="flex min-w-0 items-center gap-3">

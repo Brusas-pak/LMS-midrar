@@ -1,3 +1,4 @@
+import { Notices } from '@/components/Notices';
 import { LIVE_TODAY } from '@/lib/liveToday';
 import { Suspense } from 'react';
 import Link from 'next/link';
@@ -112,6 +113,7 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
       <Link href="/dashboard" className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> My courses
       </Link>
+      <Notices batchIds={[Number(batch.id)]} />
 
       <section className="rise relative overflow-hidden rounded-3xl text-white">
         <BatchCover id={batch.id} title={batch.course} coverKey={batch.cover_key} initials={false} className="absolute inset-0 h-full w-full" />

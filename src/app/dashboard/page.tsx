@@ -1,3 +1,4 @@
+import { Notices } from '@/components/Notices';
 import { LIVE_TODAY } from '@/lib/liveToday';
 import { Greeting } from '@/components/Greeting';
 import { Suspense } from 'react';
@@ -147,6 +148,7 @@ async function Courses() {
           )}
           {upcoming.length > 0 && <span className="rounded-full bg-white/20 px-3 py-1">{upcoming.length} upcoming today</span>}
       </Greeting>
+      <Notices batchIds={openIds} />
 
       {/* Live now: the most important thing on the page */}
       {liveNow.map((c, i) => (

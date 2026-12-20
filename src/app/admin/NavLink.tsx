@@ -2,11 +2,12 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Award, BookOpen, ClipboardList, Globe, LayoutDashboard, LifeBuoy, QrCode, ReceiptText, Settings, Users } from 'lucide-react';
+import { Award, BookOpen, CalendarClock, ClipboardList, Globe, LayoutDashboard, LifeBuoy, QrCode, ReceiptText, Settings, Users } from 'lucide-react';
 
 const ITEMS = [
   { href: '/admin', label: 'Overview', icon: LayoutDashboard, exact: true, also: '', admin: false },
   { href: '/admin/courses', label: 'Course Management', icon: BookOpen, exact: false, also: '/admin/batches', admin: false },
+  { href: '/admin/schedule', label: 'Daily schedule', icon: CalendarClock, exact: false, also: '', admin: true },
   { href: '/admin/users', label: 'Users', icon: Users, exact: false, also: '', admin: true },
   { href: '/admin/attendance', label: 'QR attendance', icon: QrCode, exact: false, also: '', admin: false },
   { href: '/admin/results', label: 'Results', icon: ClipboardList, exact: false, also: '', admin: false },

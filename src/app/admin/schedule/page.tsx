@@ -1,0 +1,84 @@
+import { Suspense } from 'react';
+import Link from 'next/link';
+import { query } from '@/lib/db';
+import { requireUser } from '@/lib/auth';
+import { todaysClasses } from '@/lib/scheduleToday';
+import { ScheduleDesk, HideNoticeButton } from './ScheduleDesk';
+
+export const metadata = { title: 'Daily schedule' };
+
+type Notice = { id: string; body: string; batch: string; course: string; until: Date | string };
+
+const pkTime = (d: Date | string) =>
+  new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(d));
+
+async function Body() {
+  await requireUser('admin');
+  const [today, notices] = await Promise.all([
+    todaysClasses(),
+    query<Notice>(
+      `SELECT n.id, n.body, b.title AS batch, c.title AS course, n.until
+         FROM notices n JOIN batches b ON b.id = n.batch_id JOIN courses c ON c.id = b.course_id
+        WHERE NOT n.archived AND n.until > now()
+        ORDER BY n.created_at DESC LIMIT 50`
+    ),
+  ]);
+  return (
+    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <ScheduleDesk />
+      <div className="space-y-5">
+        <section className="card p-5">
+          <h2 className="font-bold tracking-tight">Today&apos;s classes</h2>
+          {today.length === 0 ? (
+            <p className="mt-2 text-sm text-muted">No class today yet.</p>
+          ) : (
+            <ul className="mt-3 divide-y divide-line text-sm">
+              {today.map((c) => (
+                <li key={c.id} className="py-2">
+                  <Link href={`/admin/batches/${c.batch_id}`} className="font-medium hover:text-brand-dark">
+                    {pkTime(c.start_at)} · {c.subject}
+                  </Link>
+                  <p className="text-xs text-muted">
+                    {c.course} · {c.batch} · {c.title} · {c.duration_min} min
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        <section className="card p-5">
+          <h2 className="font-bold tracking-tight">Notices students see now</h2>
+          {notices.length === 0 ? (
+            <p className="mt-2 text-sm text-muted">None.</p>
+          ) : (
+            <ul className="mt-3 space-y-3 text-sm">
+              {notices.map((n) => (
+                <li key={n.id} className="rounded-xl border border-line p-3">
+                  <p className="text-xs font-semibold text-muted">
+                    {n.course} · {n.batch} · until {pkTime(n.until)}
+                  </p>
+                  <p className="mt-1 line-clamp-4 whitespace-pre-line">{n.body}</p>
+                  <HideNoticeButton id={Number(n.id)} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+export default function SchedulePage() {
+  return (
+    <div className="mx-auto max-w-6xl">
+      <h1 className="text-xl font-bold tracking-tight">Daily schedule</h1>
+      <p className="mb-5 mt-1 text-sm text-muted">
+        Paste the office&apos;s WhatsApp schedule as it is. Nothing changes until you check the list and press Confirm.
+      </p>
+      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+        <Body />
+      </Suspense>
+    </div>
+  );
+}

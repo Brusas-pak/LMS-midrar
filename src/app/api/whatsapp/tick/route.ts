@@ -1,0 +1,23 @@
+import crypto from 'node:crypto';
+import { agentTick } from '@/lib/whatsappAgent';
+
+export const maxDuration = 60;
+
+/**
+ * Called in a loop by scripts/whatsapp-loop.mjs (on the server). Needs the secret header WHATSAPP_LOOP_SECRET;
+ * without it set, this route does not exist.
+ */
+export async function POST(req: Request) {
+  const secret = process.env.WHATSAPP_LOOP_SECRET?.trim() ?? '';
+  const given = req.headers.get('x-loop-secret') ?? '';
+  const a = Buffer.from(crypto.createHash('sha256').update(given).digest('hex'));
+  const b = Buffer.from(crypto.createHash('sha256').update(secret).digest('hex'));
+  if (secret.length < 24 || !crypto.timingSafeEqual(a, b)) return new Response('Not found', { status: 404 });
+  try {
+    return Response.json(await agentTick());
+  } catch (e) {
+    console.error('whatsapp tick', e);
+    const status = (e as { status?: number })?.status;
+    return Response.json({ ok: false, error: status ? `WhatsApp answered ${status}` : 'failed' }, { status: 502 });
+  }
+}
