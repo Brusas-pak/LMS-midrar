@@ -154,7 +154,18 @@ label:has(> input[aria-invalid='true']) { border-color: #e5484d; box-shadow: 0 0
 @utility slide-in {
   animation: slide-in 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
+/* Glass popups: the backdrop fades in, the card pops like a bubble (a little past full size, then settles). */
+@keyframes bubble-in {
+  0% { opacity: 0; transform: scale(0.82) translateY(14px); border-radius: 48px; }
+  60% { opacity: 1; transform: scale(1.02) translateY(-2px); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes glass-fade { from { opacity: 0; } to { opacity: 1; } }
+.bubble-in { animation: bubble-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+.glass-backdrop { animation: glass-fade 0.25s ease-out both; }
+.bubble-in .pill-pop { animation: bubble-in 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
 @media (prefers-reduced-motion: reduce) {
+  .bubble-in, .glass-backdrop, .bubble-in .pill-pop { animation: none !important; }
   .rise, .live-dot, .slide-in, .sky-star { animation: none !important; }
   .theme-sky *, .theme-sky { transition: none !important; }
 }

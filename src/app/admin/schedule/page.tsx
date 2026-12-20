@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { query } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { todaysClasses } from '@/lib/scheduleToday';
+import { todayLog } from '@/lib/scheduleLog';
+import { MessageCircle, MonitorSmartphone } from 'lucide-react';
 import { ScheduleDesk, HideNoticeButton } from './ScheduleDesk';
 
 export const metadata = { title: 'Daily schedule' };
@@ -14,8 +16,9 @@ const pkTime = (d: Date | string) =>
 
 async function Body() {
   await requireUser('admin');
-  const [today, notices] = await Promise.all([
+  const [today, log, notices] = await Promise.all([
     todaysClasses(),
+    todayLog(),
     query<Notice>(
       `SELECT n.id, n.body, b.title AS batch, c.title AS course, n.until
          FROM notices n JOIN batches b ON b.id = n.batch_id JOIN courses c ON c.id = b.course_id
@@ -27,6 +30,28 @@ async function Body() {
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
       <ScheduleDesk />
       <div className="space-y-5">
+        <section className={`card p-5 ${log.length ? '' : 'border-amber-300 dark:border-amber-700'}`}>
+          <h2 className="font-bold tracking-tight">Today&apos;s schedule</h2>
+          {log.length === 0 ? (
+            <p className="mt-2 text-sm text-amber-800 dark:text-amber-200">Not sent yet, here or on WhatsApp.</p>
+          ) : (
+            <ul className="mt-3 space-y-3 text-sm">
+              {log.map((r, i) => (
+                <li key={i} className="rounded-xl border border-line p-3">
+                  <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
+                    {r.via === 'whatsapp' ? <MessageCircle size={13} className="text-emerald-600" /> : <MonitorSmartphone size={13} className="text-brand" />}
+                    {r.via === 'whatsapp' ? 'From WhatsApp' : 'From the LMS'} · {r.by} · {pkTime(r.at)}
+                  </p>
+                  <ul className="mt-1.5 flex flex-wrap gap-1.5">
+                    {r.lines.map((l, j) => (
+                      <li key={j} className="rounded-full bg-slate-900/5 px-2.5 py-1 text-xs dark:bg-white/10">{l}</li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
         <section className="card p-5">
           <h2 className="font-bold tracking-tight">Today&apos;s classes</h2>
           {today.length === 0 ? (
@@ -47,7 +72,7 @@ async function Body() {
           )}
         </section>
         <section className="card p-5">
-          <h2 className="font-bold tracking-tight">Notices students see now</h2>
+          <h2 className="font-bold tracking-tight">Reminders students see now</h2>
           {notices.length === 0 ? (
             <p className="mt-2 text-sm text-muted">None.</p>
           ) : (

@@ -3,13 +3,16 @@
 import { revalidatePath } from 'next/cache';
 import { audit, query, queryOne } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
+import { vaultUser } from '@/lib/zoomVault';
 import type { ActionResult } from './courses';
 
 // ── Zoom accounts (the main one lives in the server's env; extra ones here, secret encrypted) ──
 
 /** Adds an extra Zoom account after Zoom accepts its keys. The secret is encrypted and never shown again. */
 export async function addZoomAccount(label: string, accountId: string, clientId: string, secret: string): Promise<ActionResult> {
-  const admin = await requireUser('admin');
+  // Only the super admin, with the Zoom accounts page opened by its own password.
+  const admin = await vaultUser();
+  if (!admin) return { ok: false, error: 'The Zoom accounts page is locked. Open it again with its password.' };
   const { secretsReady, seal } = await import('@/lib/secretBox');
   if (!secretsReady()) return { ok: false, error: 'DATA_KEY is not set on the server, so secrets cannot be stored safely.' };
   const l = String(label || '').trim().replace(/\s+/g, ' ');
@@ -33,15 +36,18 @@ export async function addZoomAccount(label: string, accountId: string, clientId:
     [l, a, c, seal(s), admin.id]
   );
   await audit(admin.id, 'create', 'zoom_account', Number(row!.id), { label: l }); // never the keys
+  revalidatePath('/admin/zoom');
   revalidatePath('/admin/settings');
   return { ok: true, id: Number(row!.id) };
 }
 
 export async function setZoomAccountActive(id: number, active: boolean): Promise<ActionResult> {
-  const admin = await requireUser('admin');
+  const admin = await vaultUser();
+  if (!admin) return { ok: false, error: 'The Zoom accounts page is locked. Open it again with its password.' };
   const row = await queryOne('UPDATE zoom_accounts SET active = $2 WHERE id = $1 RETURNING id', [id, !!active]);
   if (!row) return { ok: false, error: 'Not found.' };
   await audit(admin.id, active ? 'enable' : 'disable', 'zoom_account', id);
+  revalidatePath('/admin/zoom');
   revalidatePath('/admin/settings');
   return { ok: true };
 }

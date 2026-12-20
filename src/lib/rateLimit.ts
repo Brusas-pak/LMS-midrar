@@ -43,6 +43,7 @@ export const RULES = {
   // Files: stops a script from pulling every file of a course.
   fileDownload: { limit: 600, windowSec: 600 }, // video seeking makes many range requests,
   // Admin work.
+  zoomVault: { limit: 5, windowSec: 900 }, // wrong Zoom-accounts passwords, per super admin
   upload: { limit: 120, windowSec: 600 },
   qrScan: { limit: 120, windowSec: 60 }, // attendance scans, per staff member (a busy class door)
   review: { limit: 10, windowSec: 3600 }, // student reviews and their videos, per user

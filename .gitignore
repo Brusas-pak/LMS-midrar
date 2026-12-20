@@ -103,3 +103,4 @@ Thumbs.db
 
 .vercel
 .env*
+/ADMIN_ACCOUNTS.md

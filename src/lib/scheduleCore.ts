@@ -4,6 +4,8 @@ import { revalidatePath } from 'next/cache';
 import { audit, query, queryOne } from '@/lib/db';
 import { parseSchedule, semesterIn, similarity, type ParsedMessage } from '@/lib/scheduleParse';
 import { changeLive, createLive, removeActivity } from '@/lib/liveCore';
+import { noticeFor, shortNote, KIND_LABEL, whenText, type NoticeKind } from '@/lib/noticeText';
+import { recordRun } from '@/lib/scheduleLog';
 
 export type Option = { id: number; label: string };
 
@@ -16,7 +18,9 @@ export type PlanRow = {
   topic: string;
   instructor: string;
   batchId: number | null;
+  batchLabel: string; // "Diploma Arabic Language · Batch #14", for words like "batch 14"
   subjectId: number | null;
+  msgKind: ParsedMessage['kind'];
   existingId: number | null; // the live class to change or cancel
   existingLabel: string;
   title: string;
@@ -25,7 +29,8 @@ export type PlanRow = {
   record: boolean;
   autoAdd: boolean;
   account: number | null;
-  notice: string; // text shown to the batch's students ('' = none)
+  notify: boolean; // tell the batch's students with a short reminder
+  notice: string; // the admin's own words for that reminder ('' = the short automatic text)
   note: string; // why this row looks like this
 };
 
@@ -69,7 +74,30 @@ async function allBatches() {
  * The batch a message is about. First the name must match best (a close name never loses to a running batch of
  * another course); among the closest names, the same semester, a published batch running on that date, newest first.
  */
-function pickBatch(batches: BatchRow[], m: ParsedMessage, date: string): number | null {
+/** The batch the office last used for each course (the running one), so a message without a batch number finds it. */
+type Memory = Record<string, number>;
+const courseKey = (s: string) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 120);
+
+async function batchMemory(): Promise<Memory> {
+  return (await queryOne<{ value: Memory }>("SELECT value FROM app_settings WHERE key = 'schedule_batches'"))?.value ?? {};
+}
+
+async function rememberBatches(adminId: number, ids: number[]) {
+  if (!ids.length) return;
+  const rows = await query<{ id: string; course: string }>(
+    'SELECT b.id, c.title AS course FROM batches b JOIN courses c ON c.id = b.course_id WHERE b.id = ANY($1::bigint[])',
+    [ids]
+  );
+  const mem = await batchMemory();
+  for (const r of rows) mem[courseKey(r.course)] = Number(r.id);
+  await query(
+    `INSERT INTO app_settings (key, value, updated_by, updated_at) VALUES ('schedule_batches', $1::jsonb, $2, now())
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()`,
+    [JSON.stringify(Object.fromEntries(Object.entries(mem).slice(-300))), adminId]
+  );
+}
+
+function pickBatch(batches: BatchRow[], m: ParsedMessage, date: string, mem: Memory = {}): number | null {
   if (!m.course) return null;
   // The course name decides; the programme name only helps (a programme holds other courses too).
   const sims = batches.map((b) => Math.max(similarity(m.course, b.course), similarity(m.course, `${b.qual} ${b.course}`)));
@@ -83,6 +111,8 @@ function pickBatch(batches: BatchRow[], m: ParsedMessage, date: string): number 
     if (m.semester !== null && sem !== null) score += sem === m.semester ? 0.6 : -1;
     if (m.semester !== null && sem === null) score -= 0.2;
     if (b.status === 'published') score += 0.2;
+    // The batch used last time for this course: still running, so it wins unless the message names another semester.
+    if (mem[courseKey(b.course)] === Number(b.id) && (!b.end_date || b.end_date >= date)) score += 0.45;
     if (b.start_date && b.start_date <= date && (!b.end_date || b.end_date >= date)) score += 0.3;
     if (b.start_date && b.start_date > date) score -= 0.3;
     if (b.start_date) score += Number(b.start_date.replace(/-/g, '')) / 1e11; // newest wins a tie
@@ -147,14 +177,14 @@ export async function buildPlan(text: string): Promise<Preview> {
   const messages = parseSchedule(String(text ?? ''));
   if (!messages.length) return { ok: false, error: 'No schedule found in this text. Paste the office message as it is.' };
 
-  const batches = await allBatches();
+  const [batches, mem] = await Promise.all([allBatches(), batchMemory()]);
   const today = todayPk();
   const rows: PlanRow[] = [];
   const picked = new Set<number>();
   const plan: { m: ParsedMessage; batchId: number | null }[] = [];
   for (const m of messages) {
     const date = m.classes[0]?.date || today;
-    const batchId = pickBatch(batches, m, date);
+    const batchId = pickBatch(batches, m, date, mem);
     if (batchId) picked.add(batchId);
     plan.push({ m, batchId });
   }
@@ -165,9 +195,11 @@ export async function buildPlan(text: string): Promise<Preview> {
   for (const { m, batchId } of plan) {
     const heading = [m.course || 'Course not named', m.semester ? `Sem-${m.semester}` : ''].filter(Boolean).join(' · ');
     const subs = batchId ? subjects[String(batchId)] : undefined;
+    const b = batchId ? batches.find((x) => Number(x.id) === batchId) : undefined;
     const base = {
-      heading, batchId, minutes: 120, record: autoAdd, autoAdd, account: null, instructor: '',
-      existingId: null as number | null, existingLabel: '', notice: '', note: batchId ? '' : 'Batch not found: pick it.',
+      heading, batchId, batchLabel: b ? `${b.course} · ${b.batch}` : '', msgKind: m.kind, minutes: 120, record: autoAdd, autoAdd,
+      account: null, instructor: '', existingId: null as number | null, existingLabel: '', notify: true, notice: '',
+      note: batchId ? '' : 'Batch not found: pick it.',
     };
 
     if (m.kind === 'new' || m.kind === 'revised') {
@@ -200,7 +232,6 @@ export async function buildPlan(text: string): Promise<Preview> {
             }
           }
         }
-        if (m.kind === 'revised' && batchId) row.notice = m.text;
         rows.push(row);
       }
       continue;
@@ -221,7 +252,8 @@ export async function buildPlan(text: string): Promise<Preview> {
       existingLabel: existing ? label(existing) : '',
       title: '',
       when: '',
-      notice: m.text,
+      // A free note keeps the office's words, made short; cancelled / not live get the short automatic text.
+      notice: m.kind === 'note' ? shortNote(m.text) : '',
       note: existing
         ? m.kind === 'not_live'
           ? 'Not live today: the Zoom class is removed; the recording comes later.'
@@ -258,10 +290,12 @@ async function sectionFor(subjectId: number, adminId: number) {
 export type ApplyResult = { ok: true; done: { key: string; ok: boolean; text: string }[] } | { ok: false; error: string };
 
 /** Does the ticked rows, one by one, after checking each again. Each row reports its own result. */
-export async function runPlan(adminId: number, rows: PlanRow[]): Promise<ApplyResult> {
+export async function runPlan(adminId: number, rows: PlanRow[], via: 'lms' | 'whatsapp' = 'lms'): Promise<ApplyResult> {
   if (!Array.isArray(rows) || rows.length > 80) return { ok: false, error: 'Too many rows.' };
   const done: { key: string; ok: boolean; text: string }[] = [];
   const noticed = new Set<string>();
+  const log: string[] = [];
+  const today = todayPk();
 
   for (const r of rows) {
     if (!r || r.on !== true) continue;
@@ -327,22 +361,42 @@ export async function runPlan(adminId: number, rows: PlanRow[]): Promise<ApplyRe
       continue;
     }
 
-    // The office's words to the students of this batch, once per batch and text.
-    const body = String(r.notice ?? '').trim().slice(0, 2000);
-    if (body.length >= 2 && !noticed.has(`${batchId}:${body}`)) {
+    // A short reminder for the students of this batch (once per batch and text).
+    const kind: NoticeKind =
+      r.action === 'create' ? 'new'
+      : r.action === 'update' ? 'moved'
+      : r.msgKind === 'not_live' ? 'not_live'
+      : r.msgKind === 'cancelled' || r.action === 'cancel' ? 'cancelled'
+      : 'note';
+    const subject = subjectId
+      ? (await queryOne<{ title: string }>('SELECT title FROM subjects WHERE id = $1', [subjectId]))?.title ?? String(r.topic ?? '')
+      : String(r.topic ?? '');
+    let when = r.action === 'create' || r.action === 'update' ? String(r.when ?? '') : '';
+    if (r.action === 'cancel' && existingId !== null) {
+      const l = await queryOne<{ start_at: Date | string }>('SELECT start_at FROM live_classes WHERE activity_id = $1', [existingId]);
+      if (l) when = pkParts(l.start_at).local;
+    }
+    log.push([KIND_LABEL[kind], subject.slice(0, 80), String(r.batchLabel || r.heading || '').slice(0, 80), when ? whenText(when, today) : ''].filter(Boolean).join(' · '));
+    const body = (String(r.notice ?? '').trim() || noticeFor(kind, subject, when, today)).slice(0, 2000);
+    if (r.notify === true && body.length >= 2 && !noticed.has(`${batchId}:${body}`)) {
       noticed.add(`${batchId}:${body}`);
+      const at = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(when) ? `${when}:00+05:00` : null;
       const row = await queryOne<{ id: string }>(
-        `INSERT INTO notices (batch_id, body, until, created_by)
-         VALUES ($1, $2, (date_trunc('day', now() AT TIME ZONE 'Asia/Karachi') + interval '1 day') AT TIME ZONE 'Asia/Karachi', $3)
+        `INSERT INTO notices (batch_id, body, kind, subject, at, until, created_by)
+         VALUES ($1, $2, $3, $4, $5::timestamptz,
+                 (date_trunc('day', COALESCE($5::timestamptz, now()) AT TIME ZONE 'Asia/Karachi') + interval '1 day') AT TIME ZONE 'Asia/Karachi', $6)
          RETURNING id`,
-        [batchId, body, adminId]
+        [batchId, body, kind, subject.slice(0, 120), at, adminId]
       );
-      await audit(adminId, 'create', 'notice', Number(row!.id), { batch: batchId });
-      text = text ? `${text} Notice shown to students.` : 'Notice shown to students.';
+      await audit(adminId, 'create', 'notice', Number(row!.id), { batch: batchId, kind });
+      text = text ? `${text} Students reminded.` : 'Students reminded.';
       revalidatePath(`/learn/${batchId}`);
     }
     done.push({ key, ok: true, text });
   }
+  await recordRun(adminId, via, log);
+  // Remember which batch each course used, for the next message without a batch number.
+  await rememberBatches(adminId, [...new Set(rows.filter((r) => r.action === 'create' && done.some((d) => d.ok && d.key === String(r.key))).map((r) => Math.trunc(Number(r.batchId))).filter((x) => x > 0))]);
   revalidatePath('/dashboard');
   revalidatePath('/admin', 'layout');
   return { ok: true, done };

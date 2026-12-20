@@ -2,7 +2,8 @@ import 'server-only';
 import crypto from 'node:crypto';
 import { audit, query, queryOne } from '@/lib/db';
 import { pollUpdates, sendText, whatsappReady, type Inbound } from '@/lib/whatsapp';
-import { buildPlan, runPlan, type PlanRow } from '@/lib/scheduleCore';
+import { buildPlan, runPlan, type Option, type PlanRow } from '@/lib/scheduleCore';
+import { applyWords, NO, skipNumbers, TODAY, YES } from '@/lib/scheduleWords';
 import { pkTime, todaysClasses } from '@/lib/scheduleToday';
 
 /**
@@ -19,7 +20,7 @@ type State = {
   linkHash: string | null; // sha256 of the one-time link code
   linkUntil: number | null;
   linkBy: number | null;
-  pending: { rows: PlanRow[]; at: number } | null;
+  pending: { rows: PlanRow[]; at: number; accounts?: Option[] } | null;
   reminded: number[]; // live class ids already reminded
   morningDay: string;
   seen: string[]; // last message ids handled (a poll may repeat)
@@ -66,19 +67,21 @@ const hourPk = () => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/K
 const HELP = [
   'Al Midrar LMS assistant',
   '• Paste the office schedule message: I show what I will do, you reply *yes*.',
-  '• *yes* — do it   • *no* — drop it   • *skip 2,3* — leave out those lines',
-  '• *today* — today\u2019s classes',
+  '• *yes* / *theek hai* — do it   • *no* / *rehne do* — drop it   • *skip 2,3* / *2 hata do* — leave out lines',
+  '• Zoom per class in your words: *Sem 2 ki dono classes Zoom 2 se, baqi main Zoom se* / *line 3 zoom 2 se*',
+  '• *today* / *aaj* — today\u2019s classes',
 ].join('\n');
 
 const LABEL: Record<PlanRow['action'], string> = { create: 'New class', update: 'Change time', cancel: 'Cancel class', notice: 'Notice only' };
 
-function describe(rows: PlanRow[]) {
+function describe(rows: PlanRow[], accounts: Option[] = []) {
   return rows
     .map((r, i) => {
+      const zoom = r.action === 'create' ? ` · Zoom: ${accounts.find((a) => a.id === r.account)?.label ?? 'Main'}` : '';
       const when = r.when ? ` · ${r.when.slice(8, 10)}/${r.when.slice(5, 7)} ${pkTime(new Date(`${r.when}:00+05:00`))}` : '';
       const off = r.on ? '' : ' (left out)';
       const why = r.note && (!r.on || !r.batchId || (!r.subjectId && r.action === 'create')) ? `\n   ⚠ ${r.note}` : '';
-      return `${i + 1}. ${LABEL[r.action]}: ${r.heading} · ${r.topic}${when}${r.title ? ` · ${r.title}` : ''}${r.notice ? ' · notice to students' : ''}${off}${why}`;
+      return `${i + 1}. ${LABEL[r.action]}: ${r.batchLabel || r.heading} · ${r.topic}${when}${zoom}${r.notify ? ' · students reminded' : ''}${off}${why}`;
     })
     .join('\n');
 }
@@ -103,39 +106,52 @@ async function handle(s: State, m: Inbound): Promise<string | null> {
   if (s.pending && Date.now() - s.pending.at > 30 * 60_000) s.pending = null;
 
   if (/^(help|menu|\?)$/.test(word)) return HELP;
-  if (/^(today|aaj|aj|classes)$/.test(word)) {
+  if (TODAY.test(word)) {
     const list = await todaysClasses();
     return list.length ? `Today\u2019s classes:\n${list.map((c) => `• ${pkTime(c.start_at)} · ${c.subject} · ${c.course} · ${c.batch}`).join('\n')}` : 'No class today yet.';
   }
-  if (/^(no|nahi|nahin|cancel|drop)$/.test(word)) {
+  if (NO.test(word)) {
     const had = !!s.pending;
     s.pending = null;
     return had ? 'Dropped. Nothing was changed.' : 'Nothing is waiting.';
   }
-  const skip = /^skip\s+([\d,\s]+)$/.exec(word);
+  const skip = skipNumbers(word);
   if (skip) {
     if (!s.pending) return 'Nothing is waiting.';
-    for (const n of skip[1].split(/[,\s]+/).map(Number)) if (s.pending.rows[n - 1]) s.pending.rows[n - 1].on = false;
-    return `${describe(s.pending.rows)}\n\nReply *yes* to do the rest, *no* to drop.`;
+    for (const n of skip) if (s.pending.rows[n - 1]) s.pending.rows[n - 1].on = false;
+    return `${describe(s.pending.rows, s.pending.accounts)}\n\nReply *yes* to do the rest, *no* to drop.`;
   }
-  if (/^(yes|y|haan|han|ha|ok|okay|confirm|done)$/.test(word)) {
+  if (YES.test(word)) {
     if (!s.pending) return 'Nothing is waiting. Paste a schedule first.';
     if (!s.adminId) return 'Link again from System settings.';
     const rows = s.pending.rows;
     s.pending = null;
-    const res = await runPlan(s.adminId, rows);
+    const res = await runPlan(s.adminId, rows, 'whatsapp');
     if (!res.ok) return res.error;
     if (!res.done.length) return 'Nothing to do.';
     const byKey = new Map(rows.map((r, i) => [r.key, i + 1]));
-    return res.done.map((d) => `${d.ok ? '✅' : '❌'} ${byKey.get(d.key)}. ${d.text}`).join('\n');
+    // Say where each class went: batch, subject and time, so the office can find it in the LMS.
+    const where = new Map(rows.map((r) => [r.key, [r.batchLabel || r.heading, r.topic, r.when ? r.when.replace('T', ' ') : ''].filter(Boolean).join(' · ')]));
+    return `${res.done.map((d) => `${d.ok ? '✅' : '❌'} ${byKey.get(d.key)}. ${d.text}\n   ${where.get(d.key) ?? ''}`).join('\n')}\n\nSee it in the LMS: Daily schedule, or the batch page.`;
+  }
+
+  // Words about a waiting proposal ("Sem 2 ki dono classes Zoom 2 se"), unless this is a new schedule message.
+  if (s.pending && !/topic\s*:|notification|time\s*table|kindly\s+note|assalam|السلام/i.test(text)) {
+    const w = applyWords(text, s.pending.rows, s.pending.accounts ?? []);
+    if (w.understood) {
+      s.pending.rows = w.rows;
+      s.pending.at = Date.now();
+      return `${w.reply}\n\n${describe(w.rows, s.pending.accounts)}\n\nReply *yes* to do it, *no* to drop.`;
+    }
   }
 
   const plan = await buildPlan(text);
   if (!plan.ok) return `${plan.error}\n\n${HELP}`;
   // Over WhatsApp nothing can be picked from a list, so a line with a missing batch or subject is left out.
   for (const r of plan.rows) if (!r.batchId || (r.action === 'create' && (!r.subjectId || !r.when))) r.on = false;
-  s.pending = { rows: plan.rows, at: Date.now() };
-  return `I read this:\n${describe(plan.rows)}\n\nReply *yes* to do it, *skip 2* to leave a line out, *no* to drop. (Fix the lines marked ⚠ in the LMS: Daily schedule.)`;
+  s.pending = { rows: plan.rows, at: Date.now(), accounts: plan.accounts };
+  const warned = describe(plan.rows, plan.accounts).includes('⚠');
+  return `I read this:\n${describe(plan.rows, plan.accounts)}\n\nReply *yes* to do it, *skip 2* to leave a line out, *no* to drop. Choose Zoom in your words, e.g. *line 2 zoom 2 se*.${warned ? '\n⚠ = I could not find the batch, subject or time for that line: fix it in the LMS (Daily schedule) or skip it.' : ''}`;
 }
 
 async function reminders(s: State): Promise<string[]> {

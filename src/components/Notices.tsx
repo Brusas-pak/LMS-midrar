@@ -1,31 +1,33 @@
 import { query } from '@/lib/db';
 import { NoticePopup } from './NoticePopup';
+import { NoticeCard, type NoticeItem } from './NoticeCard';
+import type { NoticeKind } from '@/lib/noticeText';
 
-type Row = { id: string; body: string; course: string };
+type Row = { id: string; body: string; course: string; kind: NoticeKind; subject: string; at: Date | string | null };
+
+const time = (at: Date | string | null) =>
+  at ? new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Karachi', hour: 'numeric', minute: '2-digit' }).format(new Date(at)) : '';
 
 /**
- * The office's notices for these batches (a cancelled class, a changed time, an apology), until the end of their day.
- * The caller passes only batches the student may open, so a student never sees another batch's notice.
+ * Short class reminders for these batches (new class, time changed, cancelled, recorded only, a note), until the end of their day.
+ * The caller passes only batches the student may open, so a student never sees another batch's reminder.
  */
 export async function Notices({ batchIds }: { batchIds: number[] }) {
   if (!batchIds.length) return null;
   const rows = await query<Row>(
-    `SELECT n.id, n.body, c.title AS course
+    `SELECT n.id, n.body, n.kind, n.subject, n.at, c.title AS course
        FROM notices n JOIN batches b ON b.id = n.batch_id JOIN courses c ON c.id = b.course_id
       WHERE n.batch_id = ANY($1::bigint[]) AND NOT n.archived AND n.until > now()
       ORDER BY n.created_at DESC LIMIT 10`,
     [batchIds]
   );
   if (!rows.length) return null;
-  const list = rows.map((r) => ({ id: Number(r.id), body: r.body, course: r.course }));
+  const list: NoticeItem[] = rows.map((r) => ({ id: Number(r.id), body: r.body, course: r.course, kind: r.kind, subject: r.subject, time: time(r.at) }));
   return (
     <>
-      <section className="mb-5 space-y-2" aria-label="Notices from the office">
+      <section className="mb-5 grid gap-2 sm:grid-cols-2" aria-label="Class reminders">
         {list.map((n) => (
-          <div key={n.id} className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-100">
-            <p className="text-xs font-bold uppercase tracking-wide">Notice · {n.course}</p>
-            <p className="mt-1 whitespace-pre-line">{n.body}</p>
-          </div>
+          <NoticeCard key={n.id} n={n} />
         ))}
       </section>
       <NoticePopup notices={list} />

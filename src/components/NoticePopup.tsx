@@ -1,14 +1,15 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Megaphone, X } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { BellRing } from 'lucide-react';
+import { GlassDialog } from './GlassDialog';
+import { NoticeCard, type NoticeItem } from './NoticeCard';
 
-type N = { id: number; body: string; course: string };
 const KEY = 'lms.seenNotices';
 
-/** Shows each new notice once as a popup; after that it stays as a banner on the page. */
-export function NoticePopup({ notices }: { notices: N[] }) {
-  const [open, setOpen] = useState<N[]>([]);
+/** Shows each new reminder once as a glass popup; after that it stays as a card on the page. */
+export function NoticePopup({ notices }: { notices: NoticeItem[] }) {
+  const [open, setOpen] = useState<NoticeItem[]>([]);
 
   useEffect(() => {
     let seen: number[] = [];
@@ -21,36 +22,29 @@ export function NoticePopup({ notices }: { notices: N[] }) {
     return () => clearTimeout(t);
   }, [notices]);
 
-  const close = () => {
-    try {
-      const seen: number[] = JSON.parse(localStorage.getItem(KEY) || '[]');
-      localStorage.setItem(KEY, JSON.stringify([...new Set([...seen, ...open.map((n) => n.id)])].slice(-100)));
-    } catch {}
-    setOpen([]);
-  };
+  const close = useCallback(() => {
+    setOpen((now) => {
+      try {
+        const seen: number[] = JSON.parse(localStorage.getItem(KEY) || '[]');
+        localStorage.setItem(KEY, JSON.stringify([...new Set([...seen, ...now.map((n) => n.id)])].slice(-100)));
+      } catch {}
+      return [];
+    });
+  }, []);
 
   if (!open.length) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Notice from the office">
-      <div className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-xl dark:bg-slate-900">
-        <div className="mb-3 flex items-center justify-between">
-          <p className="flex items-center gap-2 font-bold tracking-tight">
-            <Megaphone size={18} className="text-brand" /> Notice from the office
-          </p>
-          <button type="button" onClick={close} aria-label="Close" className="rounded-full p-1 hover:bg-black/5">
-            <X size={18} />
-          </button>
-        </div>
-        {open.map((n) => (
-          <div key={n.id} className="mb-3 rounded-xl border border-line p-3 text-sm">
-            <p className="text-xs font-semibold text-muted">{n.course}</p>
-            <p className="mt-1 whitespace-pre-line">{n.body}</p>
+    <GlassDialog label="Class reminders" icon={<BellRing size={18} />} title={open.length === 1 ? 'Class reminder' : `${open.length} class reminders`} onClose={close}>
+      <div className="space-y-2.5">
+        {open.map((n, i) => (
+          <div key={n.id} className="pill-pop" style={{ animationDelay: `${100 + i * 70}ms` }}>
+            <NoticeCard n={n} glass />
           </div>
         ))}
-        <button type="button" className="btn-primary w-full" onClick={close}>
-          OK
-        </button>
       </div>
-    </div>
+      <button type="button" className="btn-primary mt-5 w-full justify-center rounded-full" onClick={close}>
+        Got it
+      </button>
+    </GlassDialog>
   );
 }

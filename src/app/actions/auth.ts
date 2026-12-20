@@ -93,6 +93,11 @@ export async function setupFirstAdmin(_prev: FormState, form: FormData): Promise
     [name, email, await hashPassword(password)]
   );
   const id = Number(row!.id);
+  // The first admin of a new site is its super admin (manages Zoom accounts), once only.
+  if (!(await queryOne("SELECT 1 FROM app_settings WHERE key = 'super_admin_seeded'"))) {
+    await query('UPDATE users SET super_admin = true WHERE id = $1', [id]);
+    await query(`INSERT INTO app_settings (key, value) VALUES ('super_admin_seeded', '{}'::jsonb) ON CONFLICT (key) DO NOTHING`);
+  }
   await audit(id, 'create', 'user', id, { role: 'admin', firstAdmin: true });
   await startSession(id);
   redirect('/admin/courses');

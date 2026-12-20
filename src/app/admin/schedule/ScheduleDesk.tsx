@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { CalendarClock, Check, Megaphone, Pencil, Trash2, Video, X } from 'lucide-react';
 import { applySchedule, hideNotice, previewSchedule, subjectsFor } from '@/app/actions/schedule';
 import type { Option, PlanRow } from '@/lib/scheduleCore';
+import { noticeFor, type NoticeKind } from '@/lib/noticeText';
+import { applyWords } from '@/lib/scheduleWords';
 
 const ACTION: Record<PlanRow['action'], { label: string; icon: typeof Video; cls: string }> = {
   create: { label: 'New class', icon: Video, cls: 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' },
@@ -14,6 +16,16 @@ const ACTION: Record<PlanRow['action'], { label: string; icon: typeof Video; cls
 };
 
 const input = 'min-w-0 max-w-full rounded-lg border border-line bg-white px-2 py-1.5 text-sm dark:bg-slate-900';
+
+const pkToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date());
+
+/** The short reminder students will get for this line (same text the server makes). */
+function preview(r: PlanRow, subjectLabel: string) {
+  const kind: NoticeKind =
+    r.action === 'create' ? 'new' : r.action === 'update' ? 'moved' : r.msgKind === 'not_live' ? 'not_live' : r.msgKind === 'cancelled' || r.action === 'cancel' ? 'cancelled' : 'note';
+  const when = r.action === 'create' || r.action === 'update' ? r.when : '';
+  return noticeFor(kind, subjectLabel || r.topic, when, pkToday());
+}
 
 export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: () => void }) {
   const router = useRouter();
@@ -25,6 +37,17 @@ export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: 
   const [accounts, setAccounts] = useState<Option[]>([]);
   const [error, setError] = useState('');
   const [result, setResult] = useState<Record<string, { ok: boolean; text: string }>>({});
+  const [words, setWords] = useState('');
+  const [wordsMsg, setWordsMsg] = useState('');
+
+  // Plain words, as on WhatsApp: "Sem 2 ki dono classes Zoom 2 se, baqi main Zoom se".
+  const applyTyped = () => {
+    if (!rows || !words.trim()) return;
+    const r = applyWords(words, rows, accounts);
+    setRows(r.rows);
+    setWordsMsg(r.reply);
+    if (r.changed) setWords('');
+  };
 
   const set = (key: string, patch: Partial<PlanRow>) => setRows((rs) => rs?.map((r) => (r.key === key ? { ...r, ...patch } : r)) ?? rs);
 
@@ -168,12 +191,22 @@ export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: 
                     </div>
                   )}
                   {r.existingLabel && <p className="mt-2 text-xs text-muted">Class now: {r.existingLabel}</p>}
-                  {r.notice && (
-                    <details className="mt-2 text-xs">
-                      <summary className="cursor-pointer font-semibold text-sky-800 dark:text-sky-300">Notice for the students</summary>
-                      <textarea className={`${input} mt-1 w-full text-xs`} rows={5} maxLength={2000} value={r.notice} disabled={locked} onChange={(e) => set(r.key, { notice: e.target.value })} />
-                    </details>
-                  )}
+                  <div className="mt-2 rounded-lg bg-sky-50/70 p-2 text-xs dark:bg-sky-950/40">
+                    <label className="flex items-center gap-1.5 font-semibold text-sky-900 dark:text-sky-200">
+                      <input type="checkbox" checked={r.notify} disabled={locked} onChange={(e) => set(r.key, { notify: e.target.checked })} /> Remind the students
+                    </label>
+                    {r.notify && (
+                      <input
+                        className={`${input} mt-1.5 w-full text-xs`}
+                        maxLength={600}
+                        disabled={locked}
+                        value={r.notice}
+                        placeholder={preview(r, subs.find((s) => s.id === r.subjectId)?.label ?? '')}
+                        onChange={(e) => set(r.key, { notice: e.target.value })}
+                        aria-label="Reminder for the students (leave empty for the short text shown)"
+                      />
+                    )}
+                  </div>
                   {r.note && !done && <p className="mt-2 text-xs font-medium text-amber-700 dark:text-amber-300">{r.note}</p>}
                   {done && (
                     <p className={`mt-2 flex items-center gap-1 text-xs font-semibold ${done.ok ? 'text-emerald-700' : 'text-red-600'}`}>
@@ -184,6 +217,23 @@ export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: 
               );
             })}
           </ul>
+          <div className="mt-4 rounded-xl border border-dashed border-line p-3">
+            <label className="text-xs font-semibold" htmlFor="sched-words">Tell it in your words (optional)</label>
+            <div className="mt-1.5 flex gap-2">
+              <input
+                id="sched-words"
+                className={`${input} flex-1`}
+                value={words}
+                maxLength={500}
+                disabled={pending}
+                placeholder="e.g. Sem 2 ki dono classes Zoom 2 se, baqi main Zoom se"
+                onChange={(e) => setWords(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); applyTyped(); } }}
+              />
+              <button type="button" className="btn-ghost shrink-0" disabled={pending || !words.trim()} onClick={applyTyped}>Apply</button>
+            </div>
+            {wordsMsg && <p className="mt-1.5 whitespace-pre-line text-xs text-muted">{wordsMsg}</p>}
+          </div>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <button type="button" className="btn-primary" disabled={pending || ticked === 0} onClick={confirm}>
               {pending ? 'Working… (Zoom may take a moment)' : `Confirm ${ticked} step${ticked === 1 ? '' : 's'}`}

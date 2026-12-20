@@ -2,18 +2,18 @@ import { Suspense } from 'react';
 import { query, queryOne } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { zoomConfigured } from '@/lib/zoom';
-import { secretsReady } from '@/lib/secretBox';
-import { ZoomAccounts, RecordingSwitch } from './ZoomSettings';
+import Link from 'next/link';
+import { ExternalLink, Video } from 'lucide-react';
+import { RecordingSwitch } from './ZoomSettings';
 import { WhatsappSettings } from './WhatsappSettings';
 import { whatsappReady } from '@/lib/whatsapp';
 
 export const metadata = { title: 'System settings' };
 
 async function Body() {
-  await requireUser('admin');
-  const accounts = await query<{ id: string; label: string; client_id: string; active: boolean }>(
-    'SELECT id, label, client_id, active FROM zoom_accounts ORDER BY id'
-  );
+  const user = await requireUser('admin');
+  // Names only: the keys and Client IDs are on the super admin's own page.
+  const accounts = await query<{ id: string; label: string; active: boolean }>('SELECT id, label, active FROM zoom_accounts ORDER BY id');
   const rec = await queryOne<{ value: { autoAdd?: boolean } }>("SELECT value FROM app_settings WHERE key = 'recordings'");
   const wa = await queryOne<{ owner: string | null; name: string | null }>(
     `SELECT s.value->>'owner' AS owner, u.name FROM app_settings s LEFT JOIN users u ON u.id = (s.value->>'adminId')::bigint WHERE s.key = 'whatsapp'`
@@ -23,14 +23,27 @@ async function Body() {
       <section className="card p-5">
         <h2 className="font-bold tracking-tight">Zoom accounts</h2>
         <p className="mb-4 mt-1 text-sm text-muted">
-          When you schedule a live class you choose which account makes the meeting. Keys are checked with Zoom, stored encrypted and never shown again.
+          When you schedule a live class you choose which account makes the meeting. Only the super admin adds or turns off accounts, on a page with its own password.
         </p>
-        <ZoomAccounts
-          main={zoomConfigured()}
-          canAdd={secretsReady()}
-          // Only the last 4 characters of the Client ID, so the office can tell accounts apart.
-          rows={accounts.map((a) => ({ id: Number(a.id), label: a.label, hint: `…${a.client_id.slice(-4)}`, active: a.active }))}
-        />
+        <ul className="divide-y divide-line rounded-xl border border-line text-sm">
+          <li className="flex items-center gap-3 px-3 py-2.5">
+            <Video size={16} className="text-brand-dark" />
+            <span className="flex-1 font-medium">Main account</span>
+            <span className={`text-xs font-semibold ${zoomConfigured() ? 'text-emerald-700' : 'text-red-600'}`}>{zoomConfigured() ? 'Connected' : 'Not set'}</span>
+          </li>
+          {accounts.map((a) => (
+            <li key={a.id} className="flex items-center gap-3 px-3 py-2.5">
+              <Video size={16} className={a.active ? 'text-brand-dark' : 'text-muted'} />
+              <span className="flex-1 font-medium">{a.label}</span>
+              <span className="text-xs text-muted">{a.active ? 'In use' : 'Off'}</span>
+            </li>
+          ))}
+        </ul>
+        {user.superAdmin && (
+          <Link href="/admin/zoom" target="_blank" rel="noopener noreferrer" className="btn-ghost mt-3 text-sm">
+            <ExternalLink size={15} /> Manage Zoom accounts (new tab)
+          </Link>
+        )}
       </section>
       <section className="card h-fit p-5">
         <h2 className="font-bold tracking-tight">Cloud recordings</h2>

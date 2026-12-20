@@ -799,6 +799,25 @@ CREATE TABLE IF NOT EXISTS notices (
 );
 CREATE INDEX IF NOT EXISTS notices_batch_idx ON notices(batch_id, until);
 CREATE OR REPLACE TRIGGER notices_no_delete BEFORE DELETE ON notices FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+-- Notices as short, organised reminders: what happened (kind), to which subject, and when the class is.
+ALTER TABLE notices ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'note';
+ALTER TABLE notices ADD COLUMN IF NOT EXISTS subject text NOT NULL DEFAULT '';
+ALTER TABLE notices ADD COLUMN IF NOT EXISTS at timestamptz;
+DO $$ BEGIN
+  ALTER TABLE notices ADD CONSTRAINT notices_kind_chk CHECK (kind IN ('new', 'moved', 'cancelled', 'not_live', 'note'));
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+-- Super admin: the one admin who manages Zoom accounts, behind a second password of its own.
+-- The first admin becomes super admin once (the marker stops this from ever running again).
+ALTER TABLE users ADD COLUMN IF NOT EXISTS super_admin boolean NOT NULL DEFAULT false;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM app_settings WHERE key = 'super_admin_seeded')
+     AND EXISTS (SELECT 1 FROM users WHERE role = 'admin') THEN
+    UPDATE users SET super_admin = true WHERE id = (SELECT min(id) FROM users WHERE role = 'admin' AND active);
+    INSERT INTO app_settings (key, value) VALUES ('super_admin_seeded', '{}'::jsonb);
+  END IF;
+END $$;
 
 -- ── Supabase only: close its automatic public API ───────────────────────────
 -- Supabase publishes every table in "public" through a web API for the roles anon/authenticated.

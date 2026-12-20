@@ -13,6 +13,8 @@ export interface CurrentUser {
   role: Role;
   /** A short version of the profile photo (changes when it changes), or null when there is none. */
   photo: string | null;
+  /** The super admin: the only one who may manage Zoom accounts (behind a second password). */
+  superAdmin: boolean;
 }
 
 export const SESSION_COOKIE = 'lms_session';
@@ -73,15 +75,15 @@ export async function endSession() {
 export async function getCurrentUser(): Promise<CurrentUser | null> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
-  const row = await queryOne<{ id: string; name: string; email: string; role: Role; photo_key: string | null }>(
-    `SELECT u.id, u.name, u.email, u.role, u.photo_key
+  const row = await queryOne<{ id: string; name: string; email: string; role: Role; photo_key: string | null; super_admin: boolean }>(
+    `SELECT u.id, u.name, u.email, u.role, u.photo_key, u.super_admin
        FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = $1 AND s.expires_at > now() AND u.active AND u.approval = 'approved'`,
     [hashToken(token)]
   );
   if (!row) return null;
-  const { photo_key, ...rest } = row;
-  return { ...rest, id: Number(row.id), photo: photoVersion(photo_key) };
+  const { photo_key, super_admin, ...rest } = row;
+  return { ...rest, id: Number(row.id), photo: photoVersion(photo_key), superAdmin: row.role === 'admin' && super_admin === true };
 }
 
 /** The part of a photo key used to refresh cached copies; never the storage path itself. */
