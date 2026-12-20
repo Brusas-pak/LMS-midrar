@@ -1,7 +1,7 @@
 'use client';
 
 import { CheckCircle2 } from 'lucide-react';
-import { PHONE_INPUT } from '@/lib/phone';
+import { PhoneInput } from '@/components/PhoneInput';
 import { COUNSELING_TYPES } from '@/lib/counseling';
 import { useKeepForm } from '@/components/useKeepForm';
 import { PhoneNote, usePhoneCheck } from '@/components/usePhoneCheck';
@@ -28,7 +28,7 @@ export function CounselingForm({ counsellors }: { counsellors: { id: number; nam
         </div>
         <div>
           <label className="label" htmlFor="c-phone">WhatsApp number</label>
-          <input id="c-phone" name="phone" className="input" autoComplete="tel" {...PHONE_INPUT} {...phone.props} />
+          <PhoneInput id="c-phone" check={phone.props} />
           <PhoneNote message={phone.message} />
         </div>
       </div>

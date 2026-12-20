@@ -3,7 +3,7 @@
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, KeyRound, Pencil, Plus, Search, X } from 'lucide-react';
-import { PHONE_INPUT } from '@/lib/phone';
+import { PhoneInput } from '@/components/PhoneInput';
 import { useKeepForm } from '@/components/useKeepForm';
 import { PhoneNote, usePhoneCheck } from '@/components/usePhoneCheck';
 import { enrollUser, setUserPassword, updateUser } from '@/app/actions/users';
@@ -73,7 +73,7 @@ export function InfoPanel({ u, self }: { u: Info; self: boolean }) {
         <Field label="Full name"><input name="name" defaultValue={u.name} required maxLength={120} className="input" /></Field>
         <Field label="Email"><input name="email" type="email" defaultValue={u.email} required maxLength={200} className="input" /></Field>
         <div>
-          <Field label="WhatsApp number"><input name="phone" defaultValue={u.phone} className="input" {...PHONE_INPUT} {...phone.props} /></Field>
+          <Field label="WhatsApp number"><PhoneInput defaultValue={u.phone} check={phone.props} /></Field>
           <PhoneNote message={phone.message} />
         </div>
         <Field label="Role">

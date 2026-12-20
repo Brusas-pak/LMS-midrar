@@ -1,6 +1,6 @@
 'use client';
 
-import { PHONE_INPUT } from '@/lib/phone';
+import { PhoneInput } from '@/components/PhoneInput';
 import { useState, useTransition } from 'react';
 import { useKeepForm } from '@/components/useKeepForm';
 import { PhoneNote, usePhoneCheck } from '@/components/usePhoneCheck';
@@ -23,7 +23,7 @@ export function AddUserForm() {
       </div>
       <div>
         <label className="label" htmlFor="phone">Phone</label>
-        <input id="phone" name="phone" className="input" {...PHONE_INPUT} {...phone.props} />
+        <PhoneInput id="phone" label="Phone" check={phone.props} />
         <PhoneNote message={phone.message} />
       </div>
       <div>

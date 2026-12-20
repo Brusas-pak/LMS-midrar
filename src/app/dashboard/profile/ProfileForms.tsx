@@ -1,12 +1,12 @@
 'use client';
 
-import { PHONE_INPUT } from '@/lib/phone';
 import { useActionState } from 'react';
 import { useKeepForm } from '@/components/useKeepForm';
 import { PhoneNote, usePhoneCheck } from '@/components/usePhoneCheck';
 import { KeyRound, UserRoundPen } from 'lucide-react';
 import { changePassword, updateProfile } from '@/app/actions/profile';
 import { FormError, SubmitButton } from '@/components/forms';
+import { PhoneInput } from '@/components/PhoneInput';
 
 export function ProfileForms(p: { name: string; phone: string; city: string; country: string }) {
   const { state: info, onSubmit: saveInfo, pending: infoPending } = useKeepForm(updateProfile);
@@ -19,7 +19,7 @@ export function ProfileForms(p: { name: string; phone: string; city: string; cou
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <Field label="Full name" name="name" defaultValue={p.name} required className="sm:col-span-2" />
           <div>
-            <Field label="WhatsApp number" name="phone" defaultValue={p.phone} {...PHONE_INPUT} {...phone.props} />
+            <div><span className="label">WhatsApp number</span><PhoneInput defaultValue={p.phone} check={phone.props} /></div>
             <PhoneNote message={phone.message} />
           </div>
           <Field label="City" name="city" defaultValue={p.city} />

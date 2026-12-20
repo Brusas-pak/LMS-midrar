@@ -14,7 +14,8 @@ export function usePhoneCheck(answer?: { error?: string } | null) {
   // The server answer the person has since typed over (each new answer is a new object, so it shows again).
   const [seen, setSeen] = useState<object | null>(null);
   const check = (el: HTMLInputElement) => {
-    const wrong = normalizePhone(el.value) === null;
+    // PhoneInput puts the whole number (or '!' for a wrong length) in data-full.
+    const wrong = normalizePhone(el.dataset.full ?? el.value) === null;
     el.setCustomValidity(wrong ? PHONE_ERROR : '');
     setBad(wrong ? PHONE_ERROR : '');
   };

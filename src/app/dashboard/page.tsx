@@ -1,3 +1,4 @@
+import { StartsIn } from '@/components/StartsIn';
 import { Notices } from '@/components/Notices';
 import { LIVE_TODAY } from '@/lib/liveToday';
 import { Greeting } from '@/components/Greeting';
@@ -285,6 +286,7 @@ function Group({ label, items, empty, kind }: { label: string; items: Ev[]; empt
               </p>
               <p className="mt-0.5 truncate text-sm font-semibold">{c.title}</p>
               <p className="truncate text-xs text-muted">{c.batch}</p>
+              {kind === 'next' && <StartsIn at={new Date(c.start_at).toISOString()} />}
               {kind === 'now' && (
                 <Link href={`/learn/${c.batch_id}/live/${c.id}`} className="mt-2 flex justify-center rounded-lg bg-emerald-600 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700">
                   Join now
