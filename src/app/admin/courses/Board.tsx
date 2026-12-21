@@ -6,8 +6,42 @@ import { ChevronDown, ChevronRight, Search } from 'lucide-react';
 import { EditableTitle, InlineAdd } from '@/components/tree';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Sortable } from '@/components/Sortable';
+import { HoverDetails, type Detail } from '@/components/HoverDetails';
 
-export type BoardBatch = { id: number; title: string; status: string };
+export type BoardBatch = { id: number; title: string; status: string; start: string | null; end: string | null; subjects: number; students: number };
+
+const STATUS: Record<string, string> = { published: 'Published', private: 'Private', draft: 'Draft', coming_soon: 'Coming soon' };
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const day = (d: string | null) => (d ? `${Number(d.slice(8, 10))} ${MON[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}` : '—');
+
+function runState(b: BoardBatch) {
+  const today = new Date().toISOString().slice(0, 10);
+  if (b.end && b.end < today) return 'Ended';
+  if (b.start && b.start > today) return 'Starts later';
+  return b.start ? 'Running' : '—';
+}
+
+function batchDetails(b: BoardBatch): Detail[] {
+  return [
+    { label: 'Status', value: STATUS[b.status] ?? b.status },
+    { label: 'Dates', value: b.start || b.end ? `${day(b.start)} → ${day(b.end)}` : 'Not set' },
+    { label: 'Now', value: runState(b) },
+    { label: 'Subjects', value: String(b.subjects) },
+    { label: 'Students', value: String(b.students) },
+  ];
+}
+
+function courseDetails(c: BoardCourse): Detail[] {
+  const pub = c.batches.filter((b) => b.status === 'published').length;
+  const running = c.batches.filter((b) => runState(b) === 'Running');
+  const latest = [...c.batches].sort((a, b) => String(b.start ?? '').localeCompare(String(a.start ?? '')))[0];
+  return [
+    { label: 'Batches', value: `${c.batches.length} (${pub} published)` },
+    { label: 'Running now', value: running.length ? running.map((b) => b.title.replace(/\s*\(.*$/, '')).slice(0, 3).join(', ') : 'None' },
+    { label: 'Students', value: String(c.batches.reduce((n, b) => n + b.students, 0)) },
+    { label: 'Newest batch', value: latest ? `${latest.title.replace(/\s*\(.*$/, '')}${latest.start ? `, ${day(latest.start)}` : ''}` : '—' },
+  ];
+}
 export type BoardCourse = { id: number; title: string; batches: BoardBatch[] };
 export type BoardQualification = { id: number; title: string; courses: BoardCourse[] };
 
@@ -25,11 +59,17 @@ export function Board({ data, canEdit }: { data: BoardQualification[]; canEdit: 
                 : 'You are not teaching a batch yet. The office adds you to one.'}
           </p>
         </div>
-        {canEdit && (
-          <div className="card px-3 py-2">
-            <InlineAdd kind="qualification" parentId={null} />
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <form action="/admin/find" className="relative" title="Find anything by its ID: C-425 content, SE- section, S- subject, B- batch">
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+            <input name="q" placeholder="Find by ID, e.g. C-425" maxLength={40} className="input w-52 py-1.5 pl-8" />
+          </form>
+          {canEdit && (
+            <div className="card px-3 py-2">
+              <InlineAdd kind="qualification" parentId={null} />
+            </div>
+          )}
+        </div>
       </div>
 
       {data.length === 0 ? (
@@ -95,24 +135,26 @@ function CourseRow({ c, canEdit }: { c: BoardCourse; canEdit: boolean }) {
         >
           {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
         </button>
-        <EditableTitle kind="course" id={c.id} title={c.title} canEdit={canEdit}>
-          <button onClick={() => setOpen(!open)} className="w-full text-left text-sm font-medium leading-snug break-words">
-            {c.title} <span className="text-xs text-muted">({c.batches.length})</span>
-          </button>
-        </EditableTitle>
+        <HoverDetails title={c.title} details={courseDetails(c)} className="min-w-0 flex-1">
+          <EditableTitle kind="course" id={c.id} title={c.title} canEdit={canEdit}>
+            <button onClick={() => setOpen(!open)} className="w-full text-left text-sm font-medium leading-snug break-words">
+              {c.title} <span className="text-xs text-muted">({c.batches.length})</span>
+            </button>
+          </EditableTitle>
+        </HoverDetails>
       </div>
       {open && (
         <div className="space-y-1 border-t border-line bg-paper/60 p-2">
           <Sortable kind="batch" parentId={c.id} ids={c.batches.map((b) => b.id)} disabled={!canEdit} grip={false} className="space-y-1">
           {c.batches.map((b) => (
-            <div key={b.id} className="flex items-center rounded-lg bg-surface px-2 py-1">
+            <HoverDetails key={b.id} title={b.title} details={batchDetails(b)} className="flex items-center rounded-lg bg-surface px-2 py-1">
               <EditableTitle kind="batch" id={b.id} title={b.title} canEdit={canEdit}>
                 <Link href={`/admin/batches/${b.id}`} className="flex items-center gap-2 text-sm hover:text-brand-dark">
                   <span className="truncate">{b.title}</span>
                   <StatusBadge status={b.status} />
                 </Link>
               </EditableTitle>
-            </div>
+            </HoverDetails>
           ))}
           </Sortable>
           {c.batches.length === 0 && <p className="px-2 text-xs text-muted">No batches yet.</p>}

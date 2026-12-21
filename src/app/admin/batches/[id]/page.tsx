@@ -17,6 +17,7 @@ import { SectionFold } from './SectionFold';
 import { CopySectionButton, PasteSection } from './SectionClipboard';
 import { Sortable } from '@/components/Sortable';
 import { Trainers } from './Trainers';
+import { IdChip } from '@/components/IdChip';
 import { BatchCover } from '@/components/BatchCover';
 
 export const metadata = { title: 'Batch' };
@@ -64,6 +65,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
   const wanted = Number(sp.subject);
   // A published batch opens as a clean read-only view; "Edit content" shows every tool. Drafts open in edit mode.
   const editing = canEdit && (sp.edit === '1' || (sp.edit !== '0' && batch.status === 'draft'));
+  const openSection = String(sp.open ?? ''); // Find by ID opens the section that holds the item
   const current = subjects.find((s) => Number(s.id) === wanted) ?? subjects[0];
   const sections = current
     ? await query<{ id: string; title: string }>(
@@ -173,9 +175,9 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
               const active = current && s.id === current.id;
               return (
                 <div
-                  key={s.id}
+                  key={`${s.id}-${active ? 'on' : 'off'}`}
                   className={`-mb-px flex items-center rounded-t-xl border px-1 ${
-                    active ? 'border-line border-b-surface bg-surface' : 'border-transparent'
+                    active ? 'tab-pop border-line border-b-surface bg-surface' : 'border-transparent'
                   }`}
                 >
                   <EditableTitle kind="subject" id={Number(s.id)} title={s.title} canEdit={editing && !!active}>
@@ -194,7 +196,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
           </div>
 
           {/* Sections of the chosen subject */}
-          <div className="space-y-3 p-4">
+          <div key={current ? String(current.id) : 'none'} className="settle-in space-y-3 p-4">
             {!current && <p className="text-sm text-muted">Add a subject first (for example “Grammar”).</p>}
             {current && (
               <Sortable kind="section" parentId={Number(current.id)} ids={sections.map((s) => Number(s.id))} disabled={!canEdit} className="space-y-3">
@@ -203,7 +205,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
                 return editing ? (
                   <SectionFold
                     key={sec.id}
-                    defaultOpen={i === 0}
+                    defaultOpen={i === 0 || String(sec.id) === openSection}
                     count={items.length}
                     title={
                       <div className="flex items-center gap-1">
@@ -212,6 +214,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
                             <h3 className="truncate font-semibold">{sec.title}</h3>
                           </EditableTitle>
                         </div>
+                        <IdChip code={`SE-${sec.id}`} />
                         <CopySectionButton id={Number(sec.id)} title={sec.title} />
                       </div>
                     }
@@ -220,10 +223,11 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
                   </SectionFold>
                 ) : (
                   // View mode: each section folds; the first one starts open.
-                  <details key={sec.id} open={i === 0} className="group/sec rounded-xl border border-line">
+                  <details key={sec.id} id={`se-${sec.id}`} open={i === 0 || String(sec.id) === openSection} className="group/sec scroll-mt-24 rounded-xl border border-line">
                     <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
                       <ChevronDown size={17} className="shrink-0 -rotate-90 text-muted transition group-open/sec:rotate-0" />
                       <h3 className="min-w-0 flex-1 truncate font-semibold">{sec.title}</h3>
+                      <IdChip code={`SE-${sec.id}`} />
                       <span className="shrink-0 text-xs text-muted">{items.length} {items.length === 1 ? 'item' : 'items'}</span>
                     </summary>
                     <SectionItems sectionId={Number(sec.id)} items={items} canEdit={false} zoomReady={false} manageLive={canEdit} />

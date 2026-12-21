@@ -5,14 +5,17 @@ import { Board, type BoardQualification } from './Board';
 
 export const metadata = { title: 'Courses' };
 
-type R = { id: string; title: string; parent: string | null; status?: string };
+type R = { id: string; title: string; parent: string | null; status?: string; start_date?: string | null; end_date?: string | null; subjects?: string; students?: string };
 
 async function loadBoard(trainerId: number | null): Promise<BoardQualification[]> {
   const [quals, courses, batches] = await Promise.all([
     query<R>('SELECT id, title, NULL AS parent FROM qualifications WHERE NOT archived ORDER BY sort, id'),
     query<R>('SELECT id, title, qualification_id AS parent FROM courses WHERE NOT archived ORDER BY sort, id'),
     query<R>(
-      `SELECT b.id, b.title, b.course_id AS parent, b.status FROM batches b
+      `SELECT b.id, b.title, b.course_id AS parent, b.status, b.start_date::text, b.end_date::text,
+              (SELECT count(*) FROM subjects s WHERE s.batch_id = b.id AND NOT s.archived) AS subjects,
+              (SELECT count(*) FROM enrollments e WHERE e.batch_id = b.id AND e.status = 'allowed') AS students
+         FROM batches b
         WHERE NOT b.archived AND ($1::bigint IS NULL OR b.id IN (SELECT batch_id FROM batch_trainers WHERE user_id = $1 AND active))
         ORDER BY b.sort, b.id`,
       [trainerId]
@@ -28,7 +31,15 @@ async function loadBoard(trainerId: number | null): Promise<BoardQualification[]
         title: c.title,
         batches: batches
           .filter((b) => String(b.parent) === String(c.id))
-          .map((b) => ({ id: Number(b.id), title: b.title, status: b.status ?? 'draft' })),
+          .map((b) => ({
+            id: Number(b.id),
+            title: b.title,
+            status: b.status ?? 'draft',
+            start: b.start_date ?? null,
+            end: b.end_date ?? null,
+            subjects: Number(b.subjects ?? 0),
+            students: Number(b.students ?? 0),
+          })),
       })),
   }));
   if (trainerId === null) return board;

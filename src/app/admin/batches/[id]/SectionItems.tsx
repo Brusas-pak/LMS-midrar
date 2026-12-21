@@ -1,5 +1,6 @@
 'use client';
 
+import { IdChip } from '@/components/IdChip';
 import { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Trash2, ArrowDown, ArrowUp, Check, ClipboardCheck, Download, Eye, EyeOff, Link2, Pencil, Upload, Video, X } from 'lucide-react';
@@ -91,7 +92,7 @@ function Row({ item, canEdit, manageLive = false, first, last }: { item: Item; c
   const href = item.kind === 'link' ? item.url! : item.kind === 'live' && item.live ? `/admin/batches/${item.live.batchId}/live/${item.id}` : item.kind === 'exam' ? `/admin/exams/${item.id}` : `/api/files/${item.id}`;
 
   return (
-    <div className={`group px-4 py-2.5 ${item.visible ? '' : 'bg-paper/60'}`}>
+    <div id={`c-${item.id}`} className={`group scroll-mt-24 px-4 py-2.5 target:bg-brand/10 ${item.visible ? '' : 'bg-paper/60'}`}>
       <div className="flex items-center gap-3">
         <KindIcon kind={item.kind} />
         {editing ? (
@@ -127,6 +128,7 @@ function Row({ item, canEdit, manageLive = false, first, last }: { item: Item; c
             </span>
           </a>
         )}
+        {!editing && <IdChip code={`C-${item.id}`} />}
         {!canEdit && manageLive && item.live && !liveEdit && (
           <span className="flex shrink-0 gap-0.5">
             <IconBtn label="Edit class" onClick={editLive} disabled={pending}>

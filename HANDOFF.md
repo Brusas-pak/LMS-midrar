@@ -135,6 +135,10 @@ Then run `npm install`.
    - The WhatsApp Agents API's exact reply field is not documented to us: `context.id`/`message_id` (Cloud API shape) is assumed; if the real chat sends something else, the agent says it does not know the class and the plain-words way still works.
    - `WHATSAPP_AGENT_BASE` (localhost only) points the agent at a fake WhatsApp for tests.
    - Always on (this PC): `scripts/install-autostart.ps1` (once) makes a Task Scheduler task "Al Midrar LMS assistant" that runs `scripts/start-assistant.ps1` at sign-in: starts the LMS on 3011 if down, runs the loop, restarts both if they stop (the loop exits after 6 failed tries so the LMS is started again). Logs in git-ignored `logs/`. Linking with the 6-digit code is once only; the link stays in the database. On the company server use the same idea (pm2 / systemd).
+20. **Hover details, tab animation, IDs** (2026-12-21):
+   - Course Management: resting the pointer on a course or batch shows a small card after ~0.45 s (`components/HoverDetails.tsx`, fixed layer so scrolling columns do not cut it; also on keyboard focus). Course: batches (published), running now, students, newest batch. Batch: status, dates, running/ended, subjects, students (counts only).
+   - Batch page: switching subjects settles the new sections in with a very light bounce (`.settle-in`, cards one after another) and the chosen tab pops (`.tab-pop`); off under reduced motion.
+   - IDs: every content item shows `C-<id>` and every section `SE-<id>` (click to copy, `components/IdChip.tsx`; these are the database ids). `/admin/find?q=C-425` (box on Course Management) opens the batch, subject and section and highlights the item (`#c-<id>`, `?open=<section>`); also SE-, S-, B-, CR-. Archived items are still found: it says what it was (title, batch, date, file name) so it can be restored. Trainers only find items in their own batches.
 
 ## Next steps (in order)
 
