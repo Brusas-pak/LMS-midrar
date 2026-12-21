@@ -849,12 +849,29 @@ CREATE INDEX IF NOT EXISTS security_log_at_idx ON security_log(at);
 CREATE INDEX IF NOT EXISTS security_log_user_idx ON security_log(user_id, at);
 CREATE INDEX IF NOT EXISTS security_log_ip_idx ON security_log(ip);
 
+-- The chain links each row to the row written just before it. Ids are handed out before the lock, so two
+-- requests at the same moment can get ids in the other order: the last hash is therefore kept here, in
+-- write order. old_max = the last id written before this table existed (those rows may branch; see chainCheck).
+CREATE TABLE IF NOT EXISTS security_log_tail (
+  one boolean PRIMARY KEY DEFAULT true CHECK (one),
+  hash text NOT NULL,
+  old_max bigint NOT NULL DEFAULT 0
+);
 CREATE OR REPLACE FUNCTION security_log_chain() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE t security_log_tail%ROWTYPE;
 BEGIN
   PERFORM pg_advisory_xact_lock(7314021);
-  SELECT hash INTO NEW.prev_hash FROM security_log ORDER BY id DESC LIMIT 1;
+  SELECT * INTO t FROM security_log_tail;
+  IF FOUND THEN
+    NEW.prev_hash := t.hash;
+  ELSE
+    SELECT hash INTO NEW.prev_hash FROM security_log ORDER BY id DESC LIMIT 1;
+  END IF;
   NEW.prev_hash := COALESCE(NEW.prev_hash, '');
   NEW.hash := encode(sha256(convert_to(NEW.prev_hash || '|' || (to_jsonb(NEW) - 'hash' - 'prev_hash')::text, 'UTF8')), 'hex');
+  INSERT INTO security_log_tail (one, hash, old_max)
+    VALUES (true, NEW.hash, COALESCE((SELECT max(id) FROM security_log), 0))
+    ON CONFLICT (one) DO UPDATE SET hash = EXCLUDED.hash;
   RETURN NEW;
 END;
 $$;

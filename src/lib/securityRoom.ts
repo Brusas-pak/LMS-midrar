@@ -111,22 +111,43 @@ export async function summary(f: ReturnType<typeof readFilter>) {
 }
 
 /** Recomputes every row's hash. Any edit made outside the app (even by a database owner) shows here. */
+/**
+ * Checks the log was not edited or cut: every row's hash must match its contents, every link must point to a
+ * row that exists, and walking back from the newest row must reach every row written since the tail table
+ * was made. Rows from before that (old_max) were linked by id and may branch, so only the first two apply.
+ */
 export async function chainCheck(): Promise<{ rows: number; brokenAt: number | null }> {
   const r = await queryOne<{ rows: string; bad: string | null }>(
-    `SELECT count(*)::text AS rows, min(id) FILTER (WHERE NOT ok)::text AS bad FROM (
-       SELECT id, hash = encode(sha256(convert_to(prev_hash || '|' || (to_jsonb(s) - 'hash' - 'prev_hash')::text, 'UTF8')), 'hex')
-              AND prev_hash = COALESCE(lag(hash) OVER (ORDER BY id), '') AS ok
-         FROM security_log s) t`
+    `WITH RECURSIVE tail AS (SELECT hash, old_max FROM security_log_tail),
+     walk AS (
+       SELECT s.id, s.prev_hash FROM security_log s JOIN tail ON s.hash = tail.hash
+       UNION
+       SELECT s.id, s.prev_hash FROM security_log s JOIN walk w ON s.hash = w.prev_hash AND w.prev_hash <> ''
+     ),
+     bad AS (
+       SELECT s.id FROM security_log s
+        WHERE s.hash <> encode(sha256(convert_to(s.prev_hash || '|' || (to_jsonb(s) - 'hash' - 'prev_hash')::text, 'UTF8')), 'hex')
+           OR (s.prev_hash <> '' AND NOT EXISTS (SELECT 1 FROM security_log p WHERE p.hash = s.prev_hash))
+       UNION ALL
+       SELECT s.id FROM security_log s, tail
+        WHERE s.id > tail.old_max AND NOT EXISTS (SELECT 1 FROM walk w WHERE w.id = s.id)
+     )
+     SELECT (SELECT count(*) FROM security_log)::text AS rows, (SELECT min(id) FROM bad)::text AS bad`
   );
   return { rows: Number(r?.rows ?? 0), brokenAt: r?.bad ? Number(r.bad) : null };
 }
 
 export type LiveSession = { id: string; user_id: string; name: string; role: string; device_id: string; info: Partial<DeviceInfo>; created_at: Date; last_seen: Date | null; last_ip: string };
 
-export async function liveSessions(limit = 300): Promise<LiveSession[]> {
+/** Signed-in devices now; with a search, only the matching person (name or email), IP or device id. */
+export async function liveSessions(limit = 300, q = ''): Promise<LiveSession[]> {
+  const like = q ? `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%` : null;
   return query<LiveSession>(
     `SELECT s.id, s.user_id, u.name, u.role, s.device_id, s.info, s.created_at, s.last_seen, s.last_ip
        FROM sessions s JOIN users u ON u.id = s.user_id
-      WHERE s.expires_at > now() ORDER BY COALESCE(s.last_seen, s.created_at) DESC LIMIT ${limit}`
+      WHERE s.expires_at > now()
+        AND ($1::text IS NULL OR u.name ILIKE $1 OR u.email ILIKE $1 OR s.last_ip ILIKE $1 OR s.device_id ILIKE $1)
+      ORDER BY COALESCE(s.last_seen, s.created_at) DESC LIMIT ${limit}`,
+    [like]
   );
 }

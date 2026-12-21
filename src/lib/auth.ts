@@ -87,8 +87,13 @@ export async function endSession() {
 async function touchSession(sid: number, userId: number, lastIp: string) {
   try {
     const ip = (await clientIp()) ?? '';
-    await query('UPDATE sessions SET last_seen = now(), last_ip = CASE WHEN $2 = \'\' THEN last_ip ELSE $2 END WHERE id = $1', [sid, ip]);
-    if (ip && lastIp && ip !== lastIp) {
+    // Many requests of one page arrive together: only the one whose update wins writes the log line.
+    const won = await query(
+      `UPDATE sessions SET last_seen = now(), last_ip = CASE WHEN $2 = '' THEN last_ip ELSE $2 END
+        WHERE id = $1 AND (last_seen IS NULL OR last_seen < now() - interval '5 minutes') RETURNING id`,
+      [sid, ip]
+    );
+    if (won.length && ip && lastIp && ip !== lastIp) {
       const { info } = await requestInfo();
       await logSecurity('ip_change', { userId, ip, deviceId: await deviceId(), info: { from: lastIp, os: info.os, browser: info.browser, city: info.city, country: info.country } });
     }

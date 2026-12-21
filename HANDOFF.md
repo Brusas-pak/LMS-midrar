@@ -156,6 +156,8 @@ Then run `npm install`.
    - "Export (Excel)": active students in a month (signed in, joined a class, watched, or started an exam: for per-user billing), all enrollments, all users. Admins only, audited, rate-limited (`/admin/users/export`).
    - WhatsApp agent: the Agents API has no webhook (long-poll only), so a message cannot wake the site; something must call `/api/whatsapp/tick` every minute (company server loop, or cron-job.org on the demo).
 
+25. **Security log fixes + going live (2026-12-21).** Chain now links in write order (`security_log_tail`), so requests at the same moment no longer show a false "log was changed". `chainCheck` checks each hash, each link, and walks back from the tail. A network change is logged once per session refresh (UPDATE ... RETURNING). Room search also filters "Signed in right now". WhatsApp agent on the demo runs from cron-job.org every minute (`/api/whatsapp/tick?wait=5`, header x-loop-secret). Going live: see PRODUCTION_CHECKLIST.md.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

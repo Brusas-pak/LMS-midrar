@@ -14,7 +14,7 @@ export async function GET(req: Request) {
   if (!v.ok) return tooMany(v.retryAfter);
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date());
   const f = readFilter(Object.fromEntries(new URL(req.url).searchParams), today);
-  const [rows, sum, chain, sessions] = await Promise.all([logRows(f, 50000), summary(f), chainCheck(), liveSessions(2000)]);
+  const [rows, sum, chain, sessions] = await Promise.all([logRows(f, 50000), summary(f), chainCheck(), liveSessions(2000, f.q)]);
   const pk = (d: Date | string | null) => (d ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Karachi' }).format(new Date(d)) : '');
   const label = f.range ? `${f.range.from} to ${f.range.to}` : 'Everything';
 

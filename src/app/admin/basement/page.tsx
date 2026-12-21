@@ -29,7 +29,7 @@ async function Body({ searchParams }: { searchParams: Promise<Record<string, str
 
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date());
   const f = readFilter(await searchParams, today);
-  const [rows, sum, chain, sessions] = await Promise.all([logRows(f, 300), summary(f), chainCheck(), liveSessions()]);
+  const [rows, sum, chain, sessions] = await Promise.all([logRows(f, 300), summary(f), chainCheck(), liveSessions(300, f.q)]);
   const qs = new URLSearchParams({ period: f.period, ...(f.from && { from: f.from }), ...(f.to && { to: f.to }), ...(f.kind && { kind: f.kind }), ...(f.q && { q: f.q }) });
   const tiles: [string, number, boolean][] = [
     ['Sign-ins', (sum.by.login ?? 0) + (sum.by.login_new_device ?? 0), false],
