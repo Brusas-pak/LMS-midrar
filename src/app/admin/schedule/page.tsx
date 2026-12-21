@@ -33,7 +33,7 @@ async function Body() {
         <section className={`card p-5 ${log.length ? '' : 'border-amber-300 dark:border-amber-700'}`}>
           <h2 className="font-bold tracking-tight">Today&apos;s schedule</h2>
           {log.length === 0 ? (
-            <p className="mt-2 text-sm text-amber-800 dark:text-amber-200">Not sent yet, here or on WhatsApp.</p>
+            <p className="mt-2 text-sm text-amber-800 dark:text-amber-800">Not sent yet, here or on WhatsApp.</p>
           ) : (
             <ul className="mt-3 space-y-3 text-sm">
               {log.map((r, i) => (

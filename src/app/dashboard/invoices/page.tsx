@@ -14,7 +14,7 @@ async function List() {
   return (
     <>
       {due.length > 0 && (
-        <div className="mb-5 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+        <div className="mb-5 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-800">
           You have {due.length} invoice{due.length === 1 ? '' : 's'} to pay: <b>{Object.entries(byCur).map(([c, v]) => money(v, c)).join(' + ')}</b>.
           Open an invoice to see how to pay.
         </div>

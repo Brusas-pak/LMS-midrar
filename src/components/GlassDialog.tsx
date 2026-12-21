@@ -58,8 +58,8 @@ export function Pill({ children, tone = 'plain' }: { children: ReactNode; tone?:
     plain: 'bg-white/70 text-slate-700 dark:bg-white/10 dark:text-slate-200',
     brand: 'bg-brand text-white',
     green: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-200',
-    amber: 'bg-amber-400/20 text-amber-900 dark:text-amber-200',
-    red: 'bg-red-500/15 text-red-700 dark:text-red-200',
+    amber: 'bg-amber-400/20 text-amber-900 dark:text-amber-800', // dark theme maps amber-800 to a light yellow (amber-200 turns dark there)
+    red: 'bg-red-500/15 text-red-700 dark:text-red-700',
     sky: 'bg-sky-500/15 text-sky-800 dark:text-sky-200',
   }[tone];
   return <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums ${cls}`}>{children}</span>;

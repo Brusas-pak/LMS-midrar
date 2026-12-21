@@ -10,8 +10,8 @@ import { applyWords } from '@/lib/scheduleWords';
 
 const ACTION: Record<PlanRow['action'], { label: string; icon: typeof Video; cls: string }> = {
   create: { label: 'New class', icon: Video, cls: 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' },
-  update: { label: 'Change time', icon: Pencil, cls: 'bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-200' },
-  cancel: { label: 'Cancel class', icon: Trash2, cls: 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-200' },
+  update: { label: 'Change time', icon: Pencil, cls: 'bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-800' },
+  cancel: { label: 'Cancel class', icon: Trash2, cls: 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-700' },
   notice: { label: 'Notice only', icon: Megaphone, cls: 'bg-sky-50 text-sky-800 dark:bg-sky-950 dark:text-sky-200' },
 };
 

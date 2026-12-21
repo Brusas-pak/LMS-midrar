@@ -7,9 +7,9 @@ export type NoticeItem = { id: number; body: string; course: string; kind: Notic
 const LOOK: Record<NoticeKind, { icon: typeof Clock3; tone: string }> = {
   new: { icon: CalendarPlus, tone: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-200' },
   moved: { icon: Clock3, tone: 'bg-sky-500/15 text-sky-800 dark:text-sky-200' },
-  cancelled: { icon: CalendarX2, tone: 'bg-red-500/15 text-red-700 dark:text-red-200' },
+  cancelled: { icon: CalendarX2, tone: 'bg-red-500/15 text-red-700 dark:text-red-700' },
   not_live: { icon: VideoOff, tone: 'bg-violet-500/15 text-violet-800 dark:text-violet-200' },
-  note: { icon: Megaphone, tone: 'bg-amber-400/20 text-amber-900 dark:text-amber-200' },
+  note: { icon: Megaphone, tone: 'bg-amber-400/20 text-amber-900 dark:text-amber-800' },
 };
 
 /** One short reminder: a coloured kind pill, the time pill, the line itself and the course under it. */
