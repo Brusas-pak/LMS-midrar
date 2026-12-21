@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { DoorClosed, KeyRound, Lock } from 'lucide-react';
 import { lockRoom, lockZoomPage, openRoom, openZoomPage, saveDoorCode, setZoomPassword } from '@/app/actions/zoomVault';
@@ -61,11 +61,40 @@ export function VaultGate({ first, change, room }: { first?: boolean; change?: b
   );
 }
 
-export function LockButton({ room }: { room?: boolean }) {
+/**
+ * "Lock now", and the clock: when the pass ends (or Lock now is pressed) the page goes back to the panel,
+ * so nothing stays on screen. Uses the end time, not a running count, so a sleeping tab also leaves on wake.
+ */
+export function LockButton({ room, seconds }: { room?: boolean; seconds: number }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  useEffect(() => {
+    const end = Date.now() + seconds * 1000;
+    const leave = () => router.replace('/admin');
+    const check = () => {
+      if (Date.now() >= end) leave();
+    };
+    const t = setTimeout(leave, Math.max(0, seconds * 1000));
+    const iv = setInterval(check, 15_000);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      clearTimeout(t);
+      clearInterval(iv);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [seconds, router]);
   return (
-    <button type="button" className="text-sm font-semibold underline" disabled={pending} onClick={() => start(async () => { await (room ? lockRoom() : lockZoomPage()); router.refresh(); })}>
+    <button
+      type="button"
+      className="text-sm font-semibold underline"
+      disabled={pending}
+      onClick={() =>
+        start(async () => {
+          await (room ? lockRoom() : lockZoomPage());
+          router.replace('/admin');
+        })
+      }
+    >
       Lock now
     </button>
   );

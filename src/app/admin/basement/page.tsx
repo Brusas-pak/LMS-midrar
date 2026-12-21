@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { AlertTriangle, CheckCircle2, Download, ShieldCheck } from 'lucide-react';
 import { getCurrentUser } from '@/lib/auth';
-import { vaultMinutesLeft } from '@/lib/zoomVault';
+import { vaultMinutesLeft, vaultSecondsLeft } from '@/lib/zoomVault';
 import { deviceLine, placeLine } from '@/lib/deviceInfo';
 import { chainCheck, KINDS, liveSessions, logRows, readFilter, summary } from '@/lib/securityRoom';
 import { LockButton, VaultGate } from '../zoom/VaultGate';
@@ -20,6 +20,7 @@ async function Body({ searchParams }: { searchParams: Promise<Record<string, str
   // Anyone but the super admin sees an ordinary "not found": the room does not exist for them.
   if (!user?.superAdmin) notFound();
   const left = await vaultMinutesLeft(user, 'room');
+  const secs = await vaultSecondsLeft(user, 'room');
   if (!left)
     return (
       <div className="mx-auto max-w-md pt-10">
@@ -46,7 +47,7 @@ async function Body({ searchParams }: { searchParams: Promise<Record<string, str
         <ShieldCheck className="text-brand" />
         <h1 className="text-2xl font-bold tracking-tight">Security room</h1>
         <span className="text-sm text-muted">Open for {left} min ·</span>
-        <LockButton room />
+        <LockButton room seconds={secs} />
         <span className={`ml-auto inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${chain.brokenAt ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`}>
           {chain.brokenAt ? <AlertTriangle size={14} /> : <CheckCircle2 size={14} />}
           {chain.brokenAt ? `Log was changed at row ${chain.brokenAt}` : `Log untouched · ${chain.rows} rows checked`}

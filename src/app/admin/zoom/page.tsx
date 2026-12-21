@@ -5,7 +5,7 @@ import { query } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { zoomConfigured } from '@/lib/zoom';
 import { secretsReady } from '@/lib/secretBox';
-import { doorCodeSet, vaultHasPassword, vaultMinutesLeft } from '@/lib/zoomVault';
+import { doorCodeSet, vaultHasPassword, vaultMinutesLeft, vaultSecondsLeft } from '@/lib/zoomVault';
 import { ZoomAccounts } from '../settings/ZoomSettings';
 import { DoorCodeForm, LockButton, VaultGate } from './VaultGate';
 
@@ -27,6 +27,7 @@ async function Body() {
     return <p className="card p-6 text-sm">DATA_KEY is not set on the server, so this page cannot be opened safely.</p>;
 
   const left = await vaultMinutesLeft(user);
+  const secs = await vaultSecondsLeft(user);
   if (!left) return <VaultGate first={!(await vaultHasPassword())} />;
 
   const accounts = await query<{ id: string; label: string; client_id: string; active: boolean }>(
@@ -36,7 +37,7 @@ async function Body() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-100">
         <span className="flex items-center gap-2"><LockKeyhole size={16} /> Open for {left} more minute{left === 1 ? '' : 's'}, then it locks by itself.</span>
-        <LockButton />
+        <LockButton seconds={secs} />
       </div>
       <section className="card p-5">
         <p className="mb-4 text-sm text-muted">

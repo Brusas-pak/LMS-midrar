@@ -41,6 +41,11 @@ export async function vaultHasPassword() {
 
 /** Minutes left on this super admin's pass, or 0 when the page is locked for them. */
 export async function vaultMinutesLeft(user: CurrentUser | null, door: Door = 'zoom'): Promise<number> {
+  return Math.ceil((await vaultSecondsLeft(user, door)) / 60);
+}
+
+/** Seconds until the pass ends (0 = locked); the page uses it to go back to the panel right then. */
+export async function vaultSecondsLeft(user: CurrentUser | null, door: Door = 'zoom'): Promise<number> {
   if (!user?.superAdmin) return 0;
   const { hash } = await vault();
   const k = hash ? signKey(hash, door) : null;
@@ -50,7 +55,7 @@ export async function vaultMinutesLeft(user: CurrentUser | null, door: Door = 'z
   const good = sign(k, `${uid}.${exp}`);
   if (good.length !== mac.length || !crypto.timingSafeEqual(Buffer.from(good), Buffer.from(mac))) return 0;
   const left = Number(exp) - Date.now();
-  return left > 0 ? Math.ceil(left / 60_000) : 0;
+  return left > 0 ? Math.ceil(left / 1000) : 0;
 }
 
 /** For Zoom account actions: the super admin with an open pass, else null. */
