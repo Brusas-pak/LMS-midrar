@@ -6,6 +6,7 @@ import { queryOne } from '@/lib/db';
 import { cardCodeFor } from '@/lib/card';
 import { StudentShell } from '@/components/StudentShell';
 import { ProfileForms } from './ProfileForms';
+import { openRequestOf } from '@/lib/pwRequests';
 import { PhotoPicker } from '@/components/PhotoPicker';
 
 export const metadata = { title: 'Profile' };
@@ -45,7 +46,7 @@ async function Profile() {
         </div>
       </section>
 
-      <ProfileForms name={u.name} phone={u.phone} city={u.city} country={u.country} />
+      <ProfileForms name={u.name} phone={u.phone} city={u.city} country={u.country} asked={!!(await openRequestOf(user.id))} />
     </div>
   );
 }

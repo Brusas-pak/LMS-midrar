@@ -2,13 +2,16 @@ import 'server-only';
 import { query, queryOne } from '@/lib/db';
 import { getMeeting, zoomConfigured } from '@/lib/zoom';
 
-export type LiveClass = { zoom_meeting_id: string; zoom_passcode: string; start_at: Date | string; duration_min: number; zoom_account: number | null };
+export type LiveClass = { zoom_meeting_id: string; zoom_passcode: string; start_at: Date | string; duration_min: number; zoom_account: number | null; lead_min: number };
 
-/** Students may join from 15 minutes before the start until 30 minutes after the planned end. */
-export function liveState(startAt: Date | string, durationMin: number, now = Date.now()) {
+/** When students may join: the Zoom meeting's own start, `lead` minutes before the class time. */
+export const opensAt = (startAt: Date | string, lead = 15) => new Date(new Date(startAt).getTime() - lead * 60_000);
+
+/** Students may join from the meeting's start (`lead` minutes before the class) until 30 minutes after the end. */
+export function liveState(startAt: Date | string, durationMin: number, now = Date.now(), lead = 15) {
   const start = new Date(startAt).getTime();
   const end = start + durationMin * 60_000;
-  if (now < start - 15 * 60_000) return 'upcoming' as const;
+  if (now < start - lead * 60_000) return 'upcoming' as const;
   if (now > end + 30 * 60_000) return 'ended' as const;
   return 'open' as const;
 }
@@ -17,9 +20,9 @@ export function liveState(startAt: Date | string, durationMin: number, now = Dat
 const OVERRUN_MS = 4 * 60 * 60_000;
 
 /** Could this class be on air right now (so it is worth asking Zoom)? */
-function mayBeOnAir(startAt: Date | string, durationMin: number, now = Date.now()) {
+function mayBeOnAir(startAt: Date | string, durationMin: number, now = Date.now(), lead = 15) {
   const start = new Date(startAt).getTime();
-  return now >= start - 15 * 60_000 && now <= start + durationMin * 60_000 + OVERRUN_MS;
+  return now >= start - lead * 60_000 && now <= start + durationMin * 60_000 + OVERRUN_MS;
 }
 
 const g = globalThis as unknown as { __zoomStatus?: Map<string, { started: boolean; at: number }> };
@@ -74,10 +77,24 @@ export type ClassStatus = 'live' | 'waiting' | 'upcoming' | 'ended';
  * waiting  = inside the join window but not started yet (join opens, "waiting for teacher")
  * upcoming / ended = outside the window and not running.
  */
+const leadCache = new Map<string, { lead: number; at: number }>();
+
+/** The class's lead time (15 or 30 minutes), cached a minute per meeting. */
+async function leadOf(meetingId: string): Promise<number> {
+  const c = leadCache.get(meetingId);
+  if (c && Date.now() - c.at < 60_000) return c.lead;
+  const r = await queryOne<{ lead_min: number }>('SELECT lead_min FROM live_classes WHERE zoom_meeting_id = $1 LIMIT 1', [meetingId]);
+  const lead = Number(r?.lead_min ?? 15);
+  leadCache.set(meetingId, { lead, at: Date.now() });
+  return lead;
+}
+
+/** Before the meeting's start nothing opens, even if the teacher started Zoom early. */
 export async function classStatus(startAt: Date | string, durationMin: number, meetingId: string, account: number | null = null): Promise<ClassStatus> {
-  const started = mayBeOnAir(startAt, durationMin) ? await zoomStarted(meetingId, account) : false;
+  const lead = await leadOf(meetingId);
+  const started = mayBeOnAir(startAt, durationMin, Date.now(), lead) ? await zoomStarted(meetingId, account) : false;
   if (started) return 'live';
-  const w = liveState(startAt, durationMin);
+  const w = liveState(startAt, durationMin, Date.now(), lead);
   return w === 'open' ? 'waiting' : w;
 }
 
@@ -85,12 +102,12 @@ export const canJoin = (s: ClassStatus) => s === 'live' || s === 'waiting';
 
 export async function getLiveClass(activityId: number): Promise<LiveClass | null> {
   const r = await queryOne<Omit<LiveClass, 'zoom_account'> & { zoom_account_id: string | null }>(
-    'SELECT zoom_meeting_id, zoom_passcode, start_at, duration_min, zoom_account_id FROM live_classes WHERE activity_id = $1',
+    'SELECT zoom_meeting_id, zoom_passcode, start_at, duration_min, zoom_account_id, lead_min FROM live_classes WHERE activity_id = $1',
     [activityId]
   );
   if (!r) return null;
   const { zoom_account_id, ...rest } = r;
-  return { ...rest, zoom_account: zoom_account_id === null ? null : Number(zoom_account_id) };
+  return { ...rest, lead_min: Number(rest.lead_min ?? 15), zoom_account: zoom_account_id === null ? null : Number(zoom_account_id) };
 }
 
 /** "Sat 13 Dec, 7:30 pm" in Pakistan time. */

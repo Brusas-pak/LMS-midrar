@@ -27,7 +27,8 @@ export async function GET(req: Request) {
     const rows = await query<{ id: string; name: string; email: string; phone: string; city: string; country: string; role: string; active: boolean; approval: string; created_at: Date; last_in: Date | null }>(
       `SELECT u.id, u.name, u.email, u.phone, u.city, u.country, u.role, u.active, u.approval, u.created_at,
               (SELECT max(at) FROM security_log l WHERE l.user_id = u.id AND l.kind IN ('login', 'login_new_device')) AS last_in
-         FROM users u ORDER BY u.id`
+         FROM users u WHERE $1::boolean OR NOT u.super_admin ORDER BY u.id`,
+      [user?.superAdmin === true]
     );
     bytes = makeXlsx([{ name: 'Users', bold: [0], freeze: true, widths: [8, 26, 32, 18, 14, 14, 10, 10, 12, 16, 20], rows: [
       ['ID', 'Name', 'Email', 'WhatsApp', 'City', 'Country', 'Role', 'Status', 'Approval', 'Joined', 'Last sign-in'],

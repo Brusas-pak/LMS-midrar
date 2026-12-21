@@ -87,9 +87,9 @@ secrets/
 # logs can carry emails and tokens
 *.log
 logs/
-# local notes with passwords
-*PASSWORD*
-*passwords*
+# local notes with passwords (top folder only: source files may have "password" in their names)
+/*PASSWORD*
+/*passwords*
 LOCAL_*.md
 # editors / OS
 .vscode/*

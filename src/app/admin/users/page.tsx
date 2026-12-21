@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { query } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { AddUserForm, ActiveToggle, UsersFilter } from './UserControls';
-import { ApprovalButtons } from './ApprovalButtons';
+import { ApprovalButtons, PasswordRequestButtons } from './ApprovalButtons';
+import { pendingRequests } from '@/lib/pwRequests';
 import { BulkUpload } from './BulkUpload';
 import { ExportMenu } from './ExportMenu';
 
@@ -21,13 +22,16 @@ async function Content({ searchParams }: PageProps<'/admin/users'>) {
     `SELECT id, name, email, phone, role, active, approval FROM users
       WHERE ($1 = '' OR role = $1)
         AND ($2 = '' OR name ILIKE '%' || $2 || '%' OR email ILIKE '%' || $2 || '%' OR phone ILIKE '%' || $2 || '%' OR id::text = $2)
+        AND ($3::boolean OR NOT super_admin)
       ORDER BY id DESC LIMIT 200`,
-    [role, q]
+    [role, q, me.superAdmin]
   );
 
   const pending = await query<{ id: string; name: string; email: string; phone: string; created_at: Date | string }>(
     `SELECT id, name, email, phone, created_at FROM users WHERE approval = 'pending' AND active ORDER BY created_at LIMIT 200`
   );
+
+  const pwRequests = await pendingRequests();
 
   return (
     <div className="mx-auto max-w-[1680px]">
@@ -39,6 +43,26 @@ async function Content({ searchParams }: PageProps<'/admin/users'>) {
         <ExportMenu />
       </div>
       <BulkUpload />
+      {pwRequests.length > 0 && (
+        <section className="card mb-5 border-amber-300 p-4">
+          <h2 className="text-sm font-bold tracking-tight">Students asking for a new password · {pwRequests.length}</h2>
+          <p className="text-xs text-muted">Students cannot change their own password. Approve to email them a link (works once, 24 hours). Check it is really them first.</p>
+          <ul className="mt-3 divide-y divide-line">
+            {pwRequests.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm">
+                <span className="min-w-0">
+                  <Link href={`/admin/users/${p.user_id}`} className="font-semibold hover:text-brand-dark hover:underline">{p.name}</Link>
+                  <span className="block truncate text-xs text-muted">
+                    {p.email} · {p.source === 'forgot' ? 'from Forgot password' : 'from their profile'} ·{' '}
+                    {new Date(p.created_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Karachi' })}
+                  </span>
+                </span>
+                <PasswordRequestButtons id={p.id} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {pending.length > 0 && (
         <section className="card mb-5 border-amber-300 p-4">
           <h2 className="text-sm font-bold tracking-tight">New sign-ups waiting for approval · {pending.length}</h2>

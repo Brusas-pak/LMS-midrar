@@ -6,6 +6,7 @@ import { LockKeyhole, Mail, Phone, UserRound } from 'lucide-react';
 import { signup } from '@/app/actions/auth';
 import { FormError } from '@/components/forms';
 import { IconField } from '@/components/IconField';
+import { Captcha } from '@/components/Captcha';
 import { PhoneInput } from '@/components/PhoneInput';
 
 export function SignupForm() {
@@ -20,6 +21,7 @@ export function SignupForm() {
       <IconField icon={<LockKeyhole size={19} />} name="password" type="password" autoComplete="new-password" required placeholder="Password" aria-label="Password" />
       {/* Hidden from people; bots fill it in. */}
       <input name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 opacity-0" />
+      <Captcha reset={state} />
       <FormError message={phone.isPhoneError ? '' : state?.error} />
       <p className="text-center text-xs text-muted">
         By registering you agree to our <a href="/terms" target="_blank" className="font-semibold text-brand-dark hover:underline">terms &amp; conditions</a>.

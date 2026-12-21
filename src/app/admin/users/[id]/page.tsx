@@ -35,9 +35,10 @@ async function Content({ params, searchParams }: PageProps<'/admin/users/[id]'>)
   const u = await queryOne<U>(
     `SELECT id, name, email, phone, city, country, role, active, created_at,
             GREATEST((SELECT max(created_at) FROM sessions WHERE user_id = users.id), (SELECT max(at) FROM security_log WHERE user_id = users.id AND kind IN ('login', 'login_new_device'))) AS last_in
-       FROM users WHERE id = $1`,
-    [id]
+       FROM users WHERE id = $1 AND ($2::boolean OR NOT super_admin OR id = $3)`,
+    [id, me.superAdmin, me.id]
   );
+  // The super admin's profile is visible only to the super admin.
   if (!u) notFound();
   const tabs = TABS[u.role as keyof typeof TABS] ?? TABS.admin;
   const asked = String((await searchParams).tab || 'info');

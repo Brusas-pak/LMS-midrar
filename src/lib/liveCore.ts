@@ -75,8 +75,8 @@ export async function changeLive(adminId: number, activityId: number, title: str
   const dur = Math.round(Number(durationMin));
   if (!Number.isFinite(dur) || dur < 10 || dur > 600) return { ok: false, error: 'Length must be 10 to 600 minutes.' };
 
-  const row = await queryOne<{ batch_id: string; zoom_meeting_id: string; zoom_account_id: string | null; cloud_recording: boolean; start_at: Date | string }>(
-    `SELECT s.batch_id, l.zoom_meeting_id, l.zoom_account_id, l.cloud_recording, l.start_at
+  const row = await queryOne<{ batch_id: string; zoom_meeting_id: string; zoom_account_id: string | null; cloud_recording: boolean; start_at: Date | string; lead_min: number }>(
+    `SELECT s.batch_id, l.zoom_meeting_id, l.zoom_account_id, l.cloud_recording, l.start_at, l.lead_min
        FROM activities a JOIN live_classes l ON l.activity_id = a.id
        JOIN sections x ON x.id = a.section_id JOIN subjects s ON s.id = x.subject_id
       WHERE a.id = $1 AND a.kind = 'live' AND NOT a.archived AND NOT l.zoom_deleted`,
@@ -87,12 +87,13 @@ export async function changeLive(adminId: number, activityId: number, title: str
   if (moved && start.getTime() < Date.now() - 10 * 60_000) return { ok: false, error: 'That time has already passed.' };
 
   const account = row.zoom_account_id === null ? null : Number(row.zoom_account_id);
-  const iso = start.toISOString().replace(/\.\d{3}Z$/, 'Z');
+  const lead = Number(row.lead_min ?? 15);
+  const iso = new Date(start.getTime() - lead * 60_000).toISOString().replace(/\.\d{3}Z$/, 'Z');
   const { updateMeeting, createMeeting, isMissingMeeting } = await import('@/lib/zoom');
   let meetingId = row.zoom_meeting_id;
   let passcode: string | null = null;
   try {
-    await updateMeeting(meetingId, t, iso, dur, account);
+    await updateMeeting(meetingId, t, iso, dur + lead, account);
   } catch (e) {
     if (!isMissingMeeting(e)) {
       console.error(e);
@@ -103,7 +104,7 @@ export async function changeLive(adminId: number, activityId: number, title: str
     }
     // Deleted in Zoom: make a new meeting for this class.
     try {
-      const m = await createMeeting(t, iso, dur, { account, record: row.cloud_recording });
+      const m = await createMeeting(t, iso, dur + lead, { account, record: row.cloud_recording });
       meetingId = String(m.id);
       passcode = m.password ?? '';
     } catch (e2) {
@@ -158,9 +159,18 @@ export async function createLive(
   );
   if (!section) return { ok: false, error: 'Section not found.' };
 
+  // The Zoom meeting (the link) starts 15 minutes before the class, 30 for the first class of a new batch.
+  const earlier = await queryOne(
+    `SELECT 1 FROM live_classes l JOIN activities a ON a.id = l.activity_id
+       JOIN sections x ON x.id = a.section_id JOIN subjects s ON s.id = x.subject_id
+      WHERE s.batch_id = $1 AND NOT a.archived LIMIT 1`,
+    [section.batch_id]
+  );
+  const lead = earlier ? 15 : 30;
+  const linkAt = new Date(start.getTime() - lead * 60_000);
   let meeting;
   try {
-    meeting = await createMeeting(t, start.toISOString().replace(/\.\d{3}Z$/, 'Z'), dur, { account, record });
+    meeting = await createMeeting(t, linkAt.toISOString().replace(/\.\d{3}Z$/, 'Z'), dur + lead, { account, record });
   } catch (e) {
     console.error(e);
     return { ok: false, error: 'Zoom did not accept the class. Check the Zoom keys and try again.' };
@@ -174,9 +184,9 @@ export async function createLive(
   );
   const id = Number(row!.id);
   await query(
-    `INSERT INTO live_classes (activity_id, zoom_meeting_id, zoom_passcode, start_at, duration_min, zoom_account_id, cloud_recording, auto_add_recording)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-    [id, String(meeting.id), meeting.password ?? '', start.toISOString(), dur, account, record, autoAdd]
+    `INSERT INTO live_classes (activity_id, zoom_meeting_id, zoom_passcode, start_at, duration_min, zoom_account_id, cloud_recording, auto_add_recording, lead_min)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+    [id, String(meeting.id), meeting.password ?? '', start.toISOString(), dur, account, record, autoAdd, lead]
   );
   await audit(adminId, 'create', 'activity', id, { kind: 'live', title: t, start: start.toISOString(), duration: dur, meeting: String(meeting.id), account, record, autoAdd });
   refresh(Number(section.batch_id));

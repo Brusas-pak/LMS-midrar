@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { audit, query, queryOne } from '@/lib/db';
+import { audit, queryOne } from '@/lib/db';
 import { hashPassword, requireUser } from '@/lib/auth';
 import { hit, waitText } from '@/lib/rateLimit';
 import { parseBulk } from '@/lib/bulkUsers';

@@ -6,6 +6,7 @@ import { login } from '@/app/actions/auth';
 import { FormError, SubmitButton } from '@/components/forms';
 import { ClientInfoField } from '@/components/ClientInfoField';
 import { IconField } from '@/components/IconField';
+import { Captcha } from '@/components/Captcha';
 import Link from 'next/link';
 
 export function LoginForm() {
@@ -18,6 +19,7 @@ export function LoginForm() {
       <Link href="/account/forgot" className="inline-block text-sm font-semibold text-brand hover:underline">
         Forgot password?
       </Link>
+      <Captcha reset={state} />
       <FormError message={state?.error} />
       <SubmitButton className="btn-primary h-12 w-full text-base font-bold uppercase tracking-wide">Login</SubmitButton>
     </form>

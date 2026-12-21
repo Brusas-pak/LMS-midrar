@@ -46,15 +46,16 @@ async function Overview() {
     [mine]
   );
   const classes = await query<{
-    id: string; title: string; batch_id: string; batch: string; start_at: Date | string; duration_min: number; zoom_meeting_id: string; zoom_account_id: string | null; joined: string;
+    id: string; title: string; batch_id: string; batch: string; course: string; start_at: Date | string; duration_min: number; zoom_meeting_id: string; zoom_account_id: string | null; joined: string;
   }>(
-    `SELECT a.id, a.title, s.batch_id, b.title AS batch, l.start_at, l.duration_min, l.zoom_meeting_id, l.zoom_account_id,
+    `SELECT a.id, a.title, s.batch_id, b.title AS batch, co.title AS course, l.start_at, l.duration_min, l.zoom_meeting_id, l.zoom_account_id,
             (SELECT count(DISTINCT t.user_id) FROM live_attendance t WHERE t.activity_id = a.id) AS joined
        FROM live_classes l
        JOIN activities a ON a.id = l.activity_id AND NOT a.archived
        JOIN sections x ON x.id = a.section_id
        JOIN subjects s ON s.id = x.subject_id
        JOIN batches b ON b.id = s.batch_id AND NOT b.archived
+       JOIN courses co ON co.id = b.course_id
       WHERE ${MY_BATCH} AND l.start_at + (l.duration_min + 240) * interval '1 minute' > now() AND l.start_at < now() + interval '7 days'
       ORDER BY l.start_at LIMIT 8`,
     [mine]
@@ -112,7 +113,7 @@ async function Overview() {
           ) : (
             <ul className="divide-y divide-line">
               {withStatus.map((c) => (
-                <li key={c.id} className="flex items-center gap-4 px-5 py-3.5">
+                <li key={c.id} className={`flex items-center gap-4 px-5 py-3.5 ${c.status === 'live' ? 'border-l-4 border-red-500 bg-red-50' : ''}`}>
                   <span
                     className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${
                       c.status === 'live' ? 'bg-red-50 text-red-600' : 'bg-blue-50 text-blue-600'
@@ -124,9 +125,10 @@ async function Overview() {
                     <p className="flex items-center gap-2 truncate text-sm font-semibold">
                       {c.status === 'live' && <span className="live-dot" />}
                       {c.title}
+                      {c.status === 'live' && <span className="rounded-full bg-red-600 px-2 text-[10px] font-bold text-white">LIVE NOW</span>}
                     </p>
-                    <p className="truncate text-xs text-muted">
-                      {c.batch} · {formatClassTime(c.start_at)} · {c.duration_min} min · {Number(c.joined)} joined
+                    <p className="truncate text-xs text-muted" title={`${c.course} · ${c.batch}`}>
+                      <span className="font-semibold text-ink">{c.course}</span> · {c.batch} · {formatClassTime(c.start_at)} · {c.duration_min} min · {Number(c.joined)} joined
                     </p>
                   </div>
                   {/* Staff always enter as host: start it, or rejoin after a drop. */}

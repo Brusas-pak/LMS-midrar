@@ -227,7 +227,7 @@ function LiveList({ batchId, rows }: { batchId: number; rows: { it: Row; state: 
         return (
           <li
             key={it.id}
-            className={`card rise flex items-center gap-4 p-4 ${state === 'live' ? 'border-red-200' : state === 'waiting' ? 'border-amber-200' : ''} ${state === 'ended' ? 'opacity-60' : ''}`}
+            className={`card rise flex items-center gap-4 p-4 ${state === 'live' ? 'border-red-400 bg-red-50 ring-1 ring-red-300' : state === 'waiting' ? 'border-amber-200' : ''} ${state === 'ended' ? 'opacity-60' : ''}`}
             style={{ animationDelay: `${i * 50}ms` }}
           >
             <div className={`grid w-14 shrink-0 place-items-center rounded-xl py-2 ${state === 'live' ? 'bg-red-50 text-red-600' : 'bg-paper text-ink'}`}>

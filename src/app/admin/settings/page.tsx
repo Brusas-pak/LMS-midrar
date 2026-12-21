@@ -6,6 +6,8 @@ import Link from 'next/link';
 import { ExternalLink, Video } from 'lucide-react';
 import { RecordingSwitch } from './ZoomSettings';
 import { WhatsappSettings } from './WhatsappSettings';
+import { LoginLimit } from './LimitSettings';
+import { loginDeviceLimit } from '@/lib/limits';
 import { whatsappReady } from '@/lib/whatsapp';
 
 export const metadata = { title: 'System settings' };
@@ -54,11 +56,15 @@ async function Body() {
         <RecordingSwitch on={!!rec?.value?.autoAdd} />
       </section>
       <section className="card h-fit p-5">
-        <h2 className="font-bold tracking-tight">WhatsApp assistant</h2>
+        <h2 className="font-bold tracking-tight">Student devices</h2>
         <p className="mb-4 mt-1 text-sm text-muted">
-          Your own WhatsApp agent (WhatsApp &gt; Settings &gt; Agents): paste the schedule there, reply &ldquo;yes&rdquo;, and the classes are made here. It also
-          sends today&apos;s classes each morning and a reminder 45 minutes before each class. Its chat is not end-to-end encrypted, so it never sends student data.
+          How many devices one student may be signed in on at the same time. A live class opens on one device only.
         </p>
+        <LoginLimit value={await loginDeviceLimit()} canEdit={user.superAdmin} />
+      </section>
+      <section className="card h-fit p-5">
+        <h2 className="font-bold tracking-tight">WhatsApp assistant</h2>
+        <p className="mb-4 mt-1 text-sm text-muted">Paste the day&apos;s schedule in WhatsApp: it makes the classes here and sends class reminders.</p>
         <WhatsappSettings ready={whatsappReady()} linked={!!wa?.owner} by={wa?.name ?? 'an admin'} />
       </section>
     </div>

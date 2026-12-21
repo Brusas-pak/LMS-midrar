@@ -1,17 +1,20 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useState, useTransition } from 'react';
 import { useKeepForm } from '@/components/useKeepForm';
 import { PhoneNote, usePhoneCheck } from '@/components/usePhoneCheck';
 import { KeyRound, UserRoundPen } from 'lucide-react';
-import { changePassword, updateProfile } from '@/app/actions/profile';
-import { FormError, SubmitButton } from '@/components/forms';
+import { updateProfile } from '@/app/actions/profile';
+import { askNewPassword } from '@/app/actions/pwRequests';
+import { FormError } from '@/components/forms';
 import { PhoneInput } from '@/components/PhoneInput';
 
-export function ProfileForms(p: { name: string; phone: string; city: string; country: string }) {
+export function ProfileForms(p: { name: string; phone: string; city: string; country: string; asked: boolean }) {
   const { state: info, onSubmit: saveInfo, pending: infoPending } = useKeepForm(updateProfile);
   const phone = usePhoneCheck(info);
-  const [pw, savePw] = useActionState(changePassword, undefined);
+  const [asked, setAsked] = useState(p.asked);
+  const [pwMsg, setPwMsg] = useState('');
+  const [pwPending, startPw] = useTransition();
   return (
     <div className="space-y-6">
       <form onSubmit={saveInfo} className="card rise p-6">
@@ -33,19 +36,33 @@ export function ProfileForms(p: { name: string; phone: string; city: string; cou
         <div className="mt-3"><FormError message={phone.isPhoneError ? '' : info?.error} /></div>
       </form>
 
-      <form action={savePw} className="card rise p-6" style={{ animationDelay: '80ms' }}>
-        <h2 className="flex items-center gap-2 text-lg font-bold tracking-tight"><KeyRound size={19} className="text-brand" /> Change password</h2>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <Field label="Current password" name="current" type="password" autoComplete="current-password" required className="sm:col-span-2" />
-          <Field label="New password" name="password" type="password" autoComplete="new-password" required />
-          <Field label="New password again" name="confirm" type="password" autoComplete="new-password" required />
-        </div>
-        <div className="mt-4 flex items-center gap-3">
-          <SubmitButton className="btn-primary">Change password</SubmitButton>
-          {pw?.ok && <span className="text-sm font-semibold text-emerald-600">{pw.ok}</span>}
-        </div>
-        <div className="mt-3"><FormError message={pw?.error} /></div>
-      </form>
+      <section className="card rise p-6" style={{ animationDelay: '80ms' }}>
+        <h2 className="flex items-center gap-2 text-lg font-bold tracking-tight"><KeyRound size={19} className="text-brand" /> Password</h2>
+        {asked ? (
+          <p className="mt-3 text-sm text-muted">
+            Your request is with the Al Midrar office. Once they approve it, a link to choose a new password comes to your email (look in Spam too).
+          </p>
+        ) : (
+          <>
+            <p className="mt-3 text-sm text-muted">To keep accounts safe, the office approves every password change. Ask here; after approval a link comes to your email.</p>
+            <button
+              type="button"
+              className="btn-primary mt-4"
+              disabled={pwPending}
+              onClick={() =>
+                startPw(async () => {
+                  const r = await askNewPassword();
+                  if (r.ok) setAsked(true);
+                  else setPwMsg(r.error ?? 'Could not send. Try again.');
+                })
+              }
+            >
+              {pwPending ? 'Please wait…' : 'Ask for a new password'}
+            </button>
+            <div className="mt-3"><FormError message={pwMsg} /></div>
+          </>
+        )}
+      </section>
     </div>
   );
 }

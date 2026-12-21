@@ -11,13 +11,16 @@ export function WhatsappSettings({ ready, linked, by }: { ready: boolean; linked
   const [msg, setMsg] = useState('');
   return (
     <div className="space-y-3 text-sm">
-      <p>
-        Key on the server: <b className={ready ? 'text-emerald-700' : 'text-red-600'}>{ready ? 'set' : 'not set'}</b> · Status:{' '}
-        <b className={linked ? 'text-emerald-700' : 'text-muted'}>{linked ? `linked (acts as ${by})` : 'not linked'}</b>
-      </p>
+      {!ready ? (
+        <p className="rounded-xl bg-red-50 px-3 py-2 text-red-700">Not set up on the server yet.</p>
+      ) : linked ? (
+        <p className="rounded-xl bg-emerald-50 px-3 py-2 font-semibold text-emerald-700">✓ Connected to your WhatsApp · works as {by}</p>
+      ) : (
+        <p className="rounded-xl bg-paper px-3 py-2 text-muted">Not connected to your WhatsApp yet.</p>
+      )}
       {code ? (
         <p className="rounded-xl border border-line p-3">
-          Send this code to your agent in WhatsApp within 15 minutes: <b className="font-mono text-lg tracking-widest">{code}</b>
+          Send this code in the assistant&apos;s WhatsApp chat (within 15 minutes): <b className="font-mono text-lg tracking-widest">{code}</b>
         </p>
       ) : null}
       <div className="flex flex-wrap gap-2">
@@ -32,7 +35,7 @@ export function WhatsappSettings({ ready, linked, by }: { ready: boolean; linked
             else setMsg(r.error);
           })}
         >
-          {linked ? 'Link again' : 'Make a link code'}
+          {linked ? 'Connect again' : 'Connect my WhatsApp'}
         </button>
         {linked && (
           <button
@@ -41,7 +44,7 @@ export function WhatsappSettings({ ready, linked, by }: { ready: boolean; linked
             disabled={pending}
             onClick={() => start(async () => { await unlinkWhatsapp(); setCode(''); router.refresh(); })}
           >
-            Unlink
+            Disconnect
           </button>
         )}
       </div>

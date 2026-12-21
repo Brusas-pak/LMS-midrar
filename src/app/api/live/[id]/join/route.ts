@@ -25,7 +25,7 @@ export async function POST(request: Request, ctx: RouteContext<'/api/live/[id]/j
   if (user.role === 'student' && state !== 'live') {
     const error =
       state === 'waiting' ? 'The teacher has not started the class yet.'
-      : state === 'upcoming' ? 'The class has not opened yet. Join opens 15 minutes before.'
+      : state === 'upcoming' ? 'The class has not opened yet. Join opens when its Zoom link starts (15 minutes before the class).'
       : 'This class has ended.';
     return Response.json({ ok: false, error, status: state }, { status: 403 });
   }

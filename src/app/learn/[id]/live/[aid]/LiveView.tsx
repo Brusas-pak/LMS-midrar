@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
 import type { CurrentUser } from '@/lib/auth';
 import { openableActivity } from '@/lib/access';
-import { canJoin, classStatus, formatClassTime, getLiveClass } from '@/lib/live';
+import { canJoin, classStatus, formatClassTime, getLiveClass, opensAt } from '@/lib/live';
 import { LiveFrame } from './LiveFrame';
 
 /** One live class, for the student page and the staff page (each passes its own way back). */
@@ -37,7 +37,7 @@ export async function LiveView({ user, batchId, activityId, backHref, backLabel 
       ) : (
         <div className="card p-6 text-sm text-muted">
           {state === 'upcoming'
-            ? 'This class has not opened yet. The Join button opens 15 minutes before the start.'
+            ? `This class has not opened yet. Join opens at ${formatClassTime(opensAt(live.start_at, live.lead_min))}.`
             : 'This class has ended. The recording will appear in this section when it is ready.'}
         </div>
       )}

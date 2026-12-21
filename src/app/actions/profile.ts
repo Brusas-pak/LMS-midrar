@@ -28,6 +28,8 @@ export async function updateProfile(_prev: ProfileState, form: FormData): Promis
 /** Needs the current password. Signs out every other device. */
 export async function changePassword(_prev: ProfileState, form: FormData): Promise<ProfileState> {
   const user = await requireUser();
+  // Students ask the office instead (password_requests); only staff change their own here.
+  if (user.role === 'student') return { error: 'Ask the office for a new password from your profile.' };
   const v = await hit('profile', user.id);
   if (!v.ok) return { error: waitText(v.retryAfter) };
   const current = String(form.get('current') || '');
@@ -37,6 +39,7 @@ export async function changePassword(_prev: ProfileState, form: FormData): Promi
   if (problem) return { error: problem };
   const row = await queryOne<{ password_hash: string }>('SELECT password_hash FROM users WHERE id = $1', [user.id]);
   if (!row || !(await verifyPassword(current, row.password_hash))) return { error: 'Your current password is wrong.' };
+  if (next === current) return { error: 'Choose a new password, not the one you have now.' };
   await query('UPDATE users SET password_hash = $1 WHERE id = $2', [await hashPassword(next), user.id]);
   await endSession();
   await query('DELETE FROM sessions WHERE user_id = $1', [user.id]);

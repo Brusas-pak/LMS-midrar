@@ -157,7 +157,7 @@ async function Courses() {
           key={c.id}
           href={`/learn/${c.batch_id}/live/${c.id}`}
           className={`rise group mt-4 flex items-center gap-4 rounded-2xl border bg-surface p-4 transition hover:shadow-md ${
-            c.status === 'live' ? 'border-red-200 hover:border-red-400' : 'border-amber-200 hover:border-amber-400'
+            c.status === 'live' ? 'border-red-400 bg-red-50 ring-1 ring-red-300 hover:border-red-500' : 'border-amber-200 hover:border-amber-400'
           }`}
           style={{ animationDelay: `${80 + i * 60}ms` }}
         >

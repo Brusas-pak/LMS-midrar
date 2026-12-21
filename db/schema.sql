@@ -883,6 +883,24 @@ $$;
 CREATE OR REPLACE TRIGGER security_log_chain BEFORE INSERT ON security_log FOR EACH ROW EXECUTE FUNCTION security_log_chain();
 CREATE OR REPLACE TRIGGER security_log_no_change BEFORE UPDATE OR DELETE ON security_log FOR EACH ROW EXECUTE FUNCTION forbid_change();
 
+-- Minutes before the class time that the Zoom meeting starts and students may join: 15, or 30 for the
+-- first class of a new batch. The class keeps its own time (start_at) everywhere else.
+ALTER TABLE live_classes ADD COLUMN IF NOT EXISTS lead_min integer NOT NULL DEFAULT 15;
+
+-- A student cannot change or reset their own password: they ask, an admin approves, then the reset link is
+-- emailed. One open request per student.
+CREATE TABLE IF NOT EXISTS password_requests (
+  id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id     bigint      NOT NULL REFERENCES users(id),
+  source      text        NOT NULL DEFAULT 'profile',
+  status      text        NOT NULL DEFAULT 'pending',
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  decided_by  bigint      REFERENCES users(id),
+  decided_at  timestamptz
+);
+CREATE UNIQUE INDEX IF NOT EXISTS password_requests_open ON password_requests (user_id) WHERE status = 'pending';
+CREATE OR REPLACE TRIGGER password_requests_no_delete BEFORE DELETE ON password_requests FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+
 -- ── Supabase only: close its automatic public API ───────────────────────────
 -- Supabase publishes every table in "public" through a web API for the roles anon/authenticated.
 -- This app talks to Postgres directly and never uses that API, so those roles get no rights at all,

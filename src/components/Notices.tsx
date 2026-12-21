@@ -9,7 +9,7 @@ const time = (at: Date | string | null) =>
   at ? new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Karachi', hour: 'numeric', minute: '2-digit' }).format(new Date(at)) : '';
 
 /**
- * Short class reminders for these batches (new class, time changed, cancelled, recorded only, a note), until the end of their day.
+ * Short class reminders for these batches (new class, time changed, cancelled, recorded only, a note), shown on their own day only.
  * The caller passes only batches the student may open, so a student never sees another batch's reminder.
  */
 export async function Notices({ batchIds }: { batchIds: number[] }) {
@@ -18,6 +18,8 @@ export async function Notices({ batchIds }: { batchIds: number[] }) {
     `SELECT n.id, n.body, n.kind, n.subject, n.at, c.title AS course
        FROM notices n JOIN batches b ON b.id = n.batch_id JOIN courses c ON c.id = b.course_id
       WHERE n.batch_id = ANY($1::bigint[]) AND NOT n.archived AND n.until > now()
+        -- Only today's (Pakistan time): a reminder for a later day waits for that day.
+        AND (COALESCE(n.at, n.created_at) AT TIME ZONE 'Asia/Karachi')::date = (now() AT TIME ZONE 'Asia/Karachi')::date
       ORDER BY n.created_at DESC LIMIT 10`,
     [batchIds]
   );

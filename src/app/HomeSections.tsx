@@ -279,20 +279,59 @@ export function ReviewText({ text, dark = false }: { text: string; dark?: boolea
   );
 }
 
-/** A learner's video review: a still frame with a play button, then the player. */
+/**
+ * A learner's video review: plays by itself without sound while on screen (stops when scrolled away, to save
+ * data); a tap turns the sound on and shows the controls. Only then does the slider stop for it.
+ */
 export function ReviewVideo({ id, name }: { id: number; name: string }) {
-  const [play, setPlay] = useState(false);
+  const ref = useRef<HTMLVideoElement>(null);
+  const [sound, setSound] = useState(false);
+  useEffect(() => {
+    const v = ref.current;
+    if (!v || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (e.isIntersecting) v.play().catch(() => {});
+        else v.pause();
+      },
+      { threshold: 0.5 }
+    );
+    io.observe(v);
+    return () => io.disconnect();
+  }, []);
   return (
     <div className="relative -mx-6 -mt-6 mb-4 aspect-video overflow-hidden rounded-t-2xl bg-night">
-      {play ? (
-        <video src={`/api/review-video/${id}`} controls autoPlay playsInline data-playing className="absolute inset-0 h-full w-full object-contain" />
-      ) : (
-        <button type="button" onClick={() => setPlay(true)} className="group absolute inset-0" aria-label={`Play ${name}'s video review`}>
-          <video src={`/api/review-video/${id}#t=0.5`} preload="metadata" muted playsInline className="h-full w-full object-cover opacity-80" aria-hidden />
-          <span className="absolute left-1/2 top-1/2 grid h-14 w-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-brand text-white shadow-lg shadow-black/30 transition group-hover:scale-110">
-            <svg viewBox="0 0 24 24" className="ml-1 h-6 w-6 fill-current" aria-hidden><path d="M8 5v14l11-7z" /></svg>
+      <video
+        ref={ref}
+        src={`/api/review-video/${id}`}
+        muted={!sound}
+        loop={!sound}
+        playsInline
+        preload="metadata"
+        controls={sound}
+        data-playing={sound ? '' : undefined}
+        aria-label={`${name}'s video review`}
+        className="absolute inset-0 h-full w-full object-contain"
+      />
+      {!sound && (
+        <button
+          type="button"
+          onClick={() => {
+            setSound(true);
+            const v = ref.current;
+            if (v) {
+              v.muted = false;
+              v.currentTime = 0;
+              v.play().catch(() => {});
+            }
+          }}
+          className="group absolute inset-0"
+          aria-label={`Play ${name}'s video review with sound`}
+        >
+          <span className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-full bg-black/65 px-3 py-1.5 text-xs font-semibold text-white transition group-hover:bg-brand">
+            <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0014 8v8a4.5 4.5 0 002.5-4zM14 3.2v2.1a7 7 0 010 13.4v2.1a9 9 0 000-17.6z" /></svg>
+            Tap for sound
           </span>
-          <span className="absolute bottom-3 left-3 rounded-full bg-black/60 px-2.5 py-1 text-xs font-semibold text-white">Video review</span>
         </button>
       )}
     </div>
