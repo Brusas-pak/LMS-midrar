@@ -1,5 +1,7 @@
 'use client';
 
+import { findGo } from '@/app/actions/find';
+
 import { useState } from 'react';
 import Link from 'next/link';
 import { ChevronDown, ChevronRight, Search } from 'lucide-react';
@@ -60,9 +62,9 @@ export function Board({ data, canEdit }: { data: BoardQualification[]; canEdit: 
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <form action="/admin/find" className="relative" title="Find anything by its ID: C-425 content, SE- section, S- subject, B- batch">
+          <form action={findGo} className="relative" title="Find anything by its ID: C-425 content, SE- section, S- subject, B- batch">
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-            <input name="q" placeholder="Find by ID, e.g. C-425" maxLength={40} className="input w-52 py-1.5 pl-8" />
+            <input name="q" placeholder="Find by ID, e.g. C-425" maxLength={100} autoComplete="off" spellCheck={false} className="input w-52 py-1.5 pl-8" />
           </form>
           {canEdit && (
             <div className="card px-3 py-2">

@@ -5,9 +5,9 @@ import { query } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { zoomConfigured } from '@/lib/zoom';
 import { secretsReady } from '@/lib/secretBox';
-import { vaultHasPassword, vaultMinutesLeft } from '@/lib/zoomVault';
+import { doorCodeSet, vaultHasPassword, vaultMinutesLeft } from '@/lib/zoomVault';
 import { ZoomAccounts } from '../settings/ZoomSettings';
-import { LockButton, VaultGate } from './VaultGate';
+import { DoorCodeForm, LockButton, VaultGate } from './VaultGate';
 
 export const metadata: Metadata = { title: 'Zoom accounts', robots: { index: false, follow: false } };
 
@@ -49,6 +49,7 @@ async function Body() {
         />
       </section>
       <VaultGate change />
+      <DoorCodeForm set={await doorCodeSet()} />
     </div>
   );
 }

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { requireUser } from '@/lib/auth';
-import { lockVault, setVaultPassword, unlockVault } from '@/lib/zoomVault';
+import { lockVault, setDoorCode, setVaultPassword, unlockVault } from '@/lib/zoomVault';
 
 type R = { ok: true } | { ok: false; error: string };
 
@@ -25,4 +25,21 @@ export async function lockZoomPage(): Promise<R> {
   await lockVault();
   revalidatePath('/admin/zoom');
   return { ok: true };
+}
+
+export async function openRoom(password: string): Promise<R> {
+  const user = await requireUser('admin');
+  if (!user.superAdmin) return { ok: false, error: 'Wrong password.' };
+  return unlockVault(user, password, 'room');
+}
+
+export async function lockRoom(): Promise<R> {
+  await requireUser('admin');
+  await lockVault('room');
+  return { ok: true };
+}
+
+export async function saveDoorCode(code: string, again: string): Promise<R> {
+  const user = await requireUser('admin');
+  return setDoorCode(user, code, again);
 }

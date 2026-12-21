@@ -4,6 +4,8 @@ import { promisify } from 'node:util';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { query, queryOne } from '@/lib/db';
+import { clientIp } from '@/lib/rateLimit';
+import { deviceId, logSecurity, requestInfo, type SecurityKind } from '@/lib/securityLog';
 
 export type Role = 'admin' | 'trainer' | 'student';
 export interface CurrentUser {
@@ -47,14 +49,18 @@ export function passwordProblem(password: string): string | null {
 
 const hashToken = (token: string) => crypto.createHash('sha256').update(token).digest('hex');
 
-export async function startSession(userId: number) {
+export async function startSession(userId: number, opts: { kind?: SecurityKind; client?: string; email?: string } = {}) {
   const token = crypto.randomBytes(32).toString('base64url');
   const expires = new Date(Date.now() + SESSION_DAYS * 86400_000);
-  await query('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)', [
-    hashToken(token),
-    userId,
-    expires.toISOString(),
-  ]);
+  const dev = await deviceId(true);
+  const { ip, info } = await requestInfo(opts.client);
+  const seen = dev ? await queryOne("SELECT 1 FROM security_log WHERE user_id = $1 AND device_id = $2 AND kind IN ('login', 'login_new_device') LIMIT 1", [userId, dev]) : null;
+  await query(
+    `INSERT INTO sessions (token_hash, user_id, expires_at, device_id, info, last_seen, last_ip) VALUES ($1, $2, $3, $4, $5::text::jsonb, now(), $6)`,
+    [hashToken(token), userId, expires.toISOString(), dev, JSON.stringify(info), ip]
+  );
+  const kind = opts.kind ?? (seen ? 'login' : 'login_new_device');
+  await logSecurity(kind === 'login' && !seen ? 'login_new_device' : kind, { userId, email: opts.email, ip, deviceId: dev, info });
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
@@ -67,22 +73,43 @@ export async function startSession(userId: number) {
 export async function endSession() {
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE)?.value;
-  if (token) await query('DELETE FROM sessions WHERE token_hash = $1', [hashToken(token)]);
+  if (token) {
+    const row = await queryOne<{ user_id: string }>('DELETE FROM sessions WHERE token_hash = $1 RETURNING user_id', [hashToken(token)]);
+    if (row) {
+      const { ip, info } = await requestInfo();
+      await logSecurity('logout', { userId: Number(row.user_id), ip, deviceId: await deviceId(), info: { os: info.os, browser: info.browser, kind: info.kind, city: info.city, country: info.country } });
+    }
+  }
   jar.delete(SESSION_COOKIE);
+}
+
+/** Every 5 minutes: when the session was last used and from which IP; a changed IP is logged. */
+async function touchSession(sid: number, userId: number, lastIp: string) {
+  try {
+    const ip = (await clientIp()) ?? '';
+    await query('UPDATE sessions SET last_seen = now(), last_ip = CASE WHEN $2 = \'\' THEN last_ip ELSE $2 END WHERE id = $1', [sid, ip]);
+    if (ip && lastIp && ip !== lastIp) {
+      const { info } = await requestInfo();
+      await logSecurity('ip_change', { userId, ip, deviceId: await deviceId(), info: { from: lastIp, os: info.os, browser: info.browser, city: info.city, country: info.country } });
+    }
+  } catch {}
 }
 
 /** The signed-in, active and approved user, or null. */
 export async function getCurrentUser(): Promise<CurrentUser | null> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
-  const row = await queryOne<{ id: string; name: string; email: string; role: Role; photo_key: string | null; super_admin: boolean }>(
-    `SELECT u.id, u.name, u.email, u.role, u.photo_key, u.super_admin
+  const row = await queryOne<{ id: string; name: string; email: string; role: Role; photo_key: string | null; super_admin: boolean; sid: string; stale: boolean; last_ip: string }>(
+    `SELECT u.id, u.name, u.email, u.role, u.photo_key, u.super_admin, s.id AS sid, s.last_ip,
+            (s.last_seen IS NULL OR s.last_seen < now() - interval '5 minutes') AS stale
        FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = $1 AND s.expires_at > now() AND u.active AND u.approval = 'approved'`,
     [hashToken(token)]
   );
   if (!row) return null;
-  const { photo_key, super_admin, ...rest } = row;
+  if (row.stale) await touchSession(Number(row.sid), Number(row.id), row.last_ip);
+  const rest = { id: row.id, name: row.name, email: row.email, role: row.role };
+  const { photo_key, super_admin } = row;
   return { ...rest, id: Number(row.id), photo: photoVersion(photo_key), superAdmin: row.role === 'admin' && super_admin === true };
 }
 

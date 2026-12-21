@@ -2,11 +2,11 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { KeyRound, Lock } from 'lucide-react';
-import { lockZoomPage, openZoomPage, setZoomPassword } from '@/app/actions/zoomVault';
+import { DoorClosed, KeyRound, Lock } from 'lucide-react';
+import { lockRoom, lockZoomPage, openRoom, openZoomPage, saveDoorCode, setZoomPassword } from '@/app/actions/zoomVault';
 
 /** Unlock form, first-time password form, or (with `change`) the change-password form. */
-export function VaultGate({ first, change }: { first?: boolean; change?: boolean }) {
+export function VaultGate({ first, change, room }: { first?: boolean; change?: boolean; room?: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [pw, setPw] = useState('');
@@ -29,7 +29,7 @@ export function VaultGate({ first, change }: { first?: boolean; change?: boolean
         e.preventDefault();
         setMsg('');
         start(async () => {
-          const r = making ? await setZoomPassword(pw, again) : await openZoomPage(pw);
+          const r = making ? await setZoomPassword(pw, again) : room ? await openRoom(pw) : await openZoomPage(pw);
           if (!r.ok) return setMsg(r.error);
           setPw('');
           setAgain('');
@@ -61,12 +61,57 @@ export function VaultGate({ first, change }: { first?: boolean; change?: boolean
   );
 }
 
-export function LockButton() {
+export function LockButton({ room }: { room?: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   return (
-    <button type="button" className="text-sm font-semibold underline" disabled={pending} onClick={() => start(async () => { await lockZoomPage(); router.refresh(); })}>
+    <button type="button" className="text-sm font-semibold underline" disabled={pending} onClick={() => start(async () => { await (room ? lockRoom() : lockZoomPage()); router.refresh(); })}>
       Lock now
     </button>
+  );
+}
+
+/** The phrase that, typed into "Find by ID" by the super admin, opens the security room. */
+export function DoorCodeForm({ set }: { set: boolean }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [open, setOpen] = useState(false);
+  const [code, setCode] = useState('');
+  const [again, setAgain] = useState('');
+  const [msg, setMsg] = useState('');
+  if (!open)
+    return (
+      <button type="button" className="btn-ghost text-sm" onClick={() => setOpen(true)}>
+        <DoorClosed size={15} /> {set ? 'Change the hidden door code' : 'Set the hidden door code'}
+      </button>
+    );
+  return (
+    <form
+      className="card space-y-3 p-6"
+      onSubmit={(e) => {
+        e.preventDefault();
+        setMsg('');
+        start(async () => {
+          const r = await saveDoorCode(code, again);
+          if (!r.ok) return setMsg(r.error);
+          setCode('');
+          setAgain('');
+          setOpen(false);
+          router.refresh();
+        });
+      }}
+    >
+      <p className="flex items-center gap-2 font-bold tracking-tight"><DoorClosed size={17} className="text-brand" /> Hidden door code</p>
+      <p className="text-sm text-muted">
+        Type this phrase into &quot;Find by ID&quot; on Course Management to open the security room. It works only for you; for anyone else it is just &quot;not found&quot;. 8 or more characters, not like an ID. The room still asks for this page&apos;s password.
+      </p>
+      <input className="input" type="password" autoComplete="off" aria-label="Door code" placeholder="Door code" value={code} onChange={(e) => setCode(e.target.value)} required />
+      <input className="input" type="password" autoComplete="off" aria-label="Door code again" placeholder="Door code again" value={again} onChange={(e) => setAgain(e.target.value)} required />
+      {msg && <p className="text-sm text-red-600">{msg}</p>}
+      <div className="flex gap-2">
+        <button className="btn-primary" disabled={pending}>{pending ? 'Please wait…' : 'Save code'}</button>
+        <button type="button" className="btn-ghost" onClick={() => setOpen(false)}>Cancel</button>
+      </div>
+    </form>
   );
 }

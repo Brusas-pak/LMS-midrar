@@ -4,6 +4,8 @@ import { query } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { AddUserForm, ActiveToggle, UsersFilter } from './UserControls';
 import { ApprovalButtons } from './ApprovalButtons';
+import { BulkUpload } from './BulkUpload';
+import { ExportMenu } from './ExportMenu';
 
 export const metadata = { title: 'Users' };
 
@@ -29,10 +31,14 @@ async function Content({ searchParams }: PageProps<'/admin/users'>) {
 
   return (
     <div className="mx-auto max-w-[1680px]">
-      <div className="mb-5">
-        <h1 className="text-xl font-bold tracking-tight">Users</h1>
-        <p className="text-sm text-muted">Admins, trainers and students. Open a name for the profile, enrollments and invoices. Accounts are disabled, never deleted.</p>
+      <div className="mb-5 flex flex-wrap items-end gap-3">
+        <div className="mr-auto">
+          <h1 className="text-xl font-bold tracking-tight">Users</h1>
+          <p className="text-sm text-muted">Admins, trainers and students. Open a name for the profile, enrollments and invoices. Accounts are disabled, never deleted.</p>
+        </div>
+        <ExportMenu />
       </div>
+      <BulkUpload />
       {pending.length > 0 && (
         <section className="card mb-5 border-amber-300 p-4">
           <h2 className="text-sm font-bold tracking-tight">New sign-ups waiting for approval · {pending.length}</h2>

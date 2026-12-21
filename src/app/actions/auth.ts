@@ -7,6 +7,7 @@ import { audit, query, queryOne } from '@/lib/db';
 import { esc, mailConfigured, sendMail } from '@/lib/mail';
 import { siteUrl } from '@/lib/siteUrl';
 import { blocked, clientIp, countOf, hit, hitBoth, reset, waitText } from '@/lib/rateLimit';
+import { deviceId, logSecurity, requestInfo } from '@/lib/securityLog';
 import {
   endSession,
   hasAnyAdmin,
@@ -35,11 +36,20 @@ export async function login(_prev: FormState, form: FormData): Promise<FormState
   // one account still stop; per IP; and when the whole site sees a wave of wrong passwords, any IP or
   // email that already failed waits, while people who type their password right still get in.
   const ip = await clientIp();
+  const client = String(form.get('client') || '');
   const tooMany = { error: 'Too many wrong attempts. Wait 10 minutes and try again.' };
-  if ((await blocked('loginEmail', email)).ok === false || (await blocked('loginEmailDay', email)).ok === false) return tooMany;
-  if (ip && (await blocked('loginIp', ip)).ok === false) return tooMany;
+  // A blocked try is logged once per 10 minutes per IP and email, so a flood cannot fill the log.
+  const stopped = async () => {
+    if ((await hit('secBlockedLog', `${ip ?? ''}|${email}`)).ok) {
+      const r = await requestInfo(client);
+      await logSecurity('login_blocked', { email, ip: r.ip, deviceId: await deviceId(), info: r.info });
+    }
+    return tooMany;
+  };
+  if ((await blocked('loginEmail', email)).ok === false || (await blocked('loginEmailDay', email)).ok === false) return stopped();
+  if (ip && (await blocked('loginIp', ip)).ok === false) return stopped();
   if ((await blocked('loginAll', 'all')).ok === false) {
-    if ((ip && (await countOf('loginIp', ip)) > 0) || (await countOf('loginEmail', email)) >= 2) return tooMany;
+    if ((ip && (await countOf('loginIp', ip)) > 0) || (await countOf('loginEmail', email)) >= 2) return stopped();
   }
 
   const user = await queryOne<{ id: string; role: Role; password_hash: string; active: boolean; approval: string }>(
@@ -52,6 +62,8 @@ export async function login(_prev: FormState, form: FormData): Promise<FormState
     await hit('loginEmailDay', email);
     await hit('loginAll', 'all');
     if (ip) await hit('loginIp', ip);
+    const r = await requestInfo(client);
+    await logSecurity('login_failed', { userId: user ? Number(user.id) : null, email, ip: r.ip, deviceId: await deviceId(true), info: r.info });
     await new Promise((r) => setTimeout(r, 700)); // every wrong guess costs time
     return { error: 'Email or password is wrong.' };
   }
@@ -60,7 +72,7 @@ export async function login(_prev: FormState, form: FormData): Promise<FormState
   if (user.approval !== 'approved') return { error: 'This account was not approved. Please contact Al Midrar on WhatsApp.' };
 
   await reset('loginEmail', email);
-  await startSession(Number(user.id));
+  await startSession(Number(user.id), { client, email });
   redirect(homeFor(user.role));
 }
 

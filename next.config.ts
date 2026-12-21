@@ -4,6 +4,8 @@ const securityHeaders = [
   { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  // Ask Chrome/Edge for the exact phone model and Windows version on the next request (the sign-in POST).
+  { key: 'Accept-CH', value: 'Sec-CH-UA-Model, Sec-CH-UA-Platform-Version' },
 ];
 
 // One id per build. Set once on process.env so every build worker inlines the same value.

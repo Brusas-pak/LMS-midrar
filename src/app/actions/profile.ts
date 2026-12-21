@@ -40,7 +40,7 @@ export async function changePassword(_prev: ProfileState, form: FormData): Promi
   await query('UPDATE users SET password_hash = $1 WHERE id = $2', [await hashPassword(next), user.id]);
   await endSession();
   await query('DELETE FROM sessions WHERE user_id = $1', [user.id]);
-  await startSession(user.id);
+  await startSession(user.id, { kind: 'password_changed' });
   await audit(user.id, 'change_password', 'user', user.id, {});
   return { ok: 'Password changed. Other devices are signed out.' };
 }

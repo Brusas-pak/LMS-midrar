@@ -1,4 +1,6 @@
 import { getCurrentUser } from '@/lib/auth';
+import { deviceId, requestInfo } from '@/lib/securityLog';
+import { deviceLine } from '@/lib/deviceInfo';
 import { hit, tooMany } from '@/lib/rateLimit';
 import { openableActivity } from '@/lib/access';
 import { queryOne } from '@/lib/db';
@@ -45,8 +47,8 @@ export async function POST(request: Request, ctx: RouteContext<'/api/live/[id]/a
 
   if (body.op === 'join') {
     const row = await queryOne<{ id: string }>(
-      'INSERT INTO live_attendance (user_id, activity_id) VALUES ($1, $2) RETURNING id',
-      [user.id, id]
+      'INSERT INTO live_attendance (user_id, activity_id, device_id, device) VALUES ($1, $2, $3, $4) RETURNING id',
+      [user.id, id, await deviceId(), `In the browser · ${deviceLine((await requestInfo()).info)}`.slice(0, 160)]
     );
     return Response.json({ ok: true, att: Number(row!.id) });
   }

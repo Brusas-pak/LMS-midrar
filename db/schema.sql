@@ -819,6 +819,53 @@ DO $$ BEGIN
   END IF;
 END $$;
 
+-- ── Devices and the security log (2026-12-21) ───────────────────────────────
+-- Each sign-in session remembers its device so an admin can see it and sign it out.
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS id bigint GENERATED ALWAYS AS IDENTITY;
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS device_id text NOT NULL DEFAULT '';
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS info jsonb NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS last_seen timestamptz;
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS last_ip text NOT NULL DEFAULT '';
+CREATE UNIQUE INDEX IF NOT EXISTS sessions_id_idx ON sessions(id);
+ALTER TABLE live_attendance ADD COLUMN IF NOT EXISTS device_id text NOT NULL DEFAULT '';
+ALTER TABLE live_attendance ADD COLUMN IF NOT EXISTS device text NOT NULL DEFAULT '';
+
+-- Every sign-in, failed try, sign-out and forced sign-out. Rows can never be changed or deleted, and each
+-- row carries a hash of itself and the row before it, so editing any row afterwards breaks the chain.
+CREATE TABLE IF NOT EXISTS security_log (
+  id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  at         timestamptz NOT NULL DEFAULT now(),
+  kind       text        NOT NULL,
+  user_id    bigint      REFERENCES users(id),
+  email      text        NOT NULL DEFAULT '',
+  by_user    bigint      REFERENCES users(id),
+  ip         text        NOT NULL DEFAULT '',
+  device_id  text        NOT NULL DEFAULT '',
+  info       jsonb       NOT NULL DEFAULT '{}'::jsonb,
+  prev_hash  text        NOT NULL DEFAULT '',
+  hash       text        NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS security_log_at_idx ON security_log(at);
+CREATE INDEX IF NOT EXISTS security_log_user_idx ON security_log(user_id, at);
+CREATE INDEX IF NOT EXISTS security_log_ip_idx ON security_log(ip);
+
+CREATE OR REPLACE FUNCTION security_log_chain() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM pg_advisory_xact_lock(7314021);
+  SELECT hash INTO NEW.prev_hash FROM security_log ORDER BY id DESC LIMIT 1;
+  NEW.prev_hash := COALESCE(NEW.prev_hash, '');
+  NEW.hash := encode(sha256(convert_to(NEW.prev_hash || '|' || (to_jsonb(NEW) - 'hash' - 'prev_hash')::text, 'UTF8')), 'hex');
+  RETURN NEW;
+END;
+$$;
+CREATE OR REPLACE FUNCTION forbid_change() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION '% rows can never be changed or deleted.', TG_TABLE_NAME;
+END;
+$$;
+CREATE OR REPLACE TRIGGER security_log_chain BEFORE INSERT ON security_log FOR EACH ROW EXECUTE FUNCTION security_log_chain();
+CREATE OR REPLACE TRIGGER security_log_no_change BEFORE UPDATE OR DELETE ON security_log FOR EACH ROW EXECUTE FUNCTION forbid_change();
+
 -- ── Supabase only: close its automatic public API ───────────────────────────
 -- Supabase publishes every table in "public" through a web API for the roles anon/authenticated.
 -- This app talks to Postgres directly and never uses that API, so those roles get no rights at all,

@@ -1,4 +1,6 @@
 import { getCurrentUser } from '@/lib/auth';
+import { deviceId, requestInfo } from '@/lib/securityLog';
+import { deviceLine } from '@/lib/deviceInfo';
 import { hit, tooMany } from '@/lib/rateLimit';
 import { openableActivity } from '@/lib/access';
 import { query } from '@/lib/db';
@@ -50,9 +52,9 @@ export async function POST(request: Request, ctx: RouteContext<'/api/live/[id]/a
   if (!claim.ok) return Response.json({ ok: false, error: claim.error, busy: !!claim.busy }, { status: 409 });
   // One "joined in the app" row per student per class (a second click does not add another).
   await query(
-    `INSERT INTO live_attendance (user_id, activity_id)
-     SELECT $1, $2 WHERE NOT EXISTS (SELECT 1 FROM live_attendance WHERE user_id = $1 AND activity_id = $2 AND joined_at > now() - interval '6 hours')`,
-    [user.id, id]
+    `INSERT INTO live_attendance (user_id, activity_id, device_id, device)
+     SELECT $1, $2, $3, $4 WHERE NOT EXISTS (SELECT 1 FROM live_attendance WHERE user_id = $1 AND activity_id = $2 AND joined_at > now() - interval '6 hours')`,
+    [user.id, id, await deviceId(), `Zoom app · ${deviceLine((await requestInfo()).info)}`.slice(0, 160)]
   );
   const q = new URLSearchParams({ action: 'join', confno: live.zoom_meeting_id, pwd: live.zoom_passcode, uname: user.name });
   return Response.json({ ok: true, url: `zoommtg://zoom.us/join?${q}` }, { headers: { 'Cache-Control': 'private, no-store' } });

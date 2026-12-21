@@ -43,6 +43,11 @@ export const RULES = {
   // Files: stops a script from pulling every file of a course.
   fileDownload: { limit: 600, windowSec: 600 }, // video seeking makes many range requests,
   // Admin work.
+  doorTry: { limit: 20, windowSec: 600 }, // hidden-door code checks, per super admin
+  roomExport: { limit: 20, windowSec: 600 },
+  billingExport: { limit: 30, windowSec: 600 },
+  bulkUsers: { limit: 40, windowSec: 600 }, // bulk user import batches (100 rows each)
+  secBlockedLog: { limit: 1, windowSec: 600 }, // log a blocked sign-in once per IP and email, not every try
   zoomVault: { limit: 5, windowSec: 900 }, // wrong Zoom-accounts passwords, per super admin
   reportExport: { limit: 30, windowSec: 600 }, // activity report downloads, per staff member
   upload: { limit: 120, windowSec: 600 },

@@ -7,6 +7,7 @@ import { requireUser } from '@/lib/auth';
 import { listInvoices, METHOD_LABEL, dateText, money } from '@/lib/invoices';
 import { InvoiceTable } from '@/components/invoices/InvoiceTable';
 import { ActiveToggle } from '../UserControls';
+import { Devices } from './Devices';
 import { EnrollmentAction, EnrollPanel, InfoPanel, PasswordPanel, type Avail } from './ProfileParts';
 
 export const metadata = { title: 'User profile' };
@@ -33,7 +34,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/users/[id]'>)
   if (!Number.isInteger(id) || id <= 0) notFound();
   const u = await queryOne<U>(
     `SELECT id, name, email, phone, city, country, role, active, created_at,
-            (SELECT max(created_at) FROM sessions WHERE user_id = users.id) AS last_in
+            GREATEST((SELECT max(created_at) FROM sessions WHERE user_id = users.id), (SELECT max(at) FROM security_log WHERE user_id = users.id AND kind IN ('login', 'login_new_device'))) AS last_in
        FROM users WHERE id = $1`,
     [id]
   );
@@ -83,7 +84,10 @@ async function Content({ params, searchParams }: PageProps<'/admin/users/[id]'>)
       </div>
 
       {tab === 'info' && (
-        <InfoPanel u={{ id, name: u.name, email: u.email, phone: u.phone, city: u.city, country: u.country, role: u.role }} self={self} />
+        <>
+          <InfoPanel u={{ id, name: u.name, email: u.email, phone: u.phone, city: u.city, country: u.country, role: u.role }} self={self} />
+          <Devices userId={id} canSignOut={u.role !== 'admin' || self || me.superAdmin} />
+        </>
       )}
       {tab === 'courses' && <Courses id={id} active={u.active} />}
       {tab === 'teaching' && <Teaching id={id} />}
