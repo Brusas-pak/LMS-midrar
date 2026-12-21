@@ -20,7 +20,10 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
     [id]
   );
   if (!batch) notFound();
-  const { students, sessions } = await loadActivity(id);
+  const loaded = await loadActivity(id);
+  const { sessions } = loaded;
+  // Trainers see names only, never students' contact details (same rule as the rest of the staff panel).
+  const students = user.role === 'admin' ? loaded.students : loaded.students.map((st) => ({ ...st, email: '', phone: '' }));
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date());
   return (
     <>
