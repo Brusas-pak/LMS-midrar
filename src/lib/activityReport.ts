@@ -13,8 +13,8 @@ import type { RSession, RStudent } from '@/lib/activityStats';
  */
 export async function loadActivity(batchId: number): Promise<{ students: RStudent[]; sessions: RSession[] }> {
   const [students, classes] = await Promise.all([
-    query<{ id: string; name: string; email: string; since: Date | string }>(
-      `SELECT u.id, u.name, u.email, e.created_at AS since
+    query<{ id: string; name: string; email: string; phone: string; since: Date | string }>(
+      `SELECT u.id, u.name, u.email, u.phone, e.created_at AS since
          FROM enrollments e JOIN users u ON u.id = e.user_id
         WHERE e.batch_id = $1 AND e.status = 'allowed' AND u.role = 'student'
         ORDER BY lower(u.name), u.id`,
@@ -31,7 +31,7 @@ export async function loadActivity(batchId: number): Promise<{ students: RStuden
       [batchId]
     ),
   ]);
-  if (!classes.length) return { students: students.map(({ id, name, email }) => ({ id: Number(id), name, email })), sessions: [] };
+  if (!classes.length) return { students: students.map(({ id, name, email, phone }) => ({ id: Number(id), name, email, phone: phone ?? '' })), sessions: [] };
 
   const ids = classes.map((c) => Number(c.id));
   const recIds = classes.map((c) => (c.rec ? Number(c.rec) : null)).filter((x): x is number => x !== null);
@@ -73,5 +73,5 @@ export async function loadActivity(batchId: number): Promise<{ students: RStuden
       .join('');
     return { id: Number(c.id), subjectId: Number(c.subject_id), subject: c.subject, title: c.title, at, minutes: Number(c.duration_min), hasRec: !!c.rec, marks };
   });
-  return { students: students.map(({ id, name, email }) => ({ id: Number(id), name, email })), sessions };
+  return { students: students.map(({ id, name, email, phone }) => ({ id: Number(id), name, email, phone: phone ?? '' })), sessions };
 }

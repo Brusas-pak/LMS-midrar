@@ -6,7 +6,7 @@
  *   B = live and recording, L = live only, R = recording only, N = nothing, x = not in the batch yet (not counted).
  */
 export type Mark = 'B' | 'L' | 'R' | 'N' | 'x';
-export type RStudent = { id: number; name: string; email: string };
+export type RStudent = { id: number; name: string; email: string; phone: string };
 export type RSession = { id: number; subjectId: number; subject: string; title: string; at: string; minutes: number; hasRec: boolean; marks: string };
 
 export const MARK_LABEL: Record<Exclude<Mark, 'x'>, string> = {

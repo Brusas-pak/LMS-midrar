@@ -31,6 +31,11 @@ const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct
 const niceDate = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? `${Number(d.slice(8))} ${MON[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}` : '');
 const pkTime = (iso: string) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(iso));
 const pct = (n: number, d: number) => (d ? Math.round((n / d) * 100) : 0);
+/** wa.me link from a saved number ("+92 3001234567" -> 923001234567); null when it is not a full number. */
+const waLink = (phone: string) => {
+  const d = phone.replace(/\D/g, '');
+  return d.length >= 10 && d.length <= 15 && phone.trim().startsWith('+') ? `https://wa.me/${d}` : null;
+};
 const fileSafe = (s: string) => s.replace(/[^\w\- ]+/g, '').replace(/\s+/g, '_').slice(0, 60);
 
 const PERIODS: { key: Period; label: string }[] = [
@@ -175,11 +180,11 @@ export function ReportView({ batch, students, sessions, today }: { batch: { id: 
       const studentsSheet: Sheet = {
         name: 'Students',
         freeze: true,
-        widths: [5, 26, 30, 8, 12, 10, 12, 10, 10, 12, 12, 14, 8],
+        widths: [5, 26, 30, 18, 8, 12, 10, 12, 10, 10, 12, 12, 14, 8],
         bold: [0],
         rows: [
-          ['#', 'Name', 'Email', 'Classes', ...MARKS.map((m) => MARK_LABEL[m]), 'Came live', 'Watched rec', 'Came at all %', 'Last activity', 'At risk'],
-          ...people.map((r, i): Cell[] => [i + 1, r.name, r.email, r.total, ...MARKS.map((m) => r[m]), r.live, r.rec, r.pct, r.lastSeen ? pkDate(r.lastSeen) : '', riskIds.has(r.id) ? 'Yes' : '']),
+          ['#', 'Name', 'Email', 'Phone', 'Classes', ...MARKS.map((m) => MARK_LABEL[m]), 'Came live', 'Watched rec', 'Came at all %', 'Last activity', 'At risk'],
+          ...people.map((r, i): Cell[] => [i + 1, r.name, r.email, r.phone, r.total, ...MARKS.map((m) => r[m]), r.live, r.rec, r.pct, r.lastSeen ? pkDate(r.lastSeen) : '', riskIds.has(r.id) ? 'Yes' : '']),
         ],
       };
       const idx = new Map(students.map((s, i) => [s.id, i]));
@@ -202,9 +207,9 @@ export function ReportView({ batch, students, sessions, today }: { batch: { id: 
       };
       const riskSheet: Sheet = {
         name: 'At risk',
-        widths: [26, 30, 10, 12, 12, 12],
+        widths: [26, 30, 18, 10, 12, 12, 12, 14],
         bold: [0],
-        rows: [['Name', 'Email', 'Classes', 'Came (any)', 'Came live', 'Watched rec'], ...risky.map((r): Cell[] => [r.name, r.email, r.total, r.engaged, r.live, r.rec])],
+        rows: [['Name', 'Email', 'Phone', 'Classes', 'Came (any)', 'Came live', 'Watched rec', 'Last activity'], ...risky.map((r): Cell[] => [r.name, r.email, r.phone, r.total, r.engaged, r.live, r.rec, r.lastSeen ? pkDate(r.lastSeen) : 'Never'])],
       };
       const weekSheet: Sheet = {
         name: 'Weekly',
@@ -234,10 +239,10 @@ export function ReportView({ batch, students, sessions, today }: { batch: { id: 
       ['Class', `${s.subject} · ${s.title}`],
       ['Date', `${pkDate(s.at)} ${pkTime(s.at)}`],
       [],
-      ['Group', 'Name', 'Email'],
-      ...groups.flatMap((g) => g.list.map((st): Cell[] => [MARK_LABEL[g.m], st.name, st.email])),
+      ['Group', 'Name', 'Email', 'Phone'],
+      ...groups.flatMap((g) => g.list.map((st): Cell[] => [MARK_LABEL[g.m], st.name, st.email, st.phone])),
     ];
-    saveFile(makeXlsx([{ name: 'Class', rows, bold: [0, 5], widths: [18, 28, 32] }]), `${fileSafe(s.subject)}_${pkDate(s.at)}_class_${s.id}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    saveFile(makeXlsx([{ name: 'Class', rows, bold: [0, 5], widths: [18, 28, 32, 18] }]), `${fileSafe(s.subject)}_${pkDate(s.at)}_class_${s.id}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   }
 
   async function chartPng(ref: React.RefObject<SVGSVGElement | null>, name: string) {
@@ -362,7 +367,10 @@ export function ReportView({ batch, students, sessions, today }: { batch: { id: 
                                       </p>
                                       <ul className="max-h-40 space-y-0.5 overflow-y-auto text-xs">
                                         {list.map((st) => (
-                                          <li key={st.id} className="truncate" title={st.email}>{st.name}</li>
+                                          <li key={st.id} className="truncate" title={`${st.email}${st.phone ? ` · ${st.phone}` : ''}`}>
+                                            {st.name}
+                                            {st.phone && <span className="text-muted"> · {st.phone}</span>}
+                                          </li>
                                         ))}
                                         {!list.length && <li className="text-muted">—</li>}
                                       </ul>
@@ -422,7 +430,20 @@ export function ReportView({ batch, students, sessions, today }: { batch: { id: 
                             <AlertTriangle size={11} /> at risk
                           </span>
                         )}
-                        <span className="block text-xs text-muted">{r.email}</span>
+                        <span className="block text-xs text-muted">
+                          {r.email}
+                          {r.phone && (
+                            <>
+                              {' · '}
+                              <a href={`tel:${r.phone.replace(/[^\d+]/g, '')}`} className="hover:text-ink">{r.phone}</a>
+                              {waLink(r.phone) && (
+                                <a href={waLink(r.phone)!} target="_blank" rel="noopener noreferrer" className="no-print ml-1.5 rounded-full bg-green-50 px-1.5 text-[11px] text-green-700 hover:bg-green-100">
+                                  WhatsApp
+                                </a>
+                              )}
+                            </>
+                          )}
+                        </span>
                       </td>
                       <td className="px-3 py-2 text-right tabular-nums">{r.total}</td>
                       {MARKS.map((m) => (
