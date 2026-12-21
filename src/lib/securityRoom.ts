@@ -15,6 +15,8 @@ export const KINDS: Record<string, string> = {
   vault_wrong: 'Wrong second password',
   room_open: 'Security room opened',
   room_export: 'Security log exported',
+  devices_viewed: 'Devices viewed by admin',
+  reveal_wrong: 'Wrong password to view devices',
 };
 
 export type RoomFilter = { period: Period; from: string; to: string; kind: string; q: string };

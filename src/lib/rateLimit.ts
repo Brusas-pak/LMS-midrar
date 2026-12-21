@@ -43,6 +43,7 @@ export const RULES = {
   // Files: stops a script from pulling every file of a course.
   fileDownload: { limit: 600, windowSec: 600 }, // video seeking makes many range requests,
   // Admin work.
+  revealPw: { limit: 5, windowSec: 900 }, // wrong passwords when opening a user's devices, per admin
   doorTry: { limit: 20, windowSec: 600 }, // hidden-door code checks, per super admin
   roomExport: { limit: 20, windowSec: 600 },
   billingExport: { limit: 30, windowSec: 600 },

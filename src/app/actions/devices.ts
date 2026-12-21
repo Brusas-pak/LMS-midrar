@@ -3,7 +3,9 @@
 import { revalidatePath } from 'next/cache';
 import { query, queryOne } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { hit, waitText } from '@/lib/rateLimit';
+import { blocked, hit, reset, waitText } from '@/lib/rateLimit';
+import { verifyPassword } from '@/lib/auth';
+import { loadDevices, type DeviceView } from '@/lib/userDevices';
 import { deviceId, logSecurity, requestInfo } from '@/lib/securityLog';
 
 type R = { ok: true } | { ok: false; error: string };
@@ -32,4 +34,25 @@ export async function signOutDevice(userId: number, sessionId: number | null): P
     await logSecurity('signed_out_by_admin', { userId, byUser: me.id, ip, deviceId: s.device_id, info: { os: s.info?.os, browser: s.info?.browser, kind: s.info?.kind, adminDevice: mine } });
   revalidatePath(`/admin/users/${userId}`);
   return gone.length ? { ok: true } : { ok: false, error: 'That device was already signed out.' };
+}
+
+/**
+ * Shows a user's devices only after the admin types their own sign-in password again. Nothing is kept:
+ * the list lives in that page only, so leaving the page locks it again. Wrong passwords: 5 per 15 minutes.
+ */
+export async function revealDevices(userId: number, password: string): Promise<{ ok: true; view: DeviceView } | { ok: false; error: string }> {
+  const me = await requireUser('admin');
+  if (!Number.isInteger(userId) || userId <= 0) return { ok: false, error: 'Bad request.' };
+  const wait = await blocked('revealPw', me.id);
+  if (!wait.ok) return { ok: false, error: `Too many wrong passwords. ${waitText(wait.retryAfter)}` };
+  const row = await queryOne<{ password_hash: string }>('SELECT password_hash FROM users WHERE id = $1', [me.id]);
+  const { ip, info } = await requestInfo();
+  if (!row || !(await verifyPassword(String(password ?? ''), row.password_hash))) {
+    await hit('revealPw', me.id);
+    await logSecurity('reveal_wrong', { userId: me.id, ip, deviceId: await deviceId(), info: { target: userId, os: info.os, browser: info.browser } });
+    return { ok: false, error: 'Wrong password.' };
+  }
+  await reset('revealPw', me.id);
+  await logSecurity('devices_viewed', { userId, byUser: me.id, ip, deviceId: await deviceId(), info: { os: info.os, browser: info.browser } });
+  return { ok: true, view: await loadDevices(userId, await deviceId()) };
 }
