@@ -305,13 +305,14 @@ function remember(s: State, msg: string, ids: number[]) {
 let running = false;
 
 /** One round: wait for messages (up to ~20 s), answer them, send reminders. Called again and again by the loop. */
-export async function agentTick() {
+/** One round: wait up to `wait` seconds for new messages (20 for the server loop, a few for a per-minute cron). */
+export async function agentTick(wait = 20) {
   if (!whatsappReady()) return { ok: false, error: 'WHATSAPP_AGENT_TOKEN is not set.' };
   if (running) return { ok: true, busy: true };
   running = true;
   try {
     const s = await loadState();
-    const { messages, next } = await pollUpdates(s.offset, 20);
+    const { messages, next } = await pollUpdates(s.offset, Math.max(0, Math.min(20, Math.round(wait))));
     // The poll held up to 20 s: read the state again so a link code made meanwhile is not lost.
     const fresh = await loadState();
     Object.assign(s, { linkHash: fresh.linkHash, linkUntil: fresh.linkUntil, linkBy: fresh.linkBy, owner: fresh.owner, adminId: fresh.adminId });

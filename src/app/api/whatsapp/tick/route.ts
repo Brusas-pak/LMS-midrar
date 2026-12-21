@@ -14,7 +14,9 @@ export async function POST(req: Request) {
   const b = Buffer.from(crypto.createHash('sha256').update(secret).digest('hex'));
   if (secret.length < 24 || !crypto.timingSafeEqual(a, b)) return new Response('Not found', { status: 404 });
   try {
-    return Response.json(await agentTick());
+    // ?wait=5 from an outside per-minute cron (cron-job.org stops waiting at 30 s); the server loop sends none.
+    const w = Number(new URL(req.url).searchParams.get('wait'));
+    return Response.json(await agentTick(Number.isFinite(w) && w >= 0 ? w : 20));
   } catch (e) {
     console.error('whatsapp tick', e);
     const status = (e as { status?: number })?.status;
