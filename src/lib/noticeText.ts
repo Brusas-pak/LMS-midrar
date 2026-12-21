@@ -45,9 +45,9 @@ export function noticeFor(kind: NoticeKind, subject: string, when: string, today
     case 'moved':
       return w ? `${s} class moved to ${w}.` : `${s} class time changed.`;
     case 'cancelled':
-      return `${s} class today is cancelled.`;
+      return w && when.slice(0, 10) !== today ? `${s} class on ${w} is cancelled.` : `${s} class today is cancelled.`;
     case 'not_live':
-      return `${s} class today will not be live. The recording will be shared on the portal.`;
+      return `${s} class ${w && when.slice(0, 10) !== today ? `on ${w}` : 'today'} will not be live. The recording will be shared on the portal.`;
     default:
       return shortNote(note) || 'A note from the office.';
   }

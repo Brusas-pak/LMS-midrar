@@ -287,12 +287,12 @@ async function sectionFor(subjectId: number, adminId: number) {
   return Number(row!.id);
 }
 
-export type ApplyResult = { ok: true; done: { key: string; ok: boolean; text: string }[] } | { ok: false; error: string };
+export type ApplyResult = { ok: true; done: { key: string; ok: boolean; text: string; id?: number }[] } | { ok: false; error: string };
 
 /** Does the ticked rows, one by one, after checking each again. Each row reports its own result. */
 export async function runPlan(adminId: number, rows: PlanRow[], via: 'lms' | 'whatsapp' = 'lms'): Promise<ApplyResult> {
   if (!Array.isArray(rows) || rows.length > 80) return { ok: false, error: 'Too many rows.' };
-  const done: { key: string; ok: boolean; text: string }[] = [];
+  const done: { key: string; ok: boolean; text: string; id?: number }[] = [];
   const noticed = new Set<string>();
   const log: string[] = [];
   const today = todayPk();
@@ -327,7 +327,8 @@ export async function runPlan(adminId: number, rows: PlanRow[], via: 'lms' | 'wh
       }
     }
 
-    let res: { ok: boolean; error?: string } = { ok: true };
+    let res: { ok: boolean; error?: string; id?: number } = { ok: true };
+    let madeId: number | undefined;
     let text = '';
     if (r.action === 'create') {
       if (subjectId === null) {
@@ -338,6 +339,7 @@ export async function runPlan(adminId: number, rows: PlanRow[], via: 'lms' | 'wh
       const account = r.account == null ? null : Math.trunc(Number(r.account));
       res = await createLive(adminId, section, String(r.title ?? ''), String(r.when ?? ''), Number(r.minutes), { account, record: !!r.record, autoAdd: !!r.autoAdd });
       text = 'Zoom class made.';
+      if (res.ok && 'id' in res) madeId = res.id;
     } else if (r.action === 'update') {
       if (existingId === null) {
         fail('No class to change.');
@@ -392,7 +394,7 @@ export async function runPlan(adminId: number, rows: PlanRow[], via: 'lms' | 'wh
       text = text ? `${text} Students reminded.` : 'Students reminded.';
       revalidatePath(`/learn/${batchId}`);
     }
-    done.push({ key, ok: true, text });
+    done.push({ key, ok: true, text, id: madeId ?? existingId ?? undefined });
   }
   await recordRun(adminId, via, log);
   // Remember which batch each course used, for the next message without a batch number.

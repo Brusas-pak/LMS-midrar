@@ -14,6 +14,7 @@ if (!secret) {
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let wait = 1000;
+let down = 0; // tries in a row that could not reach the LMS
 for (;;) {
   try {
     const res = await fetch(`${base}/api/whatsapp/tick`, { method: 'POST', headers: { 'x-loop-secret': secret }, signal: AbortSignal.timeout(70_000) });
@@ -25,8 +26,11 @@ for (;;) {
       if (j.handled) console.log(new Date().toISOString(), 'handled', j.handled);
       wait = 1000;
     }
+    down = 0;
   } catch (e) {
     console.log(new Date().toISOString(), 'error', String(e?.message || e).slice(0, 120));
+    // The LMS itself is down: stop, so scripts/start-assistant.ps1 can start it again.
+    if (++down >= 6) process.exit(3);
     wait = Math.min(wait * 2, 60_000);
   }
   await sleep(wait);
