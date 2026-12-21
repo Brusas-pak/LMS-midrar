@@ -151,13 +151,13 @@ export async function saveQuestion(examId: number, questionId: number | null, q:
   if (questionId === null) {
     const row = await queryOne<{ id: string }>(
       `INSERT INTO exam_questions (activity_id, kind, prompt, options, correct, marks, prompt_tr, options_tr, style, sort)
-       VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, $7, $8::jsonb, $9::jsonb, COALESCE((SELECT MAX(sort) + 1 FROM exam_questions WHERE activity_id = $1), 0)) RETURNING id`,
+       VALUES ($1, $2, $3, $4::text::jsonb, $5::text::jsonb, $6, $7, $8::text::jsonb, $9::text::jsonb, COALESCE((SELECT MAX(sort) + 1 FROM exam_questions WHERE activity_id = $1), 0)) RETURNING id`,
       [examId, v.kind, v.prompt, JSON.stringify(v.options), JSON.stringify(v.correct), v.marks, v.promptTr, v.optionsTr ? JSON.stringify(v.optionsTr) : null, JSON.stringify(v.style)]
     );
     id = Number(row!.id);
   } else {
     const row = await queryOne(
-      `UPDATE exam_questions SET kind = $3, prompt = $4, options = $5::jsonb, correct = $6::jsonb, marks = $7, prompt_tr = $8, options_tr = $9::jsonb, style = $10::jsonb
+      `UPDATE exam_questions SET kind = $3, prompt = $4, options = $5::text::jsonb, correct = $6::text::jsonb, marks = $7, prompt_tr = $8, options_tr = $9::text::jsonb, style = $10::text::jsonb
         WHERE id = $1 AND activity_id = $2 AND NOT archived RETURNING id`,
       [questionId, examId, v.kind, v.prompt, JSON.stringify(v.options), JSON.stringify(v.correct), v.marks, v.promptTr, v.optionsTr ? JSON.stringify(v.optionsTr) : null, JSON.stringify(v.style)]
     );
@@ -215,7 +215,7 @@ export async function startAttempt(examId: number): Promise<ActionResult> {
   const deadline = Math.min(Date.now() + exam.duration_min * 60_000, new Date(exam.closes_at).getTime());
   try {
     const row = await queryOne<{ id: string }>(
-      `INSERT INTO exam_attempts (user_id, activity_id, attempt_no, deadline, question_ids) VALUES ($1, $2, $3, $4, $5::jsonb) RETURNING id`,
+      `INSERT INTO exam_attempts (user_id, activity_id, attempt_no, deadline, question_ids) VALUES ($1, $2, $3, $4, $5::text::jsonb) RETURNING id`,
       [user.id, examId, tries.length + 1, new Date(deadline).toISOString(), JSON.stringify(order)]
     );
     await audit(user.id, 'start', 'exam_attempt', Number(row!.id), { exam: examId });
@@ -241,7 +241,7 @@ export async function saveAnswer(attemptId: number, questionId: number, picked: 
   if (!att.question_ids.map(Number).includes(Number(questionId))) return { ok: false, error: 'Unknown question.' };
   const clean = [...new Set((Array.isArray(picked) ? picked : []).map(Number))].filter((i) => Number.isInteger(i) && i >= 0 && i < 8).slice(0, 8);
   const row = await queryOne(
-    `UPDATE exam_attempts SET answers = answers || jsonb_build_object($3::text, $4::jsonb)
+    `UPDATE exam_attempts SET answers = answers || jsonb_build_object($3::text, $4::text::jsonb)
       WHERE id = $1 AND user_id = $2 AND submitted_at IS NULL AND now() <= deadline + interval '15 seconds' RETURNING id`,
     [attemptId, user.id, String(questionId), JSON.stringify(clean)]
   );
@@ -351,7 +351,7 @@ export async function importQuestions(examId: number, csv: string): Promise<Acti
   for (const v of ready) {
     await query(
       `INSERT INTO exam_questions (activity_id, kind, prompt, options, correct, marks, sort)
-       VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, COALESCE((SELECT MAX(sort) + 1 FROM exam_questions WHERE activity_id = $1), 0))`,
+       VALUES ($1, $2, $3, $4::text::jsonb, $5::text::jsonb, $6, COALESCE((SELECT MAX(sort) + 1 FROM exam_questions WHERE activity_id = $1), 0))`,
       [examId, v.kind, v.prompt, JSON.stringify(v.options), JSON.stringify(v.correct), v.marks]
     );
   }
@@ -397,7 +397,7 @@ export async function translateMissing(examId: number): Promise<ActionResult & {
     const r = await translateQuestion(q.prompt, q.kind === 'truefalse' ? [] : q.options, to);
     if (!r) continue;
     const opts = q.kind === 'truefalse' ? TF[to] : r.options;
-    await query('UPDATE exam_questions SET prompt_tr = $2, options_tr = $3::jsonb WHERE id = $1 AND prompt_tr IS NULL', [q.id, r.prompt, JSON.stringify(opts)]);
+    await query('UPDATE exam_questions SET prompt_tr = $2, options_tr = $3::text::jsonb WHERE id = $1 AND prompt_tr IS NULL', [q.id, r.prompt, JSON.stringify(opts)]);
     done++;
   }
   await audit(admin.id, 'translate', 'exam_question', examId, { count: done });

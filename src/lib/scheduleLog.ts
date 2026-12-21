@@ -20,7 +20,7 @@ export async function recordRun(adminId: number, via: Run['via'], lines: string[
   const by = (await queryOne<{ name: string }>('SELECT name FROM users WHERE id = $1', [adminId]))?.name ?? 'Admin';
   const runs = [...(await todayLog()), { at: new Date().toISOString(), via, by: by.slice(0, 80), lines: lines.slice(0, 40).map((l) => l.slice(0, 200)) }].slice(-20);
   await query(
-    `INSERT INTO app_settings (key, value, updated_by, updated_at) VALUES ('schedule_log', $1::jsonb, $2, now())
+    `INSERT INTO app_settings (key, value, updated_by, updated_at) VALUES ('schedule_log', $1::text::jsonb, $2, now())
      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()`,
     [JSON.stringify({ day: pkToday(), runs }), adminId]
   );

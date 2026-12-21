@@ -88,7 +88,7 @@ export async function setVaultPassword(user: CurrentUser, password: string, agai
   if (me && (await verifyPassword(pw, me.password_hash))) return { ok: false, error: 'Use a different password from your sign-in password.' };
   const hash = await hashPassword(pw);
   await query(
-    `INSERT INTO app_settings (key, value, updated_by, updated_at) VALUES ('zoom_vault', $1::jsonb, $2, now())
+    `INSERT INTO app_settings (key, value, updated_by, updated_at) VALUES ('zoom_vault', $1::text::jsonb, $2, now())
      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()`,
     [JSON.stringify({ hash }), user.id]
   );

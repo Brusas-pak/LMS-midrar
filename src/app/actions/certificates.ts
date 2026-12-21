@@ -37,7 +37,7 @@ export async function createTemplate(title: string, imageKey: string, width: num
   if (!(w >= 200 && w <= 10000 && h >= 200 && h <= 10000)) return { ok: false, error: 'The picture size could not be read. Use a JPG or PNG.' };
   const row = await queryOne<{ id: string }>(
     `INSERT INTO certificate_templates (title, image_key, width, height, fields, created_by)
-     VALUES ($1, $2, $3, $4, $5::jsonb, $6) RETURNING id`,
+     VALUES ($1, $2, $3, $4, $5::text::jsonb, $6) RETURNING id`,
     [t, imageKey, w, h, JSON.stringify(DEFAULT_FIELDS), admin.id]
   );
   const id = Number(row!.id);
@@ -51,7 +51,7 @@ export async function saveTemplate(id: number, title: string, fields: unknown): 
   const t = cleanTitle(title);
   if (!t) return { ok: false, error: 'Give the template a name.' };
   const r = await query(
-    'UPDATE certificate_templates SET title = $2, fields = $3::jsonb WHERE id = $1 AND NOT archived RETURNING id',
+    'UPDATE certificate_templates SET title = $2, fields = $3::text::jsonb WHERE id = $1 AND NOT archived RETURNING id',
     [id, t, JSON.stringify(cleanFields(fields))]
   );
   if (!r.length) return { ok: false, error: 'Template not found.' };

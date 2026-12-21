@@ -56,7 +56,7 @@ export async function setZoomAccountActive(id: number, active: boolean): Promise
 export async function setRecordingAutoAdd(on: boolean): Promise<ActionResult> {
   const admin = await requireUser('admin');
   await query(
-    `INSERT INTO app_settings (key, value, updated_by, updated_at) VALUES ('recordings', $1::jsonb, $2, now())
+    `INSERT INTO app_settings (key, value, updated_by, updated_at) VALUES ('recordings', $1::text::jsonb, $2, now())
      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()`,
     [JSON.stringify({ autoAdd: !!on }), admin.id]
   );

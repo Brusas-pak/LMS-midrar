@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Check, ChevronDown, ChevronLeft, ClipboardList, Pencil } from 'lucide-react';
+import { BarChart3, Check, ChevronDown, ChevronLeft, ClipboardList, Pencil } from 'lucide-react';
 import { query, queryOne } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { staffCanSeeBatch } from '@/lib/access';
@@ -147,7 +147,9 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
               {batch.qualification} · {batch.course}
             </p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight">{batch.title}</h1>
-            <p className="mt-1 text-xs text-white/60">Batch ID {batch.id}</p>
+            <p className="mt-1 flex items-center gap-2 text-xs text-white/60">
+              Batch ID <IdChip code={`B-${batch.id}`} className="border-white/25 bg-white/10 text-white/80 hover:text-white" />
+            </p>
           </div>
           {canEdit && (
             <Link
@@ -157,6 +159,9 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
               {editing ? <><Check size={16} /> Done editing</> : <><Pencil size={16} /> Edit content</>}
             </Link>
           )}
+          <Link href={`/admin/batches/${batch.id}/report`} className="btn bg-white/95 text-night hover:bg-white">
+            <BarChart3 size={16} /> Activity report
+          </Link>
           <Link href={`/admin/batches/${batch.id}/results`} className="btn bg-white/95 text-night hover:bg-white">
             <ClipboardList size={16} /> Results
           </Link>

@@ -39,7 +39,7 @@ export async function loadState(): Promise<State> {
 
 export async function saveState(s: State, by: number | null = null) {
   await query(
-    `INSERT INTO app_settings (key, value, updated_by, updated_at) VALUES ('whatsapp', $1::jsonb, $2, now())
+    `INSERT INTO app_settings (key, value, updated_by, updated_at) VALUES ('whatsapp', $1::text::jsonb, $2, now())
      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = COALESCE(EXCLUDED.updated_by, app_settings.updated_by), updated_at = now()`,
     [JSON.stringify(s), by]
   );
