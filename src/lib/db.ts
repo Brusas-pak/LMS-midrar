@@ -101,16 +101,33 @@ async function createBackend(): Promise<Backend> {
 async function migrate(b: Backend) {
   const schema = fs.readFileSync(path.join(process.cwd(), 'db', 'schema.sql'), 'utf8');
   const hash = crypto.createHash('sha256').update(schema).digest('hex');
-  try {
-    if ((await b.query('SELECT 1 FROM schema_meta WHERE hash = $1', [hash])).length) return;
-  } catch {
-    // first run: the table is not there yet
+  // Only a missing schema_meta table (42P01) means "first run". Any other error (a dropped socket on a cold
+  // start) is tried once more and then thrown, so the next request tries again. Re-running the whole schema
+  // by mistake takes table locks and made every page wait behind it.
+  for (let i = 0; ; i++) {
+    try {
+      if ((await b.query('SELECT 1 FROM schema_meta WHERE hash = $1', [hash])).length) return;
+      break;
+    } catch (e) {
+      if ((e as { code?: string }).code === '42P01') break;
+      if (i >= 1) throw e;
+    }
   }
-  await b.exec(
-    `SELECT pg_advisory_xact_lock(727274);\n${schema}\n` +
-      `CREATE TABLE IF NOT EXISTS schema_meta (hash text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now());\n` +
-      `INSERT INTO schema_meta (hash) VALUES ('${hash}') ON CONFLICT DO NOTHING;`
-  );
+  // lock_timeout: if a table is busy, give up after 3 s (the next request tries again) instead of making
+  // every other query queue behind this one. Both settings end with this transaction.
+  try {
+    await b.exec(
+      `SELECT set_config('lock_timeout', '3s', true), set_config('statement_timeout', '60s', true);\n` +
+        `SELECT pg_advisory_xact_lock(727274);\n${schema}\n` +
+        `CREATE TABLE IF NOT EXISTS schema_meta (hash text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now());\n` +
+        `INSERT INTO schema_meta (hash) VALUES ('${hash}') ON CONFLICT DO NOTHING;`
+    );
+  } catch (e) {
+    // Another server copy may have been applying the same schema meanwhile: then all is well.
+    await new Promise((r) => setTimeout(r, 1500));
+    if ((await b.query('SELECT 1 FROM schema_meta WHERE hash = $1', [hash]).catch(() => [])).length) return;
+    throw e;
+  }
 }
 
 // One backend per server process, kept across dev hot reloads.
