@@ -64,7 +64,7 @@ export function Board({ data, canEdit }: { data: BoardQualification[]; canEdit: 
         <div className="flex flex-wrap items-center gap-2">
           <form action={findGo} className="relative" title="Find anything by its ID: C-425 content, SE- section, S- subject, B- batch">
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-            <input name="q" placeholder="Find by ID, e.g. C-425" maxLength={100} autoComplete="off" spellCheck={false} className="input w-52 py-1.5 pl-8" />
+            <FindInput />
           </form>
           {canEdit && (
             <div className="card px-3 py-2">
@@ -164,5 +164,30 @@ function CourseRow({ c, canEdit }: { c: BoardCourse; canEdit: boolean }) {
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * IDs (C-425, B-5, 42) show as typed; anything else is shown as dots, so the hidden door code cannot be
+ * read off the screen. Not a password field, so the browser does not offer to save it.
+ */
+function FindInput() {
+  const [v, setV] = useState('');
+  const masked = v.length > 0 && !/^[a-z]{0,2}-?\s*\d*$/i.test(v);
+  return (
+    <input
+      name="q"
+      value={v}
+      onChange={(e) => setV(e.target.value)}
+      placeholder="Find by ID, e.g. C-425"
+      maxLength={100}
+      autoComplete="off"
+      autoCorrect="off"
+      autoCapitalize="off"
+      spellCheck={false}
+      aria-label="Find by ID"
+      className="input w-52 py-1.5 pl-8"
+      style={masked ? ({ WebkitTextSecurity: 'disc' } as React.CSSProperties) : undefined}
+    />
   );
 }
