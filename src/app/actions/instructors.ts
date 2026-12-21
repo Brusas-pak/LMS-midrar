@@ -143,7 +143,7 @@ export async function requestCounseling(_prev: CounselState, form: FormData): Pr
 /** Admin: mark how far a request has got, with an optional note. */
 export async function setCounselingStatus(id: number, status: CounselingStatus, note: string): Promise<ActionResult> {
   const admin = await requireUser('admin');
-  if (!(status in COUNSELING_STATUS)) return { ok: false, error: 'Unknown status.' };
+  if (typeof status !== 'string' || !Object.hasOwn(COUNSELING_STATUS, status)) return { ok: false, error: 'Unknown status.' };
   const row = await queryOne(
     `UPDATE counseling_requests SET status = $2, staff_note = $3, handled_by = $4, updated_at = now() WHERE id = $1 RETURNING id`,
     [id, status, text(note, 1000), admin.id]

@@ -18,7 +18,7 @@ export type ListKind = keyof typeof LISTS;
 /** Saves a new order. ids must be exactly the current (not archived) children of the parent, nothing more or less. */
 export async function reorder(kind: ListKind, parentId: number | null, ids: number[]): Promise<{ ok: true } | { ok: false; error: string }> {
   const admin = await requireUser('admin');
-  if (!(kind in LISTS)) return { ok: false, error: 'Unknown list.' };
+  if (typeof kind !== 'string' || !Object.hasOwn(LISTS, kind)) return { ok: false, error: 'Unknown list.' };
   const L = LISTS[kind];
   if (!Array.isArray(ids) || ids.length > 500 || !ids.every((n) => Number.isInteger(n) && n > 0)) return { ok: false, error: 'Bad order.' };
   const current = L.parent

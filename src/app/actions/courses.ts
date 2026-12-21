@@ -24,7 +24,7 @@ const PARENT_TABLE: Record<Level, string> = {
 export type ActionResult = { ok: true; id?: number } | { ok: false; error: string };
 
 function level(kind: string) {
-  if (!(kind in LEVELS)) throw new Error('Unknown level');
+  if (typeof kind !== 'string' || !Object.hasOwn(LEVELS, kind)) throw new Error('Unknown level');
   return LEVELS[kind as Level];
 }
 
