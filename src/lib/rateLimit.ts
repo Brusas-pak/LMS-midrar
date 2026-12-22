@@ -42,6 +42,7 @@ export const RULES = {
   videoProgress: { limit: 30, windowSec: 60 },
   accessRequest: { limit: 5, windowSec: 3600 }, // asking for more time on an ended course
   lorApply: { limit: 8, windowSec: 3600 }, // LoR requests, withdrawals and disputes, per student
+  flashcard: { limit: 300, windowSec: 600 }, // flashcard answers, per student
   // Files: stops a script from pulling every file of a course.
   fileDownload: { limit: 600, windowSec: 600 }, // video seeking makes many range requests,
   // Admin work.

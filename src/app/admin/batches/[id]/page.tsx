@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { BarChart3, Check, ChevronDown, ChevronLeft, ClipboardList, Pencil } from 'lucide-react';
+import { BarChart3, Check, ChevronDown, ChevronLeft, ClipboardList, Pencil, Layers } from 'lucide-react';
 import { query, queryOne } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { staffCanSeeBatch } from '@/lib/access';
@@ -165,6 +165,9 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
           </Link>
           <Link href={`/admin/batches/${batch.id}/results`} className="btn bg-white/95 text-night hover:bg-white">
             <ClipboardList size={16} /> Results
+          </Link>
+          <Link href={`/admin/batches/${batch.id}/cards${current ? `?subject=${current.id}` : ''}`} className="btn bg-white/95 text-night hover:bg-white">
+            <Layers size={16} /> Flashcards
           </Link>
           <span className="rounded-full bg-surface px-1 py-0.5">
             <StatusBadge status={batch.status} />

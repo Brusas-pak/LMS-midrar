@@ -999,6 +999,38 @@ BEGIN
   END IF;
 END $$;
 
+-- ── Flashcards ──────────────────────────────────────────────────────────────
+-- A deck per subject. Staff add cards (question on the front, answer on the back); hidden cards are archived.
+CREATE TABLE IF NOT EXISTS flashcards (
+  id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  subject_id  bigint      NOT NULL REFERENCES subjects(id),
+  front       text        NOT NULL CHECK (length(front) BETWEEN 1 AND 500),
+  back        text        NOT NULL CHECK (length(back) BETWEEN 1 AND 1000),
+  sort        integer     NOT NULL DEFAULT 0,
+  archived    boolean     NOT NULL DEFAULT false,
+  created_by  bigint      REFERENCES users(id),
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  updated_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS flashcards_subject ON flashcards (subject_id, sort, id);
+CREATE OR REPLACE TRIGGER flashcards_no_delete BEFORE DELETE ON flashcards FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+
+-- Each student's place with each card (Leitner boxes): "I know it" moves a card up a box and further away
+-- (box 1-5: 1, 3, 7, 14, 30 days); "Review again" puts it in box 0, back in 10 minutes.
+CREATE TABLE IF NOT EXISTS flashcard_progress (
+  user_id   bigint      NOT NULL REFERENCES users(id),
+  card_id   bigint      NOT NULL REFERENCES flashcards(id),
+  box       integer     NOT NULL DEFAULT 0,
+  due_at    timestamptz NOT NULL DEFAULT now(),
+  reviews   integer     NOT NULL DEFAULT 0,
+  last_at   timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, card_id)
+);
+ALTER TABLE flashcard_progress DROP CONSTRAINT IF EXISTS flashcard_progress_box_check;
+ALTER TABLE flashcard_progress ADD CONSTRAINT flashcard_progress_box_check CHECK (box BETWEEN 0 AND 5);
+CREATE INDEX IF NOT EXISTS flashcard_progress_due ON flashcard_progress (user_id, due_at);
+CREATE OR REPLACE TRIGGER flashcard_progress_no_delete BEFORE DELETE ON flashcard_progress FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+
 -- ── Supabase only: close its automatic public API ───────────────────────────
 -- Supabase publishes every table in "public" through a web API for the roles anon/authenticated.
 -- This app talks to Postgres directly and never uses that API, so those roles get no rights at all,
