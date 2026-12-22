@@ -10,7 +10,7 @@ import { ImageUpload, imgUrl } from '@/components/ImageUpload';
 export type TemplateCard = { id: number; title: string; imageKey: string; issued: number };
 export type RequestRow = {
   id: number; status: 'pending' | 'printed' | 'posted' | 'cancelled'; note: string; fullName: string; phone: string;
-  address: string; city: string; country: string; createdAt: string; code: string; template: string; student: string;
+  address: string; city: string; country: string; pin: string | null; createdAt: string; code: string; template: string; student: string;
 };
 
 const STATUS_LABEL: Record<RequestRow['status'], string> = { pending: 'New', printed: 'Printed', posted: 'Posted', cancelled: 'Cancelled' };
@@ -163,6 +163,11 @@ function RequestLine({ r, canEdit }: { r: RequestRow; canEdit: boolean }) {
         <p className="whitespace-pre-line">{r.address}</p>
         <p>{r.city}, {r.country}</p>
         <p className="text-xs text-muted">{r.phone}</p>
+        {r.pin && (
+          <a className="text-xs font-semibold text-brand-600 underline underline-offset-2" href={`https://maps.google.com/?q=${encodeURIComponent(r.pin)}`} target="_blank" rel="noopener noreferrer">
+            Student&apos;s location on map
+          </a>
+        )}
       </td>
       <td className="p-3 text-xs text-muted">{new Date(r.createdAt).toLocaleDateString('en-GB', { timeZone: 'Asia/Karachi' })}</td>
       <td className="space-y-2 p-3">

@@ -326,6 +326,9 @@ CREATE TABLE IF NOT EXISTS certificate_requests (
   updated_at     timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS certificate_requests_status_idx ON certificate_requests(status);
+-- Optional map pin from the student's "Use my current location" (numbers only, so no stored link can point elsewhere).
+ALTER TABLE certificate_requests ADD COLUMN IF NOT EXISTS lat numeric(9,6) CHECK (lat BETWEEN -90 AND 90);
+ALTER TABLE certificate_requests ADD COLUMN IF NOT EXISTS lng numeric(9,6) CHECK (lng BETWEEN -180 AND 180);
 -- One open request per certificate.
 CREATE UNIQUE INDEX IF NOT EXISTS certificate_requests_open ON certificate_requests(certificate_id) WHERE status IN ('pending', 'printed');
 

@@ -170,6 +170,8 @@ Then run `npm install`.
 
 31. **2026-12-22.** pg_cron turned on in the demo DB (user OK); job `lms_end_stuck_pooler_connections` runs every minute and succeeds. Question edit/archive buttons (and tree/section icon rows) no longer stretch to the row height, so the hover is a small square.
 
+32. **2026-12-22.** Printed certificate request: "Use my current location" (same as the LoR portal). Browser location, OpenStreetMap fills address/city/country where empty (only the two numbers are sent there), the pin is saved as `certificate_requests.lat/lng` (numbers, range-checked on the server) and admin sees "Student's location on map".
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

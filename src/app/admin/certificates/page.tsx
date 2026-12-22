@@ -14,10 +14,10 @@ async function Content() {
   );
   // Postal addresses and phone numbers: admins only, not trainers.
   const requests = user.role !== 'admin' ? [] : await query<{
-    id: string; status: RequestRow['status']; note: string; full_name: string; phone: string; address: string; city: string; country: string;
+    id: string; status: RequestRow['status']; note: string; full_name: string; phone: string; address: string; city: string; country: string; lat: string | null; lng: string | null;
     created_at: string; code: string; template: string; student: string;
   }>(
-    `SELECT r.id, r.status, r.note, r.full_name, r.phone, r.address, r.city, r.country, r.created_at,
+    `SELECT r.id, r.status, r.note, r.full_name, r.phone, r.address, r.city, r.country, r.lat::text, r.lng::text, r.created_at,
             c.code, t.title AS template, u.name AS student
        FROM certificate_requests r
        JOIN certificates c ON c.id = r.certificate_id
@@ -32,7 +32,7 @@ async function Content() {
       templates={templates.map<TemplateCard>((t) => ({ id: Number(t.id), title: t.title, imageKey: t.image_key, issued: Number(t.issued) }))}
       requests={requests.map<RequestRow>((r) => ({
         id: Number(r.id), status: r.status, note: r.note, fullName: r.full_name, phone: r.phone,
-        address: r.address, city: r.city, country: r.country, createdAt: String(r.created_at), code: r.code, template: r.template, student: r.student,
+        address: r.address, city: r.city, country: r.country, pin: r.lat && r.lng ? `${Number(r.lat)},${Number(r.lng)}` : null, createdAt: String(r.created_at), code: r.code, template: r.template, student: r.student,
       }))}
     />
   );

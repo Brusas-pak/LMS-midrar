@@ -150,7 +150,7 @@ export async function setCertificateRevoked(id: number, revoked: boolean): Promi
 
 // ── Printed copies ─────────────────────────────────────────────────────────
 
-export type HardCopyInput = { fullName: string; phone: string; address: string; city: string; country: string };
+export type HardCopyInput = { fullName: string; phone: string; address: string; city: string; country: string; lat?: number | null; lng?: number | null };
 
 export async function requestHardCopy(certificateId: number, input: HardCopyInput): Promise<ActionResult> {
   const user = await requireUser('student');
@@ -166,14 +166,18 @@ export async function requestHardCopy(certificateId: number, input: HardCopyInpu
   const country = t(input.country, 80) || 'Pakistan';
   if (!fullName || !address || !city) return { ok: false, error: 'Fill in your name, address and city.' };
   if (!phone) return { ok: false, error: PHONE_ERROR };
+  // Map pin: both numbers in range, rounded to ~10 cm, or none at all.
+  const la = Number(input.lat), lo = Number(input.lng);
+  const pin = input.lat != null && input.lng != null && Number.isFinite(la) && Number.isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180
+    ? { lat: Math.round(la * 1e6) / 1e6, lng: Math.round(lo * 1e6) / 1e6 } : null;
 
   const cert = await queryOne('SELECT id FROM certificates WHERE id = $1 AND user_id = $2 AND NOT revoked', [certificateId, user.id]);
   if (!cert) return { ok: false, error: 'Certificate not found.' };
   try {
     const row = await queryOne<{ id: string }>(
-      `INSERT INTO certificate_requests (certificate_id, user_id, full_name, phone, address, city, country)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-      [certificateId, user.id, fullName, phone, address, city, country]
+      `INSERT INTO certificate_requests (certificate_id, user_id, full_name, phone, address, city, country, lat, lng)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+      [certificateId, user.id, fullName, phone, address, city, country, pin?.lat ?? null, pin?.lng ?? null]
     );
     await audit(user.id, 'request', 'certificate_request', Number(row!.id));
   } catch {
