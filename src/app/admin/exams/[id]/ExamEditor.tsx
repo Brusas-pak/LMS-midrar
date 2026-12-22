@@ -120,7 +120,7 @@ export function ExamEditor({
                       </p>
                     </div>
                     {canEdit && !locked && (
-                      <span className="flex shrink-0 gap-0.5 opacity-60 transition group-hover:opacity-100">
+                      <span className="flex shrink-0 items-center gap-0.5 self-start opacity-60 transition group-hover:opacity-100">
                         <IconBtn label="Edit question" onClick={() => setEditing(q.id)}>
                           <Pencil size={14} />
                         </IconBtn>

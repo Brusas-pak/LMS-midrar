@@ -117,7 +117,7 @@ export function EditableTitle({
     <div className={`group flex min-w-0 flex-1 items-center gap-2 ${className}`}>
       <div className="min-w-0 flex-1">{children ?? <span className="truncate">{title}</span>}</div>
       {canEdit && (
-        <span className="flex shrink-0 gap-0.5 opacity-0 transition group-hover:opacity-100 focus-within:opacity-100">
+        <span className="flex shrink-0 items-center gap-0.5 opacity-0 transition group-hover:opacity-100 focus-within:opacity-100">
           <IconBtn label={`Rename ${LABEL[kind]}`} onClick={() => setEditing(true)}><Pencil size={14} /></IconBtn>
           <IconBtn
             label={`Archive ${LABEL[kind]}`}

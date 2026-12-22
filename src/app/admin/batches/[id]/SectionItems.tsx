@@ -130,7 +130,7 @@ function Row({ item, canEdit, manageLive = false, first, last }: { item: Item; c
         )}
         {!editing && <IdChip code={`C-${item.id}`} />}
         {!canEdit && manageLive && item.live && !liveEdit && (
-          <span className="flex shrink-0 gap-0.5">
+          <span className="flex shrink-0 items-center gap-0.5">
             <IconBtn label="Edit class" onClick={editLive} disabled={pending}>
               <Pencil size={14} />
             </IconBtn>
@@ -140,7 +140,7 @@ function Row({ item, canEdit, manageLive = false, first, last }: { item: Item; c
           </span>
         )}
         {canEdit && !editing && !liveEdit && (
-          <span className="flex shrink-0 gap-0.5 transition [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-within:opacity-100">
+          <span className="flex shrink-0 items-center gap-0.5 transition [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-within:opacity-100">
             <IconBtn label="Move up" onClick={() => run(() => moveActivity(item.id, 'up'))} disabled={pending || first}>
               <ArrowUp size={14} />
             </IconBtn>

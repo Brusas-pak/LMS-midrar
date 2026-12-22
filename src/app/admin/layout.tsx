@@ -36,15 +36,18 @@ export default function AdminLayout({ children }: LayoutProps<'/admin'>) {
     <div className="flex min-h-screen">
       {/* Desktop sidebar: the header button slides it out to the left and back (choice kept in this browser). */}
       <aside id="staff-nav" className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col overflow-hidden bg-night p-4 text-white transition-[margin-left,visibility] duration-300 ease-out motion-reduce:transition-none md:flex [html[data-nav=closed]_&]:invisible [html[data-nav=closed]_&]:-ml-64">
-        <Link href="/admin" className="mb-8 flex items-center gap-2.5 px-2 pt-1">
+        <div className="mb-8 flex items-start justify-between gap-2">
+        <Link href="/admin" className="flex min-w-0 items-center gap-2.5 px-2 pt-1">
           <span className="grid h-10 w-10 place-items-center rounded-xl bg-white">
             <Image src="/logo.png" alt="" width={32} height={23} style={{ height: 'auto' }} />
           </span>
           <span>
             <span className="block text-sm font-bold tracking-tight">Al Midrar</span>
-            <span className="block text-xs text-white/50">Learning Management</span>
+            <span className="block whitespace-nowrap text-xs text-white/50">Learning Management</span>
           </span>
         </Link>
+        <SidebarToggle place="sidebar" />
+        </div>
         <nav className="flex flex-1 flex-col gap-1">
           <Suspense fallback={<NavFallback />}>
             <RoleNav />
@@ -63,7 +66,7 @@ export default function AdminLayout({ children }: LayoutProps<'/admin'>) {
         <header className="sticky top-0 z-20 border-b border-line bg-surface/85 backdrop-blur">
           <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6">
             <div className="flex min-w-0 items-center gap-3">
-              <SidebarToggle />
+              <SidebarToggle place="header" />
               <Link href="/admin" className="flex items-center gap-2 md:hidden">
                 <Image className="logo-img" src="/logo.png" alt="" width={36} height={25} style={{ height: 'auto' }} />
               </Link>

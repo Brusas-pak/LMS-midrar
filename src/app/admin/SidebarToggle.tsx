@@ -14,7 +14,8 @@ const subscribe = (cb: () => void) => {
   return () => o.disconnect();
 };
 
-export function SidebarToggle() {
+/** `sidebar`: the small hide button inside the sidebar. `header`: the show button, there only while it is hidden. */
+export function SidebarToggle({ place }: { place: 'sidebar' | 'header' }) {
   const closed = useSyncExternalStore(subscribe, read, () => false);
   const toggle = () => {
     const next = !closed;
@@ -32,9 +33,13 @@ export function SidebarToggle() {
       aria-expanded={!closed}
       aria-label={closed ? 'Show menu' : 'Hide menu'}
       title={closed ? 'Show menu' : 'Hide menu'}
-      className="hidden h-9 w-9 place-items-center rounded-lg text-muted transition hover:bg-line/50 hover:text-ink md:grid"
+      className={
+        place === 'sidebar'
+          ? 'grid h-7 w-7 shrink-0 place-items-center rounded-md text-white/50 transition hover:bg-white/10 hover:text-white'
+          : 'hidden h-9 w-9 place-items-center rounded-lg text-muted transition hover:bg-line/50 hover:text-ink md:[html[data-nav=closed]_&]:grid'
+      }
     >
-      {closed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+      {place === 'sidebar' ? <PanelLeftClose size={16} /> : <PanelLeftOpen size={18} />}
     </button>
   );
 }
