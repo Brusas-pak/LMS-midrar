@@ -58,7 +58,7 @@ export async function batchResult(batchId: number): Promise<BatchResult | null> 
     ? await query<{ user_id: string; activity_id: string; score: number; total: number }>(
         `SELECT DISTINCT ON (user_id, activity_id) user_id, activity_id, score, total
            FROM exam_attempts
-          WHERE activity_id = ANY($1::bigint[]) AND submitted_at IS NOT NULL AND score IS NOT NULL
+          WHERE activity_id = ANY($1::bigint[]) AND submitted_at IS NOT NULL AND score IS NOT NULL AND NOT needs_marking
           ORDER BY user_id, activity_id, score DESC`,
         [[...examSubject.keys()]]
       )

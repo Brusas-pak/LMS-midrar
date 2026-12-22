@@ -13,7 +13,8 @@ type Result = {
   score: number | null; total: number | null; auto: boolean; passed: boolean | null;
 };
 
-const TYPE_LABEL = { single: 'One right answer', multi: 'Several right answers', truefalse: 'True / False' } as const;
+const TYPE_LABEL = { single: 'One right answer', multi: 'Several right answers', truefalse: 'True / False', short: 'Short answer', long: 'Long answer' } as const;
+const written = (k: string) => k === 'short' || k === 'long';
 
 function useRun() {
   const [pending, start] = useTransition();
@@ -103,6 +104,11 @@ export function ExamEditor({
                       {q.promptTr && (
                         <p dir="auto" className="mt-0.5 whitespace-pre-line text-sm text-muted">
                           <RichText text={q.promptTr} />
+                        </p>
+                      )}
+                      {written(q.kind) && (
+                        <p className="mt-2 rounded-lg bg-paper/60 px-3 py-2 text-xs text-muted" dir="auto">
+                          {q.modelAnswer ? <>Model answer (staff only): <span className="whitespace-pre-line text-ink">{q.modelAnswer}</span></> : 'Written answer, marked by staff. No model answer.'}
                         </p>
                       )}
                       <ul className="mt-2 space-y-1">
@@ -257,7 +263,9 @@ function QuestionForm({ examId, initial, onDone, translateReady }: { examId: num
   const [correct, setCorrect] = useState<number[]>(initial?.correct ?? []);
   const [marks, setMarks] = useState(initial?.marks ?? 1);
   const [style, setStyle] = useState<QuestionStyle>(initial?.style ?? DEFAULT_STYLE);
+  const [model, setModel] = useState(initial?.modelAnswer ?? '');
   const { pending, error, run } = useRun();
+  const isText = written(kind);
   const shown = kind === 'truefalse' ? ['True', 'False'] : options;
 
   /** B button: wraps the selected words of the field being typed in with ** (bold). */
@@ -341,6 +349,14 @@ function QuestionForm({ examId, initial, onDone, translateReady }: { examId: num
           </p>
         </div>
       )}
+      {isText ? (
+        <label className="block text-xs text-muted">
+          Model answer or marking points (optional, only staff see it)
+          <textarea dir="auto" className="input mt-1 min-h-20" maxLength={5000} value={model} onChange={(e) => setModel(e.target.value)} />
+          <span className="mt-1 block">Students type their answer ({kind === 'short' ? 'up to 1000' : 'up to 8000'} characters). You give the marks on the marking page after they submit.</span>
+        </label>
+      ) : (
+      <>
       <p className="text-xs text-muted">{kind === 'multi' ? 'Tick every right option.' : 'Tick the right option.'}</p>
       <ul className="space-y-2">
         {shown.map((o, i) => (
@@ -380,6 +396,8 @@ function QuestionForm({ examId, initial, onDone, translateReady }: { examId: num
           + Add option
         </button>
       )}
+      </>
+      )}
       <div className="rounded-xl border border-dashed border-line p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs font-semibold text-muted">Translation for students (Urdu ⇄ English)</p>
@@ -404,7 +422,7 @@ function QuestionForm({ examId, initial, onDone, translateReady }: { examId: num
           </button>
         </div>
         <textarea data-field="tr" dir="auto" className="input mt-2 min-h-16" placeholder="Translated question (optional)" value={promptTr} onChange={(e) => setPromptTr(e.target.value)} />
-        {kind !== 'truefalse' && promptTr && (
+        {kind !== 'truefalse' && !isText && promptTr && (
           <ul className="mt-2 space-y-1.5">
             {options.map((o, i) => (
               <li key={i} className="flex items-center gap-2">
@@ -432,6 +450,10 @@ function QuestionForm({ examId, initial, onDone, translateReady }: { examId: num
           disabled={pending}
           onClick={() => {
             // Blank options are dropped on the server; keep the ticks pointing at the same text.
+            if (isText) {
+              const tr = promptTr.trim() ? { promptTr } : {};
+              return run(() => saveQuestion(examId, initial?.id ?? null, { kind, prompt, options: [], correct: [], marks, style, modelAnswer: model, ...tr }), onDone);
+            }
             const kept = kind === 'truefalse' ? shown.map((_, i) => i) : options.map((o, i) => (o.trim() ? i : -1)).filter((i) => i >= 0);
             const opts = kept.map((i) => shown[i]);
             const right = correct.map((c) => kept.indexOf(c)).filter((i) => i >= 0);

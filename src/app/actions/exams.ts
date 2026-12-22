@@ -4,7 +4,8 @@ import { revalidatePath } from 'next/cache';
 import { audit, query, queryOne } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { openableActivity } from '@/lib/access';
-import { attemptsOf, closeExpired, examWindow, getExam, gradeAttempt, questionsOf, type Attempt } from '@/lib/exam';
+import { attemptsOf, closeExpired, examWindow, getExam, gradeAttempt, isWritten, markAttempt, questionsOf, WRITTEN_MAX, type Attempt } from '@/lib/exam';
+import { staffCanSeeBatch } from '@/lib/access';
 import type { ActionResult } from './courses';
 import { hit, waitText } from '@/lib/rateLimit';
 import { cleanStyle, type QuestionStyle } from '@/components/RichText';
@@ -102,7 +103,9 @@ export async function updateExam(examId: number, s: ExamSettings): Promise<Actio
 }
 
 export type QuestionInput = {
-  kind: 'single' | 'multi' | 'truefalse'; prompt: string; options: string[]; correct: number[]; marks: number;
+  kind: 'single' | 'multi' | 'truefalse' | 'short' | 'long'; prompt: string; options: string[]; correct: number[]; marks: number;
+  /** Written questions only: a guide for the marker, never shown to students. */
+  modelAnswer?: string;
   /** The other language (optional): same options in the same order. */
   promptTr?: string; optionsTr?: string[];
   style?: QuestionStyle;
@@ -112,9 +115,18 @@ const TF = { en: ['True', 'False'], ur: ['صحیح', 'غلط'] };
 
 function checkQuestion(q: QuestionInput) {
   const kind = q.kind;
-  if (!['single', 'multi', 'truefalse'].includes(kind)) return { error: 'Pick the question type.' } as const;
+  if (!['single', 'multi', 'truefalse', 'short', 'long'].includes(kind)) return { error: 'Pick the question type.' } as const;
   const prompt = String(q.prompt || '').trim();
   if (!prompt || prompt.length > 2000) return { error: 'Write the question (up to 2000 characters).' } as const;
+  if (isWritten(kind)) {
+    const marks = Math.round(Number(q.marks));
+    if (!Number.isFinite(marks) || marks < 1 || marks > 100) return { error: 'Marks must be 1 to 100.' } as const;
+    const modelAnswer = String(q.modelAnswer || '').trim();
+    if (modelAnswer.length > 5000) return { error: 'The model answer can be up to 5000 characters.' } as const;
+    const promptTr = String(q.promptTr || '').trim();
+    if (promptTr.length > 2000) return { error: 'The translated question can be up to 2000 characters.' } as const;
+    return { v: { kind, prompt, options: [] as string[], correct: [] as number[], marks, promptTr: promptTr || null, optionsTr: null, style: cleanStyle(q.style), modelAnswer: modelAnswer || null } } as const;
+  }
   const options = kind === 'truefalse' ? ['True', 'False'] : (q.options || []).map((o) => String(o || '').trim()).filter(Boolean);
   if (options.length < 2 || options.length > 8) return { error: 'Give 2 to 8 options.' } as const;
   if (options.some((o) => o.length > 500)) return { error: 'Each option can be up to 500 characters.' } as const;
@@ -132,7 +144,7 @@ function checkQuestion(q: QuestionInput) {
     if (optionsTr.length !== options.length || optionsTr.some((o) => !o || o.length > 500))
       return { error: 'Translate every option too (or clear the translation).' } as const;
   }
-  return { v: { kind, prompt, options, correct, marks, promptTr: promptTr || null, optionsTr, style: cleanStyle(q.style) } } as const;
+  return { v: { kind, prompt, options, correct, marks, promptTr: promptTr || null, optionsTr, style: cleanStyle(q.style), modelAnswer: null } } as const;
 }
 
 /** Questions are locked once anyone has started, so a mark already given cannot change under a student. */
@@ -150,16 +162,16 @@ export async function saveQuestion(examId: number, questionId: number | null, q:
   let id = questionId;
   if (questionId === null) {
     const row = await queryOne<{ id: string }>(
-      `INSERT INTO exam_questions (activity_id, kind, prompt, options, correct, marks, prompt_tr, options_tr, style, sort)
-       VALUES ($1, $2, $3, $4::text::jsonb, $5::text::jsonb, $6, $7, $8::text::jsonb, $9::text::jsonb, COALESCE((SELECT MAX(sort) + 1 FROM exam_questions WHERE activity_id = $1), 0)) RETURNING id`,
-      [examId, v.kind, v.prompt, JSON.stringify(v.options), JSON.stringify(v.correct), v.marks, v.promptTr, v.optionsTr ? JSON.stringify(v.optionsTr) : null, JSON.stringify(v.style)]
+      `INSERT INTO exam_questions (activity_id, kind, prompt, options, correct, marks, prompt_tr, options_tr, style, model_answer, sort)
+       VALUES ($1, $2, $3, $4::text::jsonb, $5::text::jsonb, $6, $7, $8::text::jsonb, $9::text::jsonb, $10, COALESCE((SELECT MAX(sort) + 1 FROM exam_questions WHERE activity_id = $1), 0)) RETURNING id`,
+      [examId, v.kind, v.prompt, JSON.stringify(v.options), JSON.stringify(v.correct), v.marks, v.promptTr, v.optionsTr ? JSON.stringify(v.optionsTr) : null, JSON.stringify(v.style), v.modelAnswer]
     );
     id = Number(row!.id);
   } else {
     const row = await queryOne(
-      `UPDATE exam_questions SET kind = $3, prompt = $4, options = $5::text::jsonb, correct = $6::text::jsonb, marks = $7, prompt_tr = $8, options_tr = $9::text::jsonb, style = $10::text::jsonb
+      `UPDATE exam_questions SET kind = $3, prompt = $4, options = $5::text::jsonb, correct = $6::text::jsonb, marks = $7, prompt_tr = $8, options_tr = $9::text::jsonb, style = $10::text::jsonb, model_answer = $11
         WHERE id = $1 AND activity_id = $2 AND NOT archived RETURNING id`,
-      [questionId, examId, v.kind, v.prompt, JSON.stringify(v.options), JSON.stringify(v.correct), v.marks, v.promptTr, v.optionsTr ? JSON.stringify(v.optionsTr) : null, JSON.stringify(v.style)]
+      [questionId, examId, v.kind, v.prompt, JSON.stringify(v.options), JSON.stringify(v.correct), v.marks, v.promptTr, v.optionsTr ? JSON.stringify(v.optionsTr) : null, JSON.stringify(v.style), v.modelAnswer]
     );
     if (!row) return { ok: false, error: 'Question not found.' };
   }
@@ -230,7 +242,7 @@ async function ownOpenAttempt(userId: number, attemptId: number) {
 }
 
 /** Saves one answer. Refused after the deadline (plus a few seconds for the network). */
-export async function saveAnswer(attemptId: number, questionId: number, picked: number[]): Promise<ActionResult> {
+export async function saveAnswer(attemptId: number, questionId: number, picked: number[] | string): Promise<ActionResult> {
   const user = await requireUser('student');
   {
     const v = await hit('examAnswer', user.id);
@@ -239,7 +251,12 @@ export async function saveAnswer(attemptId: number, questionId: number, picked: 
   const att = await ownOpenAttempt(user.id, attemptId);
   if (!att) return { ok: false, error: 'This attempt is closed.' };
   if (!att.question_ids.map(Number).includes(Number(questionId))) return { ok: false, error: 'Unknown question.' };
-  const clean = [...new Set((Array.isArray(picked) ? picked : []).map(Number))].filter((i) => Number.isInteger(i) && i >= 0 && i < 8).slice(0, 8);
+  // Written questions keep the typed text (up to their limit); the others keep option numbers only.
+  const qk = await queryOne<{ kind: string }>('SELECT kind FROM exam_questions WHERE id = $1 AND activity_id = $2', [questionId, att.activity_id]);
+  if (!qk) return { ok: false, error: 'Unknown question.' };
+  const clean = isWritten(qk.kind)
+    ? String(typeof picked === 'string' ? picked : '').replace(/\r\n/g, '\n').slice(0, WRITTEN_MAX[qk.kind as 'short' | 'long'])
+    : [...new Set((Array.isArray(picked) ? picked : []).map(Number))].filter((i) => Number.isInteger(i) && i >= 0 && i < 8).slice(0, 8);
   const row = await queryOne(
     `UPDATE exam_attempts SET answers = answers || jsonb_build_object($3::text, $4::text::jsonb)
       WHERE id = $1 AND user_id = $2 AND submitted_at IS NULL AND now() <= deadline + interval '15 seconds' RETURNING id`,
@@ -404,4 +421,21 @@ export async function translateMissing(examId: number): Promise<ActionResult & {
   refresh(await batchOfActivity(examId), examId);
   if (done < qs.length) return { ok: false, error: `Translated ${done} of ${qs.length}. Press again for the rest.` };
   return { ok: true, count: done };
+}
+
+/** Staff give marks to the written answers of one attempt. Trainers only for batches they teach. */
+export async function markWrittenAnswers(attemptId: number, marks: Record<string, number>): Promise<ActionResult> {
+  const staff = await requireUser('admin', 'trainer');
+  if (!Number.isInteger(attemptId) || attemptId <= 0) return { ok: false, error: 'Attempt not found.' };
+  const a = await queryOne<{ activity_id: string }>('SELECT activity_id FROM exam_attempts WHERE id = $1', [attemptId]);
+  const batch = a ? await batchOfActivity(Number(a.activity_id)) : null;
+  if (!batch || !(await staffCanSeeBatch(staff, batch))) return { ok: false, error: 'Attempt not found.' };
+  const r = await markAttempt(staff.id, attemptId, marks);
+  if (!r.ok) return { ok: false, error: r.error };
+  await audit(staff.id, 'mark', 'exam_attempt', attemptId, { exam: r.activityId, marks });
+  revalidatePath(`/admin/exams/${r.activityId}/marking`);
+  revalidatePath(`/learn/${batch}/exam/${r.activityId}`);
+  revalidatePath(`/admin/batches/${batch}/results`);
+  revalidatePath('/dashboard');
+  return { ok: true };
 }

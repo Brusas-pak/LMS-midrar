@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import Link from 'next/link';
 import { RichText, SIZE_CLASS, cleanStyle } from '@/components/RichText';
 import { notFound } from 'next/navigation';
-import { CheckCircle2, ChevronLeft, CircleX, CalendarDays, Clock, Lock } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, CircleX, CalendarDays, Clock, Clock3, Lock } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
 import { openableActivity } from '@/lib/access';
 import { attemptsOf, closeExpired, examWindow, formatExamTime, getExam, questionsOf } from '@/lib/exam';
@@ -88,20 +88,22 @@ async function Exam({ params }: PageProps<'/learn/[id]/exam/[aid]'>) {
             {done.map((a) => {
               const pct = a.total ? Math.round(((a.score ?? 0) / a.total) * 100) : 0;
               const passed = pct >= exam.pass_percent;
+              const waiting = a.needs_marking;
               return (
                 <li key={a.id} className="flex items-center gap-4 px-5 py-3">
-                  {passed ? <CheckCircle2 className="text-emerald-600" size={22} /> : <CircleX className="text-red-500" size={22} />}
+                  {waiting ? <Clock3 className="text-amber-600" size={22} /> : passed ? <CheckCircle2 className="text-emerald-600" size={22} /> : <CircleX className="text-red-500" size={22} />}
                   <div className="flex-1">
                     <p className="text-sm font-semibold">
-                      Attempt {a.attempt_no}: {a.score}/{a.total} ({pct}%)
+                      Attempt {a.attempt_no}: {waiting ? `${a.score} so far, out of ${a.total}` : `${a.score}/${a.total} (${pct}%)`}
                     </p>
+                    {waiting && <p className="text-xs text-amber-700">Your written answers are being marked by a teacher. The full score shows here when it is done.</p>}
                     <p className="text-xs text-muted">
                       Submitted {formatExamTime(a.submitted_at!)}
                       {a.auto_closed && ' · time ran out'}
                     </p>
                   </div>
-                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${passed ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'}`}>
-                    {passed ? 'Passed' : 'Not passed'}
+                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${waiting ? 'bg-amber-50 text-amber-700' : passed ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'}`}>
+                    {waiting ? 'Being marked' : passed ? 'Passed' : 'Not passed'}
                   </span>
                 </li>
               );
@@ -115,7 +117,10 @@ async function Exam({ params }: PageProps<'/learn/[id]/exam/[aid]'>) {
           <h2 className="mb-3 text-sm font-bold tracking-tight">Right answers</h2>
           <ol className="space-y-4">
             {questions.map((q, i) => {
-              const mine = last.answers[String(q.id)] ?? [];
+              const raw = last.answers[String(q.id)];
+              const mine = Array.isArray(raw) ? raw : [];
+              const written = q.kind === 'short' || q.kind === 'long';
+              const given = last.written?.[String(q.id)];
               return (
                 <li key={q.id} className="text-sm">
                   <p dir={cleanStyle(q.style).dir} className={`whitespace-pre-line font-medium ${SIZE_CLASS[cleanStyle(q.style).size]}`}>
@@ -125,6 +130,12 @@ async function Exam({ params }: PageProps<'/learn/[id]/exam/[aid]'>) {
                     <p dir="auto" className="whitespace-pre-line text-muted">
                       <RichText text={q.prompt_tr} />
                     </p>
+                  )}
+                  {written && (
+                    <div className="mt-1 space-y-1">
+                      <p className="whitespace-pre-line rounded-lg bg-paper/60 px-3 py-2" dir="auto">{typeof raw === 'string' && raw.trim() ? raw : 'No answer written.'}</p>
+                      <p className="text-xs text-muted">{typeof given === 'number' ? `Marks: ${given} of ${q.marks}` : last.needs_marking ? 'Not marked yet' : `Marks: 0 of ${q.marks}`}</p>
+                    </div>
                   )}
                   <ul className="mt-1 space-y-0.5">
                     {q.options.map((o, k) => (

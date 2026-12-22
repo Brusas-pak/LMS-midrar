@@ -6,7 +6,10 @@ import { useRouter } from 'next/navigation';
 import { Check, Clock } from 'lucide-react';
 import { saveAnswer, startAttempt, submitAttempt } from '@/app/actions/exams';
 
-type Q = { id: number; kind: 'single' | 'multi' | 'truefalse'; prompt: string; options: string[]; marks: number; promptTr: string | null; optionsTr: string[] | null; style: QuestionStyle };
+/** Read outside render, so the lint rule about clocks in render does not apply. */
+const nowMs = () => Date.now();
+
+type Q = { id: number; kind: 'single' | 'multi' | 'truefalse' | 'short' | 'long'; prompt: string; options: string[]; marks: number; promptTr: string | null; optionsTr: string[] | null; style: QuestionStyle };
 
 export function StartButton({ examId, label }: { examId: number; label: string }) {
   const router = useRouter();
@@ -41,30 +44,70 @@ export function StartButton({ examId, label }: { examId: number; label: string }
 export function ExamRunner({
   attemptId, deadline, serverNow, questions, saved,
 }: {
-  attemptId: number; deadline: number; serverNow: number; questions: Q[]; saved: Record<string, number[]>;
+  attemptId: number; deadline: number; serverNow: number; questions: Q[]; saved: Record<string, number[] | string>;
 }) {
   const router = useRouter();
   const offset = useRef(0);
-  const [answers, setAnswers] = useState<Record<string, number[]>>(saved);
+  const [answers, setAnswers] = useState<Record<string, number[] | string>>(saved);
+  const timers = useRef<Record<number, ReturnType<typeof setTimeout>>>({});
+  const typed = useRef<Record<number, string>>({}); // last text typed in each written answer
   const [left, setLeft] = useState(() => Math.max(0, deadline - serverNow));
   const [status, setStatus] = useState<Record<number, 'saving' | 'saved' | 'error'>>({});
   const [msg, setMsg] = useState('');
   const [submitting, start] = useTransition();
   const finished = useRef(false);
 
+  /** Saves one answer on the server; the server keeps only what arrives before the deadline. */
+  const send = (qid: number, value: number[] | string) => {
+    setStatus((s) => ({ ...s, [qid]: 'saving' }));
+    return saveAnswer(attemptId, qid, value).then((r) => {
+      setStatus((s) => ({ ...s, [qid]: r.ok ? 'saved' : 'error' }));
+      if (!r.ok) {
+        setMsg(r.error);
+        if (/Time is up|closed/.test(r.error)) {
+          finished.current = true;
+          router.refresh();
+        }
+      }
+    });
+  };
+
+  /** Written answers: saved 1.5 s after typing stops, and at once when leaving the box or submitting. */
+  const flushText = async () => {
+    const ids = Object.keys(timers.current).map(Number);
+    for (const id of ids) {
+      clearTimeout(timers.current[id]);
+      delete timers.current[id];
+      const v = typed.current[id];
+      if (typeof v === 'string') await send(id, v);
+    }
+  };
+  const type = (q: Q, text: string) => {
+    if (finished.current) return;
+    typed.current[q.id] = text;
+    setAnswers((a) => ({ ...a, [q.id]: text }));
+    setStatus((s) => ({ ...s, [q.id]: 'saving' }));
+    clearTimeout(timers.current[q.id]);
+    timers.current[q.id] = setTimeout(() => {
+      delete timers.current[q.id];
+      send(q.id, text);
+    }, 1500);
+  };
+
   const finish = () => {
     if (finished.current) return;
     finished.current = true;
     start(async () => {
+      await flushText();
       await submitAttempt(attemptId);
       router.refresh();
     });
   };
 
   useEffect(() => {
-    offset.current = serverNow - Date.now();
+    offset.current = serverNow - nowMs();
     const t = setInterval(() => {
-      const ms = Math.max(0, deadline - (Date.now() + offset.current));
+      const ms = Math.max(0, deadline - (nowMs() + offset.current));
       setLeft(ms);
       if (ms === 0) {
         clearInterval(t);
@@ -77,23 +120,17 @@ export function ExamRunner({
 
   const pick = (q: Q, i: number) => {
     if (finished.current) return;
-    const cur = answers[q.id] ?? [];
+    const v = answers[q.id];
+    const cur = Array.isArray(v) ? v : [];
     const next = q.kind === 'multi' ? (cur.includes(i) ? cur.filter((x) => x !== i) : [...cur, i]) : [i];
     setAnswers((a) => ({ ...a, [q.id]: next }));
-    setStatus((s) => ({ ...s, [q.id]: 'saving' }));
-    saveAnswer(attemptId, q.id, next).then((r) => {
-      setStatus((s) => ({ ...s, [q.id]: r.ok ? 'saved' : 'error' }));
-      if (!r.ok) {
-        setMsg(r.error);
-        if (/Time is up|closed/.test(r.error)) {
-          finished.current = true;
-          router.refresh();
-        }
-      }
-    });
+    send(q.id, next);
   };
 
-  const answered = questions.filter((q) => (answers[q.id] ?? []).length > 0).length;
+  const answered = questions.filter((q) => {
+    const v = answers[q.id];
+    return typeof v === 'string' ? v.trim().length > 0 : (v ?? []).length > 0;
+  }).length;
   const mm = Math.floor(left / 60000);
   const ss = Math.floor((left % 60000) / 1000);
   const low = left < 60_000;
@@ -112,7 +149,10 @@ export function ExamRunner({
 
       <ol className="space-y-4">
         {questions.map((q, n) => {
-          const mine = answers[q.id] ?? [];
+          const raw = answers[q.id];
+          const mine = Array.isArray(raw) ? raw : [];
+          const text = typeof raw === 'string' ? raw : '';
+          const isText = q.kind === 'short' || q.kind === 'long';
           return (
             <li key={q.id} className="card p-5">
               <div className="flex items-start justify-between gap-3">
@@ -131,7 +171,22 @@ export function ExamRunner({
                 </span>
               </div>
               {q.kind === 'multi' && <p className="mt-1 text-xs text-muted">Pick every right option.</p>}
-              <ul className="mt-3 space-y-2">
+              {isText && (
+                <>
+                  <textarea
+                    dir="auto"
+                    aria-label={`Answer to question ${n + 1}`}
+                    className={`input mt-3 ${q.kind === 'long' ? 'min-h-48' : 'min-h-20'}`}
+                    maxLength={q.kind === 'long' ? 8000 : 1000}
+                    placeholder="Write your answer here (Urdu or English)"
+                    value={text}
+                    onChange={(e) => type(q, e.target.value)}
+                    onBlur={() => { if (timers.current[q.id]) flushText(); }}
+                  />
+                  <p className="mt-1 text-[11px] text-muted">{text.length} / {q.kind === 'long' ? 8000 : 1000} · a teacher marks this answer after you submit</p>
+                </>
+              )}
+              <ul className={isText ? 'hidden' : 'mt-3 space-y-2'}>
                 {q.options.map((o, i) => {
                   const on = mine.includes(i);
                   return (

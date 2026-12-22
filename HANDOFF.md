@@ -190,6 +190,8 @@ Then run `npm install`.
 
 38. **2026-12-22.** Flashcards (`src/lib/flashcards.ts`, tables `flashcards` and `flashcard_progress`, no-delete; cards are hidden, not deleted). A deck per subject: admins and the batch's trainers manage it at `/admin/batches/[id]/cards` (one card, or many as "question | answer" lines, edit, hide; "Flashcards" button on the batch page). Students study at `/learn/[id]/cards?subject=` (tap to flip, "Review again" comes back at the end of the round and in 10 minutes, "I know it" moves up a box: 1, 3, 7, 14, 30 days). Reminders: dashboard "N flashcards to review" and a deck card on the course page.
 
+39. **2026-12-22.** Written answers in exams. Two new question types, "Short answer" (up to 1000 characters) and "Long answer" (up to 8000), with an optional model answer that only staff see (`exam_questions.model_answer`). Students type in a box that saves itself 1.5 s after they stop and when they submit. On submit the options are marked at once; written answers wait (`exam_attempts.needs_marking`; a blank one gets 0 straight away). Staff mark at `/admin/exams/[id]/marking` (button "Mark written answers · N waiting" on the exam page; trainers only for batches they teach; whole numbers 0 to the question's marks, checked on the server; `written` keeps the marks per question; audited as `mark`). Until marked the student sees "Being marked" and the batch result leaves that attempt out. Reminder: dashboard "Your written answers are marked" for 7 days.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

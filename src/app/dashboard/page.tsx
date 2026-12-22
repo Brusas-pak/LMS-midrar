@@ -13,7 +13,7 @@ import { BatchCover } from '@/components/BatchCover';
 import { query } from '@/lib/db';
 import { classStatus, formatClassTime } from '@/lib/live';
 import { MoreTime } from './MoreTime';
-import { examsToTake, lorNotes, newResults, pkTime } from '@/lib/studentNotes';
+import { examsToTake, lorNotes, markedExams, newResults, pkTime } from '@/lib/studentNotes';
 import { cardsToReview } from '@/lib/flashcards';
 
 export const metadata = { title: 'My Courses' };
@@ -116,6 +116,7 @@ async function Courses() {
   });
   const exams = await examsToTake(user.id, openIds);
   const results = await newResults(user.id);
+  const marked = await markedExams(user.id);
   const lor = await lorNotes(user.id);
   const decks = await cardsToReview(user.id, openIds);
   const notes: Note[] = [
@@ -125,6 +126,7 @@ async function Courses() {
       text: `${e.title} · ${e.subject}`, href: `/learn/${e.batchId}/exam/${e.id}`, cta: e.open ? 'Start the exam' : 'See details',
     })),
     ...decks.map((d): Note => ({ key: `f${d.subjectId}`, icon: 'cards', title: `${d.count} flashcard${d.count === 1 ? '' : 's'} to review`, text: d.subject, href: `/learn/${d.batchId}/cards?subject=${d.subjectId}`, cta: 'Study now' })),
+    ...marked.map((m): Note => ({ key: `m${m.activity_id}`, icon: 'exam', title: 'Your written answers are marked', text: `${m.title} · ${m.score}/${m.total}`, href: `/learn/${m.batch_id}/exam/${m.activity_id}`, cta: 'See your marks' })),
     ...results.map((r): Note => ({ key: `r${r.batch_id}`, icon: 'result', title: 'Your result is out', text: `${r.course} · ${r.batch}`, href: `/learn/${r.batch_id}/result`, cta: 'See your result card' })),
     ...certs.map((c): Note => ({ key: `c${c.id}`, icon: 'cert', title: 'Your certificate is ready', text: c.title, href: '/dashboard/certificates', cta: 'Get your certificate' })),
     ...posted.map((r): Note => ({ key: `p${r.id}`, icon: 'cert', title: 'Printed copy posted', text: r.title, href: '/dashboard/certificates', cta: 'See the tracking number' })),

@@ -28,6 +28,20 @@ export async function examsToTake(userId: number, batchIds: number[]): Promise<E
   }));
 }
 
+/** Exams whose written answers a teacher marked in the last 7 days (latest attempt per exam). */
+export async function markedExams(userId: number) {
+  return query<{ activity_id: string; title: string; batch_id: string; score: number; total: number }>(
+    `SELECT DISTINCT ON (t.activity_id) t.activity_id, a.title, s.batch_id, t.score, t.total
+       FROM exam_attempts t
+       JOIN activities a ON a.id = t.activity_id AND NOT a.archived
+       JOIN sections x ON x.id = a.section_id
+       JOIN subjects s ON s.id = x.subject_id
+      WHERE t.user_id = $1 AND NOT t.needs_marking AND t.marked_at > now() - interval '7 days'
+      ORDER BY t.activity_id, t.marked_at DESC LIMIT 5`,
+    [userId]
+  );
+}
+
 /** Results released in the last 30 days for batches this student is enrolled in. */
 export async function newResults(userId: number) {
   return query<{ batch_id: string; batch: string; course: string }>(

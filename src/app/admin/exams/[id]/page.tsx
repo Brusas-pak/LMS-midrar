@@ -5,7 +5,7 @@ import { ChevronLeft } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
 import { staffCanSeeBatch } from '@/lib/access';
 import { query, queryOne } from '@/lib/db';
-import { examWindow, formatExamTime, getExam, questionsOf, toPkInput } from '@/lib/exam';
+import { examWindow, formatExamTime, getExam, isWritten, questionsOf, toPkInput } from '@/lib/exam';
 import { ExamEditor } from './ExamEditor';
 import { translateConfigured } from '@/lib/translate';
 import { cleanStyle } from '@/components/RichText';
@@ -32,6 +32,8 @@ async function Content({ params }: PageProps<'/admin/exams/[id]'>) {
     [id]
   );
   const win = examWindow(exam);
+  const hasWritten = questions.some((q) => isWritten(q.kind));
+  const toMark = hasWritten ? Number((await queryOne<{ n: string }>('SELECT count(*) AS n FROM exam_attempts WHERE activity_id = $1 AND needs_marking', [id]))?.n ?? 0) : 0;
 
   return (
     <>
@@ -44,6 +46,11 @@ async function Content({ params }: PageProps<'/admin/exams/[id]'>) {
           {win === 'open' ? 'Open now' : win === 'before' ? `Opens ${formatExamTime(exam.opens_at)}` : 'Closed'}
         </span>
         {!item.visible && <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">Hidden from students</span>}
+        {hasWritten && (
+          <Link href={`/admin/exams/${id}/marking`} className={`ms-auto ${toMark ? 'btn-primary' : 'btn-ghost'} py-1.5 text-sm`}>
+            Mark written answers{toMark ? ` · ${toMark} waiting` : ''}
+          </Link>
+        )}
       </div>
       <ExamEditor
         examId={id}
@@ -59,7 +66,7 @@ async function Content({ params }: PageProps<'/admin/exams/[id]'>) {
           shuffle: exam.shuffle,
         }}
         translateReady={translateConfigured()}
-        questions={questions.map((q) => ({ id: Number(q.id), kind: q.kind, prompt: q.prompt, options: q.options, correct: q.correct, marks: q.marks, promptTr: q.prompt_tr ?? '', optionsTr: q.options_tr ?? [], style: cleanStyle(q.style) }))}
+        questions={questions.map((q) => ({ id: Number(q.id), kind: q.kind, prompt: q.prompt, options: q.options, correct: q.correct, marks: q.marks, promptTr: q.prompt_tr ?? '', optionsTr: q.options_tr ?? [], style: cleanStyle(q.style), modelAnswer: q.model_answer ?? '' }))}
         results={results.map((r) => ({
           name: r.name,
           email: r.email,

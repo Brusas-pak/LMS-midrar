@@ -1031,6 +1031,19 @@ ALTER TABLE flashcard_progress ADD CONSTRAINT flashcard_progress_box_check CHECK
 CREATE INDEX IF NOT EXISTS flashcard_progress_due ON flashcard_progress (user_id, due_at);
 CREATE OR REPLACE TRIGGER flashcard_progress_no_delete BEFORE DELETE ON flashcard_progress FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 
+-- ── Written answers in exams ────────────────────────────────────────────────
+-- 'short' and 'long' questions: the student types the answer; staff give the marks later. options and correct
+-- stay empty arrays; model_answer is a guide for the marker and is never sent to students.
+ALTER TABLE exam_questions DROP CONSTRAINT IF EXISTS exam_questions_kind_check;
+ALTER TABLE exam_questions ADD CONSTRAINT exam_questions_kind_check CHECK (kind IN ('single', 'multi', 'truefalse', 'short', 'long'));
+ALTER TABLE exam_questions ADD COLUMN IF NOT EXISTS model_answer text;
+-- written: marks given per written question {"question id": marks}. needs_marking: some written answer has no mark yet.
+ALTER TABLE exam_attempts ADD COLUMN IF NOT EXISTS written       jsonb       NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE exam_attempts ADD COLUMN IF NOT EXISTS needs_marking boolean     NOT NULL DEFAULT false;
+ALTER TABLE exam_attempts ADD COLUMN IF NOT EXISTS marked_by     bigint      REFERENCES users(id);
+ALTER TABLE exam_attempts ADD COLUMN IF NOT EXISTS marked_at     timestamptz;
+CREATE INDEX IF NOT EXISTS exam_attempts_marking ON exam_attempts (activity_id) WHERE needs_marking;
+
 -- ── Supabase only: close its automatic public API ───────────────────────────
 -- Supabase publishes every table in "public" through a web API for the roles anon/authenticated.
 -- This app talks to Postgres directly and never uses that API, so those roles get no rights at all,
