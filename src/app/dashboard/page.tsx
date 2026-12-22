@@ -30,15 +30,15 @@ function BatchCard({ b, progress, index }: { b: MyBatch; progress?: Progress; in
       }`}
       style={{ animationDelay: `${120 + index * 70}ms` }}
     >
-      <div className="relative h-32 overflow-hidden">
+      <div className="relative h-36 overflow-hidden">
         <BatchCover id={b.id} title={b.course} coverKey={b.cover_key} className="h-full w-full transition duration-500 group-hover:scale-105" />
         {b.status === 'coming_soon' && (
           <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-semibold text-blue-700">Coming soon</span>
         )}
       </div>
-      <div className="flex flex-1 flex-col p-5">
+      <div className="flex flex-1 flex-col p-4">
         <p className="text-xs font-semibold text-muted">{b.course}</p>
-        <h2 className="mt-1 text-lg font-bold leading-snug tracking-tight">{b.title}</h2>
+        <h2 className="mt-0.5 font-bold leading-snug tracking-tight">{b.title}</h2>
         {open && progress && progress.total > 0 && (
           <div className="mt-4">
             <div className="mb-1 flex justify-between text-xs text-muted">
@@ -183,7 +183,7 @@ async function Courses() {
         </Link>
       ))}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_270px] lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0">
       <h2 className="mt-8 mb-3 text-sm font-bold tracking-tight">My courses</h2>
       {current.length === 0 ? (
@@ -193,7 +193,7 @@ async function Courses() {
           <p className="text-sm text-muted">The office will add you to your course.</p>
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-[repeat(auto-fill,16rem)]">
           {current.map((b, i) => (
             <BatchCard key={b.id} b={b} progress={progress.get(String(b.id))} index={i} />
           ))}
@@ -203,7 +203,7 @@ async function Courses() {
       {comingSoon.length > 0 && (
         <Slider title="Coming soon" subtitle="New batches you can join">
           {comingSoon.map((b) => (
-            <div key={b.id} className="card group w-72 shrink-0 snap-start overflow-hidden">
+            <div key={b.id} className="card group flex w-64 shrink-0 snap-start flex-col overflow-hidden">
               <div className="relative h-36 overflow-hidden">
                 <BatchCover id={b.id} title={b.course} coverKey={b.cover_key} className="h-full w-full transition duration-500 group-hover:scale-105" />
                 <span className="absolute left-3 top-3 flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-semibold text-brand-dark">
@@ -228,8 +228,8 @@ async function Courses() {
       {initiatives.length > 0 && (
         <Slider title="Our welfare initiatives" subtitle="Touching lives through meaningful projects">
           {initiatives.map((w) => (
-            <Link key={w.id} href={`/dashboard/initiatives/${w.id}`} className="card group w-72 shrink-0 snap-start overflow-hidden transition hover:-translate-y-0.5 hover:shadow-md">
-              <div className="relative h-40 overflow-hidden bg-paper">
+            <Link key={w.id} href={`/dashboard/initiatives/${w.id}`} className="card group flex w-64 shrink-0 snap-start flex-col overflow-hidden transition hover:-translate-y-0.5 hover:shadow-md">
+              <div className="relative h-36 overflow-hidden bg-paper">
                 {w.image_key ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={`/api/img/${w.image_key.replace(/^images\//, '')}`} alt="" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
@@ -254,7 +254,7 @@ async function Courses() {
       {expired.length > 0 && (
         <>
           <h2 className="mt-8 mb-3 text-sm font-bold tracking-tight text-muted">Expired</h2>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-[repeat(auto-fill,16rem)]">
             {expired.map((b, i) => (
               <BatchCard key={b.id} b={b} index={i} />
             ))}
@@ -308,7 +308,7 @@ function Group({ label, items, empty, kind }: { label: string; items: Ev[]; empt
 /** Docked reminders panel (as in the prototype): now, upcoming and recent classes in one place. */
 function Reminders({ live, upcoming, past }: { live: Ev[]; upcoming: Ev[]; past: Ev[] }) {
   return (
-    <aside className="rise h-fit lg:sticky lg:top-20" style={{ animationDelay: '150ms' }}>
+    <aside className="rise h-fit md:sticky md:top-20 md:mt-8" style={{ animationDelay: '150ms' }}>
       <div className="card overflow-hidden">
         <p className="flex items-center gap-2 border-b border-line px-4 py-3 text-sm font-bold tracking-tight">
           <CalendarDays size={16} className="text-brand" /> Reminders

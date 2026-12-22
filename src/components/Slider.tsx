@@ -41,6 +41,8 @@ export function Slider({ children, title, subtitle, auto = 6000 }: { children: R
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onTouchStart={() => setPaused(true)}
+      // On phones there is no mouse-leave: start moving again a little after the finger lifts.
+      onTouchEnd={() => setTimeout(() => setPaused(false), 8000)}
     >
       <div className="mb-3 flex items-end justify-between gap-3">
         <div>
@@ -61,7 +63,7 @@ export function Slider({ children, title, subtitle, auto = 6000 }: { children: R
       <div
         ref={track}
         onScroll={onScroll}
-        className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:px-0"
+        className="-mx-4 flex snap-x snap-mandatory items-stretch gap-4 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:px-0"
       >
         {children}
       </div>

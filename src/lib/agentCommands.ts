@@ -185,19 +185,19 @@ export function pickClasses(c: Command, list: ClassItem[], today: string, replie
   let pool = list;
   if (replied) {
     pool = list.filter((x) => replied.includes(x.id));
-    if (!pool.length) return { ok: false, error: 'The class in that message is already over, removed, or not found.' };
+    if (!pool.length) return { ok: false, error: 'Us message wali class khatam ho chuki hai, hata di gayi hai, ya mili nahi.' };
   }
   const filtered = c.targetDay !== null || c.targetTime !== null || c.batchNo !== null;
   // Words that fit no class at all are just talk, not a filter.
   const names = c.names.filter((w) => pool.some((x) => nameHit(w, x.text)));
   // A name was said but fits nothing: never fall back to some other class.
   if (c.names.length && !names.length)
-    return { ok: false, error: `I found no upcoming class for “${c.names.join(' ')}”. Send *aaj* to see today\u2019s classes, or reply to my message about that class.` };
+    return { ok: false, error: `“${c.names.join(' ')}” ki koi aane wali class nahi mili. Aaj ki classes dekhne ke liye *aaj* bhejen, ya us class wale mere message par reply karen.` };
   if (!replied && !filtered && !names.length) {
     if (c.pointsBack && recent.length) pool = list.filter((x) => recent.includes(x.id));
     else if (pool.length !== 1)
-      return { ok: false, error: 'Which class? Reply to my message about that class, or name it, e.g. *Hadith ki 8 baje wali class cancel*. Send *aaj* to see today\u2019s classes.' };
-    if (!pool.length) return { ok: false, error: 'That class is already over or removed.' };
+      return { ok: false, error: 'Kaun si class? Us class wale mere message par reply karen, ya naam likhen, maslan *Hadith ki 8 baje wali class cancel*. Aaj ki classes ke liye *aaj* bhejen.' };
+    if (!pool.length) return { ok: false, error: 'Woh class khatam ho chuki hai ya hata di gayi hai.' };
   }
   const hits = pool.filter((x) => {
     if (c.targetDay !== null && x.when.slice(0, 10) !== addDays(today, c.targetDay)) return false;
@@ -205,7 +205,7 @@ export function pickClasses(c: Command, list: ClassItem[], today: string, replie
     if (c.batchNo !== null && !new RegExp(`#\\s*0*${c.batchNo}\\b`).test(x.text)) return false;
     return names.every((w) => nameHit(w, x.text));
   });
-  if (!hits.length) return { ok: false, error: 'I found no upcoming class like that. Send *aaj* to see today\u2019s classes.' };
+  if (!hits.length) return { ok: false, error: 'Aisi koi aane wali class nahi mili. Aaj ki classes ke liye *aaj* bhejen.' };
   return { ok: true, hits, unsure: hits.length > 1 && !c.all };
 }
 

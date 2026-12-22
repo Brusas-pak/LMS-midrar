@@ -75,8 +75,8 @@ export async function changeLive(adminId: number, activityId: number, title: str
   const dur = Math.round(Number(durationMin));
   if (!Number.isFinite(dur) || dur < 10 || dur > 600) return { ok: false, error: 'Length must be 10 to 600 minutes.' };
 
-  const row = await queryOne<{ batch_id: string; zoom_meeting_id: string; zoom_account_id: string | null; cloud_recording: boolean; start_at: Date | string; lead_min: number }>(
-    `SELECT s.batch_id, l.zoom_meeting_id, l.zoom_account_id, l.cloud_recording, l.start_at, l.lead_min
+  const row = await queryOne<{ batch_id: string; zoom_meeting_id: string; zoom_account_id: string | null; cloud_recording: boolean; start_at: Date | string; lead_min: number; duration_min: number }>(
+    `SELECT s.batch_id, l.zoom_meeting_id, l.zoom_account_id, l.cloud_recording, l.start_at, l.lead_min, l.duration_min
        FROM activities a JOIN live_classes l ON l.activity_id = a.id
        JOIN sections x ON x.id = a.section_id JOIN subjects s ON s.id = x.subject_id
       WHERE a.id = $1 AND a.kind = 'live' AND NOT a.archived AND NOT l.zoom_deleted`,
@@ -85,6 +85,12 @@ export async function changeLive(adminId: number, activityId: number, title: str
   if (!row) return { ok: false, error: 'Class not found.' };
   const moved = new Date(row.start_at).getTime() !== start.getTime();
   if (moved && start.getTime() < Date.now() - 10 * 60_000) return { ok: false, error: 'That time has already passed.' };
+  // A class whose join is already open (students may be in it) keeps its start time: moving it would close Join
+  // for students still coming and hide the LIVE mark while the class runs in Zoom. Title and length can still change.
+  const oldStart = new Date(row.start_at).getTime();
+  const oldLead = Number(row.lead_min ?? 15);
+  if (moved && Date.now() >= oldStart - oldLead * 60_000 && Date.now() <= oldStart + Number(row.duration_min) * 60_000)
+    return { ok: false, error: 'This class is open now and students may be in it, so its time cannot move. You can still change its title or make it longer. To hold it at another time, add a new class.' };
 
   const account = row.zoom_account_id === null ? null : Number(row.zoom_account_id);
   const lead = Number(row.lead_min ?? 15);

@@ -69,29 +69,58 @@ const hourPk = () => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/K
 
 const HELP = [
   'Al Midrar LMS assistant',
-  '• Paste the office schedule message: I show what I will do, you reply *yes*.',
-  '• *yes* / *theek hai* — do it   • *no* / *rehne do* — drop it   • *skip 2,3* / *2 hata do* — leave out lines',
-  '• Zoom per class in your words: *Sem 2 ki dono classes Zoom 2 se, baqi main Zoom se* / *line 3 zoom 2 se*',
-  '• Change a class in your words, or reply to my message about it: *Hadith ki 8 baje wali class cancel* / *ye wala link delete kar do* / *Tafseer ka time saade 8 kar do* / *aaj wali class 30 min late kar do*',
-  '• *today* / *aaj* — today\u2019s classes',
+  '• Office ka schedule wala message yahan paste karen: main bataunga kya karunga, aap *yes* likhen.',
+  '• *yes* / *theek hai* — kar do   • *no* / *rehne do* — chhor do   • *skip 2,3* / *2 hata do* — yeh lines chhor do',
+  '• Har class ka Zoom apne alfaaz mein: *Sem 2 ki dono classes Zoom 2 se, baqi main Zoom se* / *line 3 zoom 2 se*',
+  '• Class badalni ho to apne alfaaz mein likhen, ya us class wale mere message par reply karen: *Hadith ki 8 baje wali class cancel* / *ye wala link delete kar do* / *Tafseer ka time saade 8 kar do* / *aaj wali class 30 min late kar do*',
+  '• *today* / *aaj* — aaj ki classes',
 ].join('\n');
 
-const LABEL: Record<PlanRow['action'], string> = { create: 'New class', update: 'Change time', cancel: 'Cancel class', notice: 'Notice only' };
+const LABEL: Record<PlanRow['action'], string> = { create: 'Nayi class', update: 'Time badlo', cancel: 'Class cancel', notice: 'Sirf notice' };
 
 function describe(rows: PlanRow[], accounts: Option[] = []) {
   return rows
     .map((r, i) => {
       const zoom = r.action === 'create' ? ` · Zoom: ${accounts.find((a) => a.id === r.account)?.label ?? 'Main'}` : '';
       const when = r.when ? ` · ${r.when.slice(8, 10)}/${r.when.slice(5, 7)} ${pkTime(new Date(`${r.when}:00+05:00`))}` : '';
-      const off = r.on ? '' : ' (left out)';
-      const was = r.action === 'update' && r.existingLabel ? ` (was ${r.existingLabel})` : '';
-      const why = r.note && (!r.on || !r.batchId || (!r.subjectId && r.action === 'create')) ? `\n   ⚠ ${r.note}` : '';
-      return `${i + 1}. ${LABEL[r.action]}: ${r.batchLabel || r.heading} · ${r.topic}${when}${was}${zoom}${r.notify ? ' · students reminded' : ''}${off}${why}`;
+      const off = r.on ? '' : ' (chhor di)';
+      const was = r.action === 'update' && r.existingLabel ? ` (pehle ${r.existingLabel})` : '';
+      const why = r.note && (!r.on || !r.batchId || (!r.subjectId && r.action === 'create')) ? `\n   ⚠ ${roman(r.note)}` : '';
+      return `${i + 1}. ${LABEL[r.action]}: ${r.batchLabel || r.heading} · ${r.topic}${when}${was}${zoom}${r.notify ? ' · students ko reminder' : ''}${off}${why}`;
     })
     .join('\n');
 }
 
 type Reply = string | { text: string; about: number[] } | null;
+
+/** The LMS keeps its own messages in English; over WhatsApp the assistant answers in Roman Urdu. */
+const RU: [RegExp, string][] = [
+  [/^Zoom class made\./, 'Zoom class ban gayi.'],
+  [/^Time changed, in Zoom too\./, 'Time badal gaya, Zoom mein bhi.'],
+  [/^Class removed, in Zoom too\./, 'Class hata di, Zoom se bhi.'],
+  [/Students reminded\./, 'Students ko reminder chala gaya.'],
+  [/^Not done\./, 'Nahi hua.'],
+  [/^Already made: nothing to do\./, 'Pehle se bani hui hai: kuch karne ko nahi.'],
+  [/^Revised timetable: the class moves to the new time\./, 'Naya timetable: class naye time par chali jayegi.'],
+  [/^This session already has a class: its time is changed\./, 'Is session ki class pehle se hai: us ka time badla jayega.'],
+  [/^Batch not found: pick it\./, 'Batch nahi mila.'],
+  [/^Subject not found: pick it\./, 'Subject nahi mila.'],
+  [/^Date or time missing: set it\./, 'Date ya time nahi likha.'],
+  [/^No schedule found in this text\. Paste the office message as it is\./, 'Is message mein koi schedule nahi mila. Office ka message jaisa hai waisa paste karen.'],
+  [/^Too many rows\./, 'Bahut zyada lines hain.'],
+  [/^That time has already passed\./, 'Yeh time guzar chuka hai.'],
+  [/^This class is open now and students may be in it.*/, 'Yeh class abhi khuli hai aur students shayad us mein hain, is liye is ka time nahi badal sakta. Naam badal sakte hain ya class lambi kar sakte hain. Kisi aur time chahiye to nayi class banayen.'],
+  [/^Class not found\./, 'Class nahi mili.'],
+  [/^Zoom did not accept the change\. Try again in a minute\./, 'Zoom ne badlao qubool nahi kiya. Ek minute baad dobara koshish karen.'],
+  [/^I do not know “(.*?)”\. Zoom accounts: (.*)$/gm, 'Mujhe “$1” ka pata nahi. Zoom accounts: $2'],
+  [/^Not sure which class you mean by “(.*?)”\. Use the line number, e\.g\. “line 2 zoom 2 se”\./gm, '“$1” se kaun si class murad hai, samajh nahi aaya. Line number likhen, maslan “line 2 zoom 2 se”.'],
+  [/^Line ([\d, ]+) → /gm, 'Line $1 → '],
+];
+function roman(t: string | undefined | null): string {
+  let s = String(t ?? '');
+  for (const [re, to] of RU) s = s.replace(re, to);
+  return s;
+}
 
 /** Upcoming live classes (and those that started in the last 3 hours) that an order can be about. */
 async function upcoming() {
@@ -128,7 +157,7 @@ async function command(s: State, c: Command, replied: number[] | null, src: stri
     const x = list.find((y) => Number(y.id) === h.id)!;
     const label = `${x.course} · ${x.batch}`;
     const when = c.verb === 'move' ? newWhen(c, x.when, today()) : x.when;
-    if (!when) return c.newTime || c.shiftMin || c.newDay !== null ? 'That is the same time it already has.' : 'Say the new time, e.g. *9 baje kar do* or *30 min late kar do*.';
+    if (!when) return c.newTime || c.shiftMin || c.newDay !== null ? 'Class ka time pehle se yahi hai.' : 'Naya time batayen, maslan *9 baje kar do* ya *30 min late kar do*.';
     rows.push({
       key: `c${h.id}`,
       action: c.verb === 'move' ? 'update' : 'cancel',
@@ -157,16 +186,16 @@ async function command(s: State, c: Command, replied: number[] | null, src: stri
   const ids = pick.hits.map((h) => h.id);
   if (pick.unsure) {
     return {
-      text: `I found ${rows.length} classes:\n${describe(rows)}\n\nWhich one? Reply *sirf 1*, *1 aur 2*, or *dono* / *sab*. *no* to drop.`,
+      text: `${rows.length} classes milin:\n${describe(rows)}\n\nKaun si? *sirf 1*, *1 aur 2*, ya *dono* / *sab* likhen. Chhorna ho to *no*.`,
       about: ids,
     };
   }
-  return { text: `I will do this:\n${describe(rows)}\n\nReply *yes* to do it, *no* to drop.${c.notify ? ' Say *students ko mat batao* to skip the reminder.' : ''}`, about: ids };
+  return { text: `Main yeh karunga:\n${describe(rows)}\n\nKarna ho to *yes*, chhorna ho to *no*.${c.notify ? ' Students ko reminder na bhejna ho to *students ko mat batao* likhen.' : ''}`, about: ids };
 }
 
 async function handle(s: State, m: Inbound): Promise<Reply> {
   const text = (m.text?.body ?? '').trim().slice(0, 40_000);
-  if (m.type !== 'text' || !text) return s.owner === m.from ? 'Send text only, please.' : null;
+  if (m.type !== 'text' || !text) return s.owner === m.from ? 'Sirf likh kar bhejen (text).' : null;
 
   // Not linked yet: only the one-time code is accepted.
   if (!s.owner || s.owner !== m.from) {
@@ -175,9 +204,9 @@ async function handle(s: State, m: Inbound): Promise<Reply> {
     if (code && s.linkHash && s.linkUntil && Date.now() < s.linkUntil && crypto.timingSafeEqual(Buffer.from(sha(code)), Buffer.from(s.linkHash))) {
       Object.assign(s, { owner: m.from, adminId: s.linkBy, linkHash: null, linkUntil: null });
       await audit(s.adminId, 'update', 'setting', null, { whatsapp: 'linked' });
-      return `Linked. ✅\n\n${HELP}`;
+      return `Jud gaya. ✅\n\n${HELP}`;
     }
-    return 'Not linked. Open the LMS > System settings > WhatsApp assistant, make a link code and send it here.';
+    return 'Abhi juda nahi. LMS mein System settings > WhatsApp assistant kholen, "Connect my WhatsApp" dabayen aur jo code mile woh yahan bhejen.';
   }
 
   const word = text.toLowerCase().replace(/[.!]+$/, '');
@@ -190,7 +219,7 @@ async function handle(s: State, m: Inbound): Promise<Reply> {
   if (quoted && short) {
     const c = parseCommand(text);
     if (c) {
-      if (!replied) return 'I do not know which class that message is about. Name the class, e.g. *Hadith ki 8 baje wali class cancel*.';
+      if (!replied) return 'Mujhe nahi pata woh message kis class ka hai. Class ka naam likhen, maslan *Hadith ki 8 baje wali class cancel*.';
       return command(s, c, replied, m.id);
     }
   }
@@ -199,19 +228,19 @@ async function handle(s: State, m: Inbound): Promise<Reply> {
   if (TODAY.test(word)) {
     const list = await todaysClasses();
     return list.length
-      ? { text: `Today\u2019s classes:\n${list.map((c) => `• ${pkTime(c.start_at)} · ${c.subject} · ${c.course} · ${c.batch}`).join('\n')}\n\nReply to this with e.g. *Hadith wali cancel* or *8 baje wali 9 baje kar do*.`, about: list.map((c) => Number(c.id)) }
-      : 'No class today yet.';
+      ? { text: `Aaj ki classes:\n${list.map((c) => `• ${pkTime(c.start_at)} · ${c.subject} · ${c.course} · ${c.batch}`).join('\n')}\n\nBadalna ho to isi par reply karen, maslan *Hadith wali cancel* ya *8 baje wali 9 baje kar do*.`, about: list.map((c) => Number(c.id)) }
+      : 'Aaj abhi koi class nahi bani.';
   }
   if (NO.test(word)) {
     const had = !!s.pending;
     s.pending = null;
-    return had ? 'Dropped. Nothing was changed.' : 'Nothing is waiting.';
+    return had ? 'Chhor diya. Kuch nahi badla.' : 'Abhi kuch baqi nahi.';
   }
   const skip = skipNumbers(word);
   if (skip) {
-    if (!s.pending) return 'Nothing is waiting.';
+    if (!s.pending) return 'Abhi kuch baqi nahi.';
     for (const n of skip) if (s.pending.rows[n - 1]) s.pending.rows[n - 1].on = false;
-    return `${describe(s.pending.rows, s.pending.accounts)}\n\nReply *yes* to do the rest, *no* to drop.`;
+    return `${describe(s.pending.rows, s.pending.accounts)}\n\nBaqi karna ho to *yes*, chhorna ho to *no*.`;
   }
   if (s.pending?.choose) {
     const all = /^(dono|donon|sab|saari|sari|all|both|dono classes|sab classes)$/.test(word);
@@ -220,30 +249,30 @@ async function handle(s: State, m: Inbound): Promise<Reply> {
       s.pending.rows.forEach((r, i) => (r.on = nums.includes(i + 1)));
       s.pending.choose = false;
       s.pending.at = Date.now();
-      return `${describe(s.pending.rows)}\n\nReply *yes* to do it, *no* to drop.`;
+      return `${describe(s.pending.rows)}\n\nKarna ho to *yes*, chhorna ho to *no*.`;
     }
   }
   if (s.pending && /\b(students?|bachon|bachchon|talaba)\s+(?:ko\s+)?(?:mat|na|nahi|nhi)\s+(?:batao|bataen|bataein|bhejo|batana)\b|^(no reminder|without reminder|reminder mat bhejo)$/.test(word)) {
     for (const r of s.pending.rows) r.notify = false;
-    return `${describe(s.pending.rows, s.pending.accounts)}\n\nNo reminder for students. Reply *yes* to do it, *no* to drop.`;
+    return `${describe(s.pending.rows, s.pending.accounts)}\n\nStudents ko reminder nahi jayega. Karna ho to *yes*, chhorna ho to *no*.`;
   }
   if (YES.test(word)) {
-    if (!s.pending) return 'Nothing is waiting. Paste a schedule first.';
-    if (s.pending.choose) return 'First say which class: *sirf 1*, *1 aur 2*, or *dono*.';
-    if (!s.adminId) return 'Link again from System settings.';
+    if (!s.pending) return 'Abhi kuch baqi nahi. Pehle schedule paste karen.';
+    if (s.pending.choose) return 'Pehle batayen kaun si class: *sirf 1*, *1 aur 2*, ya *dono*.';
+    if (!s.adminId) return 'System settings se dobara joren.';
     const rows = s.pending.rows;
     const src = s.pending.src;
     s.pending = null;
     const res = await runPlan(s.adminId, rows, 'whatsapp');
-    if (!res.ok) return res.error;
-    if (!res.done.length) return 'Nothing to do.';
+    if (!res.ok) return roman(res.error);
+    if (!res.done.length) return 'Karne ko kuch nahi.';
     const byKey = new Map(rows.map((r, i) => [r.key, i + 1]));
     // Say where each class went: batch, subject and time, so the office can find it in the LMS.
     const where = new Map(rows.map((r) => [r.key, [r.batchLabel || r.heading, r.topic, r.when ? r.when.replace('T', ' ') : ''].filter(Boolean).join(' · ')]));
     const about = res.done.filter((d) => d.ok && d.id).map((d) => d.id!);
     if (src && about.length) remember(s, src, about);
     return {
-      text: `${res.done.map((d) => `${d.ok ? '✅' : '❌'} ${byKey.get(d.key)}. ${d.text}\n   ${where.get(d.key) ?? ''}`).join('\n')}\n\nSee it in the LMS: Daily schedule, or the batch page. To change a class later, reply to this message, e.g. *time 9 kar do* or *delete kar do*.`,
+      text: `${res.done.map((d) => `${d.ok ? '✅' : '❌'} ${byKey.get(d.key)}. ${roman(d.text)}\n   ${where.get(d.key) ?? ''}`).join('\n')}\n\nLMS mein dekhen: Daily schedule, ya batch ka page. Baad mein class badalni ho to isi message par reply karen, maslan *time 9 kar do* ya *delete kar do*.`,
       about,
     };
   }
@@ -254,7 +283,7 @@ async function handle(s: State, m: Inbound): Promise<Reply> {
     if (w.understood) {
       s.pending.rows = w.rows;
       s.pending.at = Date.now();
-      return `${w.reply}\n\n${describe(w.rows, s.pending.accounts)}\n\nReply *yes* to do it, *no* to drop.`;
+      return `${roman(w.reply)}\n\n${describe(w.rows, s.pending.accounts)}\n\nKarna ho to *yes*, chhorna ho to *no*.`;
     }
   }
 
@@ -265,12 +294,12 @@ async function handle(s: State, m: Inbound): Promise<Reply> {
   }
 
   const plan = await buildPlan(text);
-  if (!plan.ok) return `${plan.error}\n\n${HELP}`;
+  if (!plan.ok) return `${roman(plan.error)}\n\n${HELP}`;
   // Over WhatsApp nothing can be picked from a list, so a line with a missing batch or subject is left out.
   for (const r of plan.rows) if (!r.batchId || (r.action === 'create' && (!r.subjectId || !r.when))) r.on = false;
   s.pending = { rows: plan.rows, at: Date.now(), accounts: plan.accounts, src: m.id };
   const warned = describe(plan.rows, plan.accounts).includes('⚠');
-  return `I read this:\n${describe(plan.rows, plan.accounts)}\n\nReply *yes* to do it, *skip 2* to leave a line out, *no* to drop. Choose Zoom in your words, e.g. *line 2 zoom 2 se*.${warned ? '\n⚠ = I could not find the batch, subject or time for that line: fix it in the LMS (Daily schedule) or skip it.' : ''}`;
+  return `Maine yeh parha:\n${describe(plan.rows, plan.accounts)}\n\nKarna ho to *yes*, koi line chhorni ho to *skip 2*, sab chhorna ho to *no*. Zoom apne alfaaz mein chunen, maslan *line 2 zoom 2 se*.${warned ? '\n⚠ = us line ka batch, subject ya time nahi mila: LMS (Daily schedule) mein theek karen ya skip karen.' : ''}`;
 }
 
 async function reminders(s: State): Promise<{ text: string; about: number[] }[]> {
@@ -280,8 +309,8 @@ async function reminders(s: State): Promise<{ text: string; about: number[] }[]>
     s.morningDay = today();
     out.push({
       text: list.length
-        ? `Good morning. Today\u2019s classes:\n${list.map((c) => `• ${pkTime(c.start_at)} · ${c.subject} · ${c.course}`).join('\n')}\n\nPaste the schedule here if anything is missing.`
-        : 'Good morning. No class is made for today yet: paste today\u2019s schedule here.',
+        ? `Subah bakhair. Aaj ki classes:\n${list.map((c) => `• ${pkTime(c.start_at)} · ${c.subject} · ${c.course}`).join('\n')}\n\nKoi class reh gayi ho to schedule yahan paste karen.`
+        : 'Subah bakhair. Aaj ki koi class abhi nahi bani: aaj ka schedule yahan paste karen.',
       about: list.map((c) => Number(c.id)),
     });
   }
@@ -290,7 +319,7 @@ async function reminders(s: State): Promise<{ text: string; about: number[] }[]>
     const mins = (new Date(c.start_at).getTime() - now) / 60_000;
     if (mins > 0 && mins <= 46 && !s.reminded.includes(Number(c.id))) {
       s.reminded.push(Number(c.id));
-      out.push({ text: `⏰ In ${Math.round(mins)} min: ${c.subject} · ${c.course} · ${c.batch} (${pkTime(c.start_at)})`, about: [Number(c.id)] });
+      out.push({ text: `⏰ ${Math.round(mins)} minute mein: ${c.subject} · ${c.course} · ${c.batch} (${pkTime(c.start_at)})`, about: [Number(c.id)] });
     }
   }
   s.reminded = s.reminded.slice(-200);
@@ -325,7 +354,7 @@ export async function agentTick(wait = 20) {
         reply = await handle(s, m);
       } catch (e) {
         console.error('whatsapp agent', e);
-        reply = 'Something went wrong. Nothing more was changed; try again or use the LMS.';
+        reply = 'Kuch gadbad ho gayi. Aur kuch nahi badla; dobara koshish karen ya LMS istemal karen.';
       }
       if (reply) {
         const text = typeof reply === 'string' ? reply : reply.text;
