@@ -4,7 +4,7 @@ import { LIVE_TODAY } from '@/lib/liveToday';
 import { Greeting } from '@/components/Greeting';
 import { Suspense } from 'react';
 import Link from 'next/link';
-import { CalendarDays, ChevronRight, HeartHandshake, Lock, PlayCircle, Sparkles, Star, Video } from 'lucide-react';
+import { Award, CalendarDays, ChevronRight, Clock, FileSignature, HeartHandshake, Lock, PlayCircle, Sparkles, Star, Video } from 'lucide-react';
 import { Slider } from '@/components/Slider';
 import { requireUser } from '@/lib/auth';
 import { myBatches, type MyBatch } from '@/lib/access';
@@ -12,6 +12,7 @@ import { StudentShell } from '@/components/StudentShell';
 import { BatchCover } from '@/components/BatchCover';
 import { query } from '@/lib/db';
 import { classStatus, formatClassTime } from '@/lib/live';
+import { MoreTime } from './MoreTime';
 
 export const metadata = { title: 'My Courses' };
 
@@ -19,6 +20,11 @@ const day = (d: string | Date | null) =>
   d ? new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
 
 type Progress = { done: number; total: number };
+
+/** A day in Pakistan time as YYYY-MM-DD, `days` from today. */
+function pkDay(days: number) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date(Date.now() + days * 86400000));
+}
 
 function BatchCard({ b, progress, index }: { b: MyBatch; progress?: Progress; index: number }) {
   const open = b.enrollment === 'open' && b.status === 'published';
@@ -69,6 +75,12 @@ function BatchCard({ b, progress, index }: { b: MyBatch; progress?: Progress; in
             </span>
           )}
         </div>
+        {b.enrollment === 'expired' && (
+          <div className="mt-3 border-t border-line pt-3">
+            <p className="mb-2 text-xs text-muted">This course has ended, so its lessons are closed.</p>
+            <MoreTime batchId={Number(b.id)} ask={b.ask} />
+          </div>
+        )}
       </div>
     </div>
   );
@@ -81,6 +93,34 @@ async function Courses() {
   const current = all.filter((b) => b.enrollment !== 'expired');
   const expired = all.filter((b) => b.enrollment === 'expired');
   const openIds = all.filter((b) => b.enrollment === 'open' && b.status === 'published').map((b) => Number(b.id));
+
+  // Notes for this student: a new certificate, a course ending (LoR), a course whose access ended.
+  const certs = await query<{ id: string; title: string }>(
+    `SELECT c.id, t.title FROM certificates c JOIN certificate_templates t ON t.id = c.template_id
+      WHERE c.user_id = $1 AND NOT c.revoked AND c.issued_on >= CURRENT_DATE - 30 ORDER BY c.id DESC LIMIT 3`,
+    [user.id]
+  );
+  const posted = await query<{ id: string; title: string }>(
+    `SELECT r.id, t.title FROM certificate_requests r JOIN certificates c ON c.id = r.certificate_id JOIN certificate_templates t ON t.id = c.template_id
+      WHERE r.user_id = $1 AND r.status = 'posted' AND r.updated_at > now() - interval '30 days' ORDER BY r.id DESC LIMIT 2`,
+    [user.id]
+  );
+  const today = pkDay(0);
+  const shift = pkDay;
+  // Ending within 2 weeks, or ended in the last 60 days (by the batch's end date or the student's access).
+  const ending = all.filter((b) => {
+    const end = b.end_date ?? (b.expires_at ? new Intl.DateTimeFormat('en-CA').format(new Date(b.expires_at)) : null);
+    return b.enrollment !== 'blocked' && end !== null && end >= shift(-60) && end <= shift(14);
+  });
+  const notes: Note[] = [
+    ...certs.map((c): Note => ({ key: `c${c.id}`, icon: 'cert', title: 'Your certificate is ready', text: c.title, href: '/dashboard/certificates', cta: 'Get your certificate' })),
+    ...posted.map((r): Note => ({ key: `p${r.id}`, icon: 'cert', title: 'Printed copy posted', text: r.title, href: '/dashboard/certificates', cta: 'See the tracking number' })),
+    ...expired.filter((b) => b.ask !== 'pending').map((b): Note => ({ key: `x${b.id}`, icon: 'time', title: 'Course access ended', text: `${b.course} · ${b.title}`, href: '#expired', cta: 'Ask for more time' })),
+    ...ending.slice(0, 2).map((b): Note => ({
+      key: `l${b.id}`, icon: 'lor', title: (b.end_date ?? '') >= today ? 'Your course is finishing' : 'Course finished',
+      text: `Need a Letter of Recommendation for ${b.course}? See how to apply.`, href: '/dashboard/lor', cta: 'How to get an LoR',
+    })),
+  ];
 
   // Live classes in open courses, today only (Pakistan time).
   const classes = openIds.length
@@ -253,7 +293,7 @@ async function Courses() {
 
       {expired.length > 0 && (
         <>
-          <h2 className="mt-8 mb-3 text-sm font-bold tracking-tight text-muted">Expired</h2>
+          <h2 id="expired" className="mt-8 mb-3 scroll-mt-24 text-sm font-bold tracking-tight text-muted">Expired</h2>
           <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),17rem))]">
             {expired.map((b, i) => (
               <BatchCard key={b.id} b={b} index={i} />
@@ -262,7 +302,7 @@ async function Courses() {
         </>
       )}
         </div>
-        <Reminders live={liveNow} upcoming={upcoming} past={past} />
+        <Reminders live={liveNow} upcoming={upcoming} past={past} notes={notes} />
       </div>
     </>
   );
@@ -305,8 +345,37 @@ function Group({ label, items, empty, kind }: { label: string; items: Ev[]; empt
   );
 }
 
-/** Docked reminders panel (as in the prototype): now, upcoming and recent classes in one place. */
-function Reminders({ live, upcoming, past }: { live: Ev[]; upcoming: Ev[]; past: Ev[] }) {
+type Note = { key: string; icon: 'cert' | 'time' | 'lor'; title: string; text: string; href: string; cta: string };
+const NOTE_ICON = { cert: Award, time: Clock, lor: FileSignature } as const;
+
+/** Things to act on (certificate ready, course ended, LoR), above the classes. */
+function Notes({ notes }: { notes: Note[] }) {
+  if (notes.length === 0) return null;
+  return (
+    <div className="px-4 py-3">
+      <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">For you</p>
+      <ul className="space-y-2">
+        {notes.map((n) => {
+          const Icon = NOTE_ICON[n.icon];
+          return (
+            <li key={n.key} className="rounded-xl border border-brand/30 bg-brand-soft/40 p-3">
+              <p className="flex items-center gap-1.5 text-[11px] font-semibold text-brand-dark">
+                <Icon size={12} /> {n.title}
+              </p>
+              <p className="mt-0.5 text-sm font-semibold leading-snug">{n.text}</p>
+              <Link href={n.href} className="mt-1 inline-flex items-center gap-0.5 text-xs font-semibold text-brand-dark hover:underline">
+                {n.cta} <ChevronRight size={13} />
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/** Docked reminders panel (as in the prototype): notes to act on, then now, upcoming and recent classes. */
+function Reminders({ live, upcoming, past, notes }: { live: Ev[]; upcoming: Ev[]; past: Ev[]; notes: Note[] }) {
   return (
     <aside className="rise h-fit md:sticky md:top-20 md:mt-8" style={{ animationDelay: '150ms' }}>
       <div className="card overflow-hidden">
@@ -314,6 +383,7 @@ function Reminders({ live, upcoming, past }: { live: Ev[]; upcoming: Ev[]; past:
           <CalendarDays size={16} className="text-brand" /> Reminders
           {live.length > 0 && <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1 text-[11px] text-white">{live.length}</span>}
         </p>
+        <Notes notes={notes} />
         <Group label="Current" items={live} empty="No class right now" kind="now" />
         <Group label="Upcoming" items={upcoming} empty="Nothing more today" kind="next" />
         <Group label="Past" items={past} empty="No recent classes" kind="past" />

@@ -174,6 +174,14 @@ Then run `npm install`.
 
 33. **2026-12-22.** Certificates admin: smaller template cards (auto-fill grid, 13–15rem), "New template" always opens empty and is emptied after Create/Cancel (state survived back-navigation before), and `ImageUpload` takes drag and drop everywhere it is used (type checked on the client, again on the server).
 
+34. **2026-12-22.** Student reminders and course flow.
+    - Dashboard Reminders has a "For you" part: certificate issued in the last 30 days ("Get your certificate"), printed copy posted (tracking number), course access ended ("Ask for more time"), and a course ending within 14 days or ended in the last 60 ("How to get an LoR", `/dashboard/lor`, steps plus a link to the LoR portal until LoR moves into the LMS).
+    - More time: `access_requests` (one open ask per student and batch, no deletes). The student asks from the expired card (only when that enrollment really expired; 5 per hour). Admins see "Students asking for more time" on Users, pick the new last day (today to 3 years) and approve, which sets `enrollments.expires_at`; or decline. Both audited.
+    - Watch in order: `batches.in_order` (checkbox in the batch form). In each subject a recording opens only after the earlier ones are `completed` (90%). Enforced in `openableActivity` (`waitsForEarlier`), so the page, the file and the progress API all refuse; the list shows a lock and the watch page says which one to finish first.
+    - `activities.duration_sec` keeps the longest length any player reported (staff previews too); completion uses the larger of that and the student's own, so a faked short length cannot finish a video once its real length is known.
+    - Printed copies: each request shows its next step. "Open certificate and postal label" (`/admin/certificates/requests/{id}`) prints the PDF with the issued name (warns when the asked name differs or the certificate was revoked) and a label; then Mark as printed, then courier and tracking number and Mark as posted.
+    - `LocationButton` is shared by the printed copy form and the profile (profile only fills city and country, no position is kept), with "If your browser asks, please press Allow" and a clear message when location is blocked.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

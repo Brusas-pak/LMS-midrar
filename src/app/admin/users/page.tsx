@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { query } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { AddUserForm, ActiveToggle, UsersFilter } from './UserControls';
-import { ApprovalButtons, PasswordRequestButtons } from './ApprovalButtons';
+import { ApprovalButtons, MoreTimeButtons, PasswordRequestButtons } from './ApprovalButtons';
+import { pendingAccessRequests } from '@/lib/accessRequests';
 import { pendingRequests } from '@/lib/pwRequests';
 import { BulkUpload, BulkUploadButton } from './BulkUpload';
 import { ExportMenu } from './ExportMenu';
@@ -32,6 +33,7 @@ async function Content({ searchParams }: PageProps<'/admin/users'>) {
   );
 
   const pwRequests = await pendingRequests();
+  const timeRequests = await pendingAccessRequests();
 
   return (
     <div className="mx-auto max-w-[1680px]">
@@ -61,6 +63,27 @@ async function Content({ searchParams }: PageProps<'/admin/users'>) {
                   </span>
                 </span>
                 <PasswordRequestButtons id={p.id} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {timeRequests.length > 0 && (
+        <section className="card mb-5 border-amber-300 p-4">
+          <h2 className="text-sm font-bold tracking-tight">Students asking for more time · {timeRequests.length}</h2>
+          <p className="text-xs text-muted">Their access to the course ended. Give a new last day to open it again, or decline.</p>
+          <ul className="mt-3 divide-y divide-line">
+            {timeRequests.map((r) => (
+              <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm">
+                <span className="min-w-0">
+                  <Link href={`/admin/users/${r.userId}`} className="font-semibold hover:text-brand-dark hover:underline">{r.name}</Link>
+                  <span className="block truncate text-xs text-muted">
+                    {r.course} · {r.batch} · ended {r.expired} ·{' '}
+                    {new Date(r.createdAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Karachi' })}
+                  </span>
+                  {r.note && <span dir="auto" className="block text-xs italic text-muted">“{r.note}”</span>}
+                </span>
+                <MoreTimeButtons id={r.id} />
               </li>
             ))}
           </ul>

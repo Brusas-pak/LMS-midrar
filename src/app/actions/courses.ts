@@ -130,6 +130,7 @@ export async function updateBatch(
   const sessions = sessionsRaw ? Number(sessionsRaw) : null;
   const delivery = String(form.get('delivery') || 'live');
   const inPopup = form.get('in_popup') === 'on' && status === 'coming_soon';
+  const inOrder = form.get('in_order') === 'on';
   if (!id) return { error: 'Missing batch.' };
   if (sessions !== null && (!Number.isInteger(sessions) || sessions < 1 || sessions > 1000)) return { error: 'Sessions must be a number from 1 to 1000.' };
   if (delivery !== 'live' && delivery !== 'recorded') return { error: 'Pick live or recorded.' };
@@ -139,12 +140,12 @@ export async function updateBatch(
 
   const row = await queryOne(
     `UPDATE batches SET title = $2, status = $3, start_date = $4, end_date = $5, short_desc = $6,
-            price = $7, duration = $8, sessions = $9, delivery = $10, in_popup = $11
+            price = $7, duration = $8, sessions = $9, delivery = $10, in_popup = $11, in_order = $12
       WHERE id = $1 RETURNING id`,
-    [id, title, status, start, end, desc, price, duration, sessions, delivery, inPopup]
+    [id, title, status, start, end, desc, price, duration, sessions, delivery, inPopup, inOrder]
   );
   if (!row) return { error: 'Batch not found.' };
-  await audit(admin.id, 'update', 'batch', id, { title, status, start, end, price, duration, sessions, delivery, inPopup });
+  await audit(admin.id, 'update', 'batch', id, { title, status, start, end, price, duration, sessions, delivery, inPopup, inOrder });
   refresh(id);
   revalidatePath('/');
   return { saved: true };

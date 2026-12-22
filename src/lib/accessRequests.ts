@@ -1,0 +1,60 @@
+import 'server-only';
+import { audit, query, queryOne } from '@/lib/db';
+
+/**
+ * More time on an expired batch. The student asks (only for a batch whose access really ended, one open ask
+ * per batch); an admin sets a new end date or declines. Nothing is ever deleted.
+ */
+export async function askMoreTime(userId: number, batchId: number, note: string): Promise<{ ok: boolean; error?: string }> {
+  const expired = await queryOne(
+    `SELECT 1 FROM enrollments WHERE user_id = $1 AND batch_id = $2 AND status = 'allowed'
+        AND expires_at IS NOT NULL AND expires_at < CURRENT_DATE`,
+    [userId, batchId]
+  );
+  if (!expired) return { ok: false, error: 'This course has not ended for you.' };
+  const r = await queryOne<{ id: string }>(
+    `INSERT INTO access_requests (user_id, batch_id, note) VALUES ($1, $2, $3)
+     ON CONFLICT (user_id, batch_id) WHERE status = 'pending' DO NOTHING RETURNING id`,
+    [userId, batchId, note.trim().replace(/\s+/g, ' ').slice(0, 500)]
+  );
+  if (r) await audit(userId, 'request', 'access_request', Number(r.id), { batch: batchId });
+  return { ok: true };
+}
+
+export type AccessRequest = { id: number; userId: number; name: string; email: string; batch: string; course: string; note: string; expired: string; createdAt: string };
+
+export async function pendingAccessRequests(): Promise<AccessRequest[]> {
+  const rows = await query<{ id: string; user_id: string; name: string; email: string; batch: string; course: string; note: string; expired: string; created_at: Date }>(
+    `SELECT r.id, r.user_id, u.name, u.email, b.title AS batch, c.title AS course, r.note, to_char(e.expires_at, 'YYYY-MM-DD') AS expired, r.created_at
+       FROM access_requests r
+       JOIN users u ON u.id = r.user_id
+       JOIN batches b ON b.id = r.batch_id
+       JOIN courses c ON c.id = b.course_id
+       LEFT JOIN enrollments e ON e.user_id = r.user_id AND e.batch_id = r.batch_id
+      WHERE r.status = 'pending' ORDER BY r.created_at LIMIT 100`
+  );
+  return rows.map((r) => ({
+    id: Number(r.id), userId: Number(r.user_id), name: r.name, email: r.email, batch: r.batch, course: r.course,
+    note: r.note, expired: r.expired ?? '', createdAt: new Date(r.created_at).toISOString(),
+  }));
+}
+
+/** Approve with a new last day (today or later, at most 3 years ahead) or decline. */
+export async function decideAccessRequest(adminId: number, id: number, approve: boolean, until: string): Promise<{ ok: boolean; error?: string }> {
+  if (approve) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(until)) return { ok: false, error: 'Pick the new last day.' };
+    const ok = await queryOne(`SELECT 1 WHERE $1::date >= CURRENT_DATE AND $1::date <= CURRENT_DATE + interval '3 years'`, [until]);
+    if (!ok) return { ok: false, error: 'The new last day must be from today up to 3 years ahead.' };
+  }
+  const r = await queryOne<{ user_id: string; batch_id: string }>(
+    `UPDATE access_requests SET status = $3, until = $4::date, decided_by = $2, decided_at = now()
+      WHERE id = $1 AND status = 'pending' RETURNING user_id, batch_id`,
+    [id, adminId, approve ? 'approved' : 'declined', approve ? until : null]
+  );
+  if (!r) return { ok: false, error: 'This request was already handled.' };
+  if (approve) {
+    await query(`UPDATE enrollments SET expires_at = $3::date WHERE user_id = $1 AND batch_id = $2`, [r.user_id, r.batch_id, until]);
+  }
+  await audit(adminId, approve ? 'approve' : 'decline', 'access_request', id, { user: Number(r.user_id), batch: Number(r.batch_id), until: approve ? until : null });
+  return { ok: true };
+}

@@ -1,7 +1,7 @@
 import { getCurrentUser } from '@/lib/auth';
 import { hit, tooMany } from '@/lib/rateLimit';
 import { openableActivity } from '@/lib/access';
-import { queryOne } from '@/lib/db';
+import { query, queryOne } from '@/lib/db';
 
 /**
  * The video player reports every ~15 seconds: { id, position, watched, duration }.
@@ -16,8 +16,6 @@ export async function POST(request: Request) {
     const v = await hit('videoProgress', user.id);
     if (!v.ok) return tooMany(v.retryAfter);
   }
-  if (user.role !== 'student') return Response.json({ ok: true }); // staff views are not counted
-
   let body: { id?: unknown; position?: unknown; watched?: unknown; duration?: unknown };
   try {
     body = await request.json();
@@ -27,10 +25,14 @@ export async function POST(request: Request) {
   const id = Number(body.id);
   const position = Math.max(0, Math.floor(Number(body.position) || 0));
   const watched = Math.max(0, Math.floor(Number(body.watched) || 0));
-  const duration = Math.max(0, Math.floor(Number(body.duration) || 0));
+  const duration = Math.min(86400, Math.max(0, Math.floor(Number(body.duration) || 0)));
 
   const item = await openableActivity(user, id);
   if (!item || (item.kind !== 'video' && item.kind !== 'audio')) return Response.json({ ok: false }, { status: 404 });
+  // The item keeps the longest length any player reported (staff previews too), so one faked short length
+  // cannot make a video count as watched.
+  if (duration > 0) await query('UPDATE activities SET duration_sec = $2 WHERE id = $1 AND (duration_sec IS NULL OR duration_sec < $2)', [id, duration]);
+  if (user.role !== 'student') return Response.json({ ok: true }); // staff views are not counted
 
   await queryOne(
     `INSERT INTO watch_progress (user_id, activity_id, seconds_watched, last_position, duration_sec, completed)
@@ -46,10 +48,13 @@ export async function POST(request: Request) {
      RETURNING 1`,
     [user.id, id, watched, position, duration]
   );
-  // Completed = watched at least 90% of the length.
+  // Completed = really played at least 90% of the length (the longest length known for this item).
   await queryOne(
-    `UPDATE watch_progress SET completed = true
-      WHERE user_id = $1 AND activity_id = $2 AND duration_sec > 0 AND seconds_watched >= duration_sec * 0.9
+    `UPDATE watch_progress w SET completed = true
+       FROM activities a
+      WHERE w.user_id = $1 AND w.activity_id = $2 AND a.id = w.activity_id
+        AND GREATEST(w.duration_sec, COALESCE(a.duration_sec, 0)) > 0
+        AND w.seconds_watched >= GREATEST(w.duration_sec, COALESCE(a.duration_sec, 0)) * 0.9
       RETURNING 1`,
     [user.id, id]
   );

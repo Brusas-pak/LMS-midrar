@@ -40,6 +40,7 @@ export const RULES = {
   liveStatus: { limit: 30, windowSec: 60 },
   liveAttend: { limit: 20, windowSec: 60 },
   videoProgress: { limit: 30, windowSec: 60 },
+  accessRequest: { limit: 5, windowSec: 3600 }, // asking for more time on an ended course
   // Files: stops a script from pulling every file of a course.
   fileDownload: { limit: 600, windowSec: 600 }, // video seeking makes many range requests,
   // Admin work.

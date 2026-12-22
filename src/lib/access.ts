@@ -10,6 +10,17 @@ const OPEN_ENROLLMENT = `
              AND (e.expires_at IS NULL OR e.expires_at >= CURRENT_DATE))
   AND b.status = 'published' AND NOT b.archived`;
 
+/**
+ * SQL condition: in a "watch in order" batch, this recording (a, in section x) waits for an earlier one in the
+ * same subject that the student (`user`, a $n placeholder) has not yet watched to 90%. Order: section order, then item order.
+ */
+export const waitsForEarlier = (user: string) => `
+  b.in_order AND a.kind IN ('video', 'audio') AND EXISTS (
+    SELECT 1 FROM activities p JOIN sections px ON px.id = p.section_id AND NOT px.archived
+     WHERE px.subject_id = x.subject_id AND p.kind IN ('video', 'audio') AND p.visible AND NOT p.archived
+       AND (px.sort, px.id, p.sort, p.id) < (x.sort, x.id, a.sort, a.id)
+       AND NOT EXISTS (SELECT 1 FROM watch_progress w WHERE w.user_id = ${user} AND w.activity_id = p.id AND w.completed))`;
+
 /** SQL condition: this trainer is assigned to the batch. Uses $1 = user id, b = batches alias. */
 export const TEACHES = `EXISTS (SELECT 1 FROM batch_trainers t WHERE t.user_id = $1 AND t.batch_id = b.id AND t.active)`;
 
@@ -50,11 +61,31 @@ export async function openableActivity(user: CurrentUser, activityId: number): P
   // A live class opens for students only on its own day (old Zoom links stay closed).
   return queryOne<Activity>(
     `${base} WHERE a.id = $2 AND NOT a.archived AND a.visible AND ${OPEN_ENROLLMENT}
+       AND NOT (${waitsForEarlier('$1')})
        AND (a.kind <> 'live' OR EXISTS (SELECT 1 FROM live_classes l WHERE l.activity_id = a.id AND ${LIVE_TODAY}))`,
     [
     user.id,
     activityId,
   ]);
+}
+
+/** For a student: the earlier recording this one waits for, or null when it is open (or not waiting). */
+export async function waitingFor(userId: number, activityId: number) {
+  if (!Number.isInteger(activityId)) return null;
+  return queryOne<{ id: string; title: string }>(
+    `SELECT p.id, p.title
+       FROM activities a
+       JOIN sections x ON x.id = a.section_id
+       JOIN subjects s ON s.id = x.subject_id
+       JOIN batches b ON b.id = s.batch_id AND b.in_order
+       JOIN activities p ON p.kind IN ('video', 'audio') AND p.visible AND NOT p.archived
+       JOIN sections px ON px.id = p.section_id AND NOT px.archived AND px.subject_id = x.subject_id
+      WHERE a.id = $2 AND a.kind IN ('video', 'audio') AND a.visible AND NOT a.archived AND ${OPEN_ENROLLMENT}
+        AND (px.sort, px.id, p.sort, p.id) < (x.sort, x.id, a.sort, a.id)
+        AND NOT EXISTS (SELECT 1 FROM watch_progress w WHERE w.user_id = $1 AND w.activity_id = p.id AND w.completed)
+      ORDER BY px.sort, px.id, p.sort, p.id LIMIT 1`,
+    [userId, activityId]
+  );
 }
 
 /** The batch if this student may open it. */
@@ -84,13 +115,17 @@ export type MyBatch = {
   enrollment: string;
   expires_at: string | Date | null;
   start_date: string | Date | null;
+  end_date: string | null;
   cover_key: string | null;
+  /** The student's latest ask for more time on this batch, if any. */
+  ask: 'pending' | 'approved' | 'declined' | null;
 };
 
 /** All batches a student is enrolled in, with whether each is open, expired or blocked. */
 export async function myBatches(userId: number) {
   return query<MyBatch>(
-    `SELECT b.id, b.title, c.title AS course, b.status, b.start_date, b.cover_key, e.expires_at,
+    `SELECT b.id, b.title, c.title AS course, b.status, b.start_date, to_char(b.end_date, 'YYYY-MM-DD') AS end_date, b.cover_key, e.expires_at,
+            (SELECT r.status FROM access_requests r WHERE r.user_id = e.user_id AND r.batch_id = b.id ORDER BY r.id DESC LIMIT 1) AS ask,
             CASE WHEN e.status = 'blocked' THEN 'blocked'
                  WHEN e.expires_at IS NOT NULL AND e.expires_at < CURRENT_DATE THEN 'expired'
                  ELSE 'open' END AS enrollment

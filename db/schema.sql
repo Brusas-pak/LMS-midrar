@@ -924,6 +924,27 @@ BEGIN
   END IF;
 END $$;
 
+-- ── Asking for more time on an expired batch ────────────────────────────────
+-- A student whose access ended asks; an admin gives a new end date or says no. One open ask per batch.
+CREATE TABLE IF NOT EXISTS access_requests (
+  id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id     bigint      NOT NULL REFERENCES users(id),
+  batch_id    bigint      NOT NULL REFERENCES batches(id),
+  note        text        NOT NULL DEFAULT '' CHECK (length(note) <= 500),
+  status      text        NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'declined')),
+  until       date,
+  decided_by  bigint      REFERENCES users(id),
+  decided_at  timestamptz,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS access_requests_open ON access_requests (user_id, batch_id) WHERE status = 'pending';
+CREATE OR REPLACE TRIGGER access_requests_no_delete BEFORE DELETE ON access_requests FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+
+-- Watch in order: in such a batch a recording opens only after the earlier ones in its subject are 90% watched.
+ALTER TABLE batches ADD COLUMN IF NOT EXISTS in_order boolean NOT NULL DEFAULT false;
+-- The real length of a video, the longest any player has reported, so a faked short length cannot finish it early.
+ALTER TABLE activities ADD COLUMN IF NOT EXISTS duration_sec integer CHECK (duration_sec IS NULL OR duration_sec BETWEEN 0 AND 86400);
+
 -- ── Stuck pooler connections ────────────────────────────────────────────────
 -- A query with parameters goes in two steps (describe, then run). If a serverless function is frozen between
 -- them, the transaction pooler keeps that server connection forever; once all of them are stuck every page

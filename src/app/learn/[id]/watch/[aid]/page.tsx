@@ -1,9 +1,9 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, Lock } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
-import { openableActivity } from '@/lib/access';
+import { openableActivity, waitingFor } from '@/lib/access';
 import { queryOne } from '@/lib/db';
 import { StudentShell } from '@/components/StudentShell';
 import { Player } from './Player';
@@ -14,6 +14,17 @@ async function Watch({ params }: PageProps<'/learn/[id]/watch/[aid]'>) {
   const user = await requireUser();
   const { id, aid } = await params;
   const item = await openableActivity(user, Number(aid));
+  // Watch in order: say which recording to finish first instead of a bare "not found".
+  const before = !item && user.role === 'student' ? await waitingFor(user.id, Number(aid)) : null;
+  if (before)
+    return (
+      <div className="card mx-auto max-w-lg p-6 text-center">
+        <Lock className="mx-auto text-brand" size={28} />
+        <h1 className="mt-2 text-lg font-bold tracking-tight">Watch the earlier lesson first</h1>
+        <p className="mt-1 text-sm text-muted">This recording opens after you watch most (90%) of “{before.title}”.</p>
+        <Link href={`/learn/${id}/watch/${before.id}`} className="btn-primary mt-4 inline-flex">Watch it now</Link>
+      </div>
+    );
   if (!item || String(item.batch_id) !== id || (item.kind !== 'video' && item.kind !== 'audio')) notFound();
   const progress = await queryOne<{ last_position: number }>(
     'SELECT last_position FROM watch_progress WHERE user_id = $1 AND activity_id = $2',

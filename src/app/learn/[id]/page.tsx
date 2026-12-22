@@ -3,9 +3,9 @@ import { LIVE_TODAY } from '@/lib/liveToday';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { Activity, Award, CheckCircle2, ChevronLeft, ClipboardCheck, Download, ExternalLink, FileText, PlayCircle, Video } from 'lucide-react';
+import { Activity, Award, CheckCircle2, ChevronLeft, ClipboardCheck, Download, ExternalLink, FileText, Lock, PlayCircle, Video } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
-import { openableBatch } from '@/lib/access';
+import { openableBatch, waitsForEarlier } from '@/lib/access';
 import { query, queryOne } from '@/lib/db';
 import { StudentShell } from '@/components/StudentShell';
 import { BatchCover } from '@/components/BatchCover';
@@ -25,6 +25,7 @@ type Row = {
   seconds_watched: number | null;
   duration_sec: number | null;
   completed: boolean | null;
+  locked: boolean;
   start_at: Date | string | null;
   duration_min: number | null;
   zoom_meeting_id: string | null;
@@ -72,8 +73,12 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
                 w.seconds_watched, w.duration_sec, w.completed, l.start_at, l.duration_min, l.zoom_meeting_id, l.zoom_account_id,
                 e.opens_at, e.closes_at, e.duration_min AS exam_minutes,
                 (SELECT max(t.score) FROM exam_attempts t WHERE t.activity_id = a.id AND t.user_id = $2 AND t.submitted_at IS NOT NULL) AS best,
-                (SELECT max(t.total) FROM exam_attempts t WHERE t.activity_id = a.id AND t.user_id = $2 AND t.submitted_at IS NOT NULL) AS best_total
+                (SELECT max(t.total) FROM exam_attempts t WHERE t.activity_id = a.id AND t.user_id = $2 AND t.submitted_at IS NOT NULL) AS best_total,
+                COALESCE(${waitsForEarlier('$2')}, false) AS locked
            FROM activities a
+           JOIN sections x ON x.id = a.section_id
+           JOIN subjects s ON s.id = x.subject_id
+           JOIN batches b ON b.id = s.batch_id
            LEFT JOIN watch_progress w ON w.activity_id = a.id AND w.user_id = $2
            LEFT JOIN live_classes l ON l.activity_id = a.id
            LEFT JOIN exams e ON e.activity_id = a.id
@@ -275,6 +280,21 @@ function ItemRow({ batchId, it, index }: { batchId: number; it: Row; index: numb
   const href = it.kind === 'link' ? it.url! : playable ? `/learn/${batchId}/watch/${it.id}` : exam ? `/learn/${batchId}/exam/${it.id}` : `/api/files/${it.id}`;
   const newTab = !playable && !exam;
   const examState = exam ? examLabel(it) : '';
+  // Watch in order: an earlier recording must be watched (90%) first. The server enforces it as well.
+  if (playable && it.locked)
+    return (
+      <li className="rise relative" style={{ animationDelay: `${index * 40}ms` }}>
+        <div className="flex items-center gap-3 px-5 py-3.5 opacity-60" title="Watch the earlier recordings first">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-paper">
+            <Lock size={18} className="text-muted" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-semibold">{it.title}</span>
+            <span className="text-xs text-muted">Opens after you watch the one before it</span>
+          </span>
+        </div>
+      </li>
+    );
   const pct =
     playable && it.duration_sec ? Math.min(100, Math.round(((it.seconds_watched ?? 0) / it.duration_sec) * 100)) : null;
   return (

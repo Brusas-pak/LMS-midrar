@@ -4,7 +4,8 @@ import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Award, Plus, Printer } from 'lucide-react';
-import { createTemplate, setRequestStatus } from '@/app/actions/certificates';
+import { createTemplate } from '@/app/actions/certificates';
+import { RequestSteps } from './RequestSteps';
 import { ImageUpload, imgUrl } from '@/components/ImageUpload';
 
 export type TemplateCard = { id: number; title: string; imageKey: string; issued: number };
@@ -14,6 +15,12 @@ export type RequestRow = {
 };
 
 const STATUS_LABEL: Record<RequestRow['status'], string> = { pending: 'New', printed: 'Printed', posted: 'Posted', cancelled: 'Cancelled' };
+const NEXT_STEP: Record<RequestRow['status'], string> = {
+  pending: 'Next: open it, print the certificate and the label, then mark as printed.',
+  printed: 'Next: send it by courier, add the tracking number, then mark as posted.',
+  posted: 'Sent. The student sees the tracking number.',
+  cancelled: 'Cancelled. The student can ask again.',
+};
 const STATUS_STYLE: Record<RequestRow['status'], string> = {
   pending: 'bg-amber-100 text-amber-800',
   printed: 'bg-sky-100 text-sky-800',
@@ -144,15 +151,6 @@ export function CertificatesHome({ templates, requests, canEdit }: { templates: 
 }
 
 function RequestLine({ r, canEdit }: { r: RequestRow; canEdit: boolean }) {
-  const [pending, start] = useTransition();
-  const [note, setNote] = useState(r.note);
-  const [error, setError] = useState('');
-  const set = (status: RequestRow['status']) =>
-    start(async () => {
-      setError('');
-      const res = await setRequestStatus(r.id, status, note);
-      if (!res.ok) setError(res.error);
-    });
   return (
     <tr className="border-b border-line/60 align-top last:border-0">
       <td className="p-3">
@@ -176,25 +174,13 @@ function RequestLine({ r, canEdit }: { r: RequestRow; canEdit: boolean }) {
       <td className="p-3 text-xs text-muted">{new Date(r.createdAt).toLocaleDateString('en-GB', { timeZone: 'Asia/Karachi' })}</td>
       <td className="space-y-2 p-3">
         <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_STYLE[r.status]}`}>{STATUS_LABEL[r.status]}</span>
-        {canEdit && (
-          <>
-            <input className="input py-1 text-xs" placeholder="Note (e.g. tracking number)" value={note} onChange={(e) => setNote(e.target.value)} />
-            <div className="flex flex-wrap gap-1">
-              {(['pending', 'printed', 'posted', 'cancelled'] as const).map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  disabled={pending}
-                  onClick={() => set(s)}
-                  className={`rounded-lg border px-2 py-0.5 text-xs ${r.status === s ? 'border-brand text-brand-dark' : 'border-line text-muted hover:border-brand/50'}`}
-                >
-                  {STATUS_LABEL[s]}
-                </button>
-              ))}
-            </div>
-            {error && <p className="text-xs text-red-600">{error}</p>}
-          </>
+        <p className="text-xs text-muted">{NEXT_STEP[r.status]}</p>
+        {canEdit && (r.status === 'pending' || r.status === 'printed') && (
+          <Link href={`/admin/certificates/requests/${r.id}`} className="inline-flex items-center gap-1 text-xs font-semibold text-brand-dark hover:underline">
+            <Printer size={13} /> Open certificate and postal label
+          </Link>
         )}
+        {canEdit && <RequestSteps id={r.id} status={r.status} note={r.note} />}
       </td>
     </tr>
   );

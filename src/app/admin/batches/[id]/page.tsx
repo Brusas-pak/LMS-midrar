@@ -37,6 +37,7 @@ type Batch = {
   sessions: number | null;
   delivery: string;
   in_popup: boolean;
+  in_order: boolean;
 };
 
 const day = (d: string | Date | null) => (d ? new Date(d).toISOString().slice(0, 10) : '');
@@ -49,7 +50,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
 
   const batch = await queryOne<Batch>(
     `SELECT b.id, b.title, b.status, b.start_date, b.end_date, b.short_desc, b.cover_key,
-            b.price, b.duration, b.sessions, b.delivery, b.in_popup,
+            b.price, b.duration, b.sessions, b.delivery, b.in_popup, b.in_order,
             c.title AS course, q.title AS qualification
        FROM batches b JOIN courses c ON c.id = b.course_id JOIN qualifications q ON q.id = c.qualification_id
       WHERE b.id = $1 AND NOT b.archived`,
@@ -266,6 +267,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
                     sessions: batch.sessions ? String(batch.sessions) : '',
                     delivery: batch.delivery,
                     in_popup: batch.in_popup,
+                    in_order: batch.in_order,
                   }}
                 />
               </aside>

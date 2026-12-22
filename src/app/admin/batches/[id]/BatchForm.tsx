@@ -13,7 +13,7 @@ const STATUSES = [
 
 type B = {
   id: number; title: string; status: string; start_date: string; end_date: string; short_desc: string;
-  price: string; duration: string; sessions: string; delivery: string; in_popup: boolean;
+  price: string; duration: string; sessions: string; delivery: string; in_popup: boolean; in_order: boolean;
 };
 
 export function BatchForm({ batch, canEdit }: { batch: B; canEdit: boolean }) {
@@ -96,6 +96,15 @@ export function BatchForm({ batch, canEdit }: { batch: B; canEdit: boolean }) {
             </select>
           </div>
         </div>
+        <label className="mt-3 flex cursor-pointer items-start gap-2 rounded-xl bg-paper p-3 text-sm">
+          <input type="checkbox" name="in_order" defaultChecked={batch.in_order} className="mt-1 accent-[#f48a33]" />
+          <span>
+            <span className="font-semibold">Watch recordings in order</span>
+            <span className="block text-xs text-muted">
+              In each subject, a student opens the next recording only after watching 90% of the one before it (skipping or fast-forwarding does not count). Recordings already watched stay open.
+            </span>
+          </span>
+        </label>
       </fieldset>
       <FormError message={state?.error} />
       {state?.saved && <p className="rounded-xl bg-green-50 px-3 py-2 text-sm text-green-700">Saved.</p>}

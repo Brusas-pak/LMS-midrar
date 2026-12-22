@@ -2,7 +2,8 @@
 
 import { PHONE_INPUT } from '@/lib/phone';
 import { useMemo, useRef, useState, useTransition } from 'react';
-import { Award, CircleCheck, Download, Loader2, LocateFixed, Printer, ShieldCheck, X } from 'lucide-react';
+import { Award, Download, Printer, ShieldCheck } from 'lucide-react';
+import { LocationButton } from '@/components/LocationButton';
 import { cancelHardCopy, requestHardCopy } from '@/app/actions/certificates';
 import { imgUrl } from '@/components/ImageUpload';
 import { CertificateCanvas, type CertificateHandle, type CertValues } from '@/components/CertificateCanvas';
@@ -135,51 +136,8 @@ function RequestState({ c }: { c: MyCert }) {
 function HardCopyForm({ c, onDone }: { c: MyCert; onDone: () => void }) {
   const [form, setForm] = useState({ fullName: c.name, phone: '', address: '', city: '', country: 'Pakistan' });
   const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
-  const [locating, setLocating] = useState(false);
-  const [locError, setLocError] = useState('');
   const [error, setError] = useState('');
-  /** Like sharing a location on WhatsApp: a map pin for the courier, and the address filled in where it is empty. */
-  const attachLocation = () => {
-    setLocError('');
-    if (!navigator.geolocation) return setLocError('Location is not supported on this device. Please type your address.');
-    setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const lat = Math.round(pos.coords.latitude * 1e6) / 1e6;
-        const lng = Math.round(pos.coords.longitude * 1e6) / 1e6;
-        setPin({ lat, lng });
-        try {
-          // OpenStreetMap turns the pin into a written address (free; only the two numbers are sent).
-          const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`, {
-            headers: { 'Accept-Language': 'en' },
-          });
-          if (res.ok) {
-            const d = (await res.json()) as { display_name?: string; address?: Record<string, string> };
-            const a = d.address ?? {};
-            const city = a.city || a.town || a.village || a.county || '';
-            setForm((f) => ({
-              ...f,
-              address: f.address.trim() ? f.address : String(d.display_name ?? '').slice(0, 500),
-              city: f.city.trim() ? f.city : city.slice(0, 80),
-              country: a.country ? a.country.slice(0, 80) : f.country,
-            }));
-          }
-        } catch {
-          // The pin is still attached; the student can type the address.
-        }
-        setLocating(false);
-      },
-      (err) => {
-        setLocating(false);
-        setLocError(
-          err.code === err.PERMISSION_DENIED
-            ? 'Location permission was denied. Allow location in your browser, or type your address.'
-            : 'We could not get your location. Please try again or type your address.'
-        );
-      },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
-    );
-  };
+
   const [pending, start] = useTransition();
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm({ ...form, [k]: e.target.value });
   return (
@@ -199,23 +157,21 @@ function HardCopyForm({ c, onDone }: { c: MyCert; onDone: () => void }) {
       <label className="text-xs text-muted">Name<input className="input mt-1" dir="auto" value={form.fullName} onChange={set('fullName')} required /></label>
       <label className="text-xs text-muted">Phone<input className="input mt-1" {...PHONE_INPUT} value={form.phone} onChange={set('phone')} required /></label>
       <label className="text-xs text-muted sm:col-span-2">Address<textarea className="input mt-1 min-h-16" dir="auto" value={form.address} onChange={set('address')} required /></label>
-      <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
-        {pin ? (
-          <span className="inline-flex items-center gap-2 rounded-full border border-emerald-600/30 bg-emerald-600/10 px-3 py-1 text-xs font-semibold text-emerald-700">
-            <CircleCheck size={14} aria-hidden /> Current location attached
-            <a href={`https://maps.google.com/?q=${pin.lat},${pin.lng}`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">View on map</a>
-            <button type="button" className="rounded-full p-0.5 hover:bg-emerald-600/15" aria-label="Remove attached location" onClick={() => setPin(null)}>
-              <X size={12} aria-hidden />
-            </button>
-          </span>
-        ) : (
-          <button type="button" className="btn-ghost py-1.5 text-xs" onClick={attachLocation} disabled={locating}>
-            {locating ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <LocateFixed size={14} aria-hidden />}
-            {locating ? 'Getting your location…' : 'Use my current location'}
-          </button>
-        )}
-        <span className="text-[11px] text-muted">Optional · helps us post your printed certificate</span>
-        {locError && <p className="w-full text-xs text-red-600" role="alert">{locError}</p>}
+      <div className="sm:col-span-2">
+        <LocationButton
+          pin={pin}
+          onClear={() => setPin(null)}
+          hint="Optional · helps us post your printed certificate"
+          onPlace={(p) => {
+            setPin({ lat: p.lat, lng: p.lng });
+            setForm((f) => ({
+              ...f,
+              address: f.address.trim() ? f.address : p.address,
+              city: f.city.trim() ? f.city : p.city,
+              country: p.country || f.country,
+            }));
+          }}
+        />
       </div>
       <label className="text-xs text-muted">City<input className="input mt-1" value={form.city} onChange={set('city')} required /></label>
       <label className="text-xs text-muted">Country<input className="input mt-1" value={form.country} onChange={set('country')} /></label>
