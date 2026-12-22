@@ -162,6 +162,8 @@ Then run `npm install`.
 
 27. **2026-12-22.** (a) A class whose join is open (start − lead to end) cannot have its time moved (web and WhatsApp); title and length still can. (b) Student dashboard: from 768 px (tablets, phones in "desktop site" mode) Reminders sit in a side column; course, coming-soon and welfare cards share one size (grid `repeat(auto-fill,minmax(min(100%,15rem),17rem))`, slider cards `min(17rem,80vw)`), no breakpoints; sliders start moving again 8 s after a touch. (c) WhatsApp assistant answers in Roman Urdu; shared LMS texts are turned into Roman Urdu only on the way out (`roman()` in whatsappAgent.ts), the website stays English.
 
+28. **2026-12-22.** Student pages up to 1440 px wide (`StudentShell` main). Class notices sit under the greeting with a gap; one notice fills the row, several share it (`auto-fit` grid in `Notices.tsx`).
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

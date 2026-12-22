@@ -27,7 +27,7 @@ export async function Notices({ batchIds }: { batchIds: number[] }) {
   const list: NoticeItem[] = rows.map((r) => ({ id: Number(r.id), body: r.body, course: r.course, kind: r.kind, subject: r.subject, time: time(r.at) }));
   return (
     <>
-      <section className="mb-5 grid gap-2 sm:grid-cols-2" aria-label="Class reminders">
+      <section className="mt-4 mb-5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] gap-3" aria-label="Class reminders">
         {list.map((n) => (
           <NoticeCard key={n.id} n={n} />
         ))}

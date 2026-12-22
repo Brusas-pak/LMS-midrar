@@ -38,7 +38,7 @@ export function StudentShell({ children }: { children: ReactNode }) {
           </Suspense>
         </div>
       </header>
-      <main className="mx-auto max-w-5xl p-4 sm:p-6">{children}</main>
+      <main className="mx-auto max-w-[1440px] p-4 sm:p-6 xl:px-10">{children}</main>
     </div>
   );
 }
