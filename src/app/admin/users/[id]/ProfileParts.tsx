@@ -121,6 +121,8 @@ export function PasswordPanel({ userId }: { userId: number }) {
   );
 }
 
+const SORT = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+
 export type Avail = { id: number; title: string; course: string; status: string; ended: boolean; enrolled: boolean };
 
 /** Enroll the student in one or more batches: search, tick, optional expiry, Enroll. */
@@ -128,7 +130,7 @@ export function EnrollPanel({ userId, batches }: { userId: number; batches: Avai
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
-  const [drafts, setDrafts] = useState(false);
+  const [hidden, setHidden] = useState(false); // private and draft batches
   const [ended, setEnded] = useState(false);
   const [picked, setPicked] = useState<number[]>([]);
   const [expires, setExpires] = useState('');
@@ -137,14 +139,18 @@ export function EnrollPanel({ userId, batches }: { userId: number; batches: Avai
 
   const list = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return batches.filter(
-      (b) =>
-        !b.enrolled &&
-        (drafts || b.status !== 'draft') &&
-        (ended || !b.ended) &&
-        (!t || String(b.id) === t || b.title.toLowerCase().includes(t) || b.course.toLowerCase().includes(t))
-    );
-  }, [batches, q, drafts, ended]);
+    // By default only batches students can be in: published, or coming soon (enrol early, publish on the day).
+    return batches
+      .filter(
+        (b) =>
+          !b.enrolled &&
+          (hidden || b.status === 'published' || b.status === 'coming_soon') &&
+          (ended || !b.ended) &&
+          (!t || String(b.id) === t || b.title.toLowerCase().includes(t) || b.course.toLowerCase().includes(t))
+      )
+      // Course A–Z, then the newest batch number first (Batch #28 before #27 … before #9).
+      .sort((x, y) => SORT.compare(x.course, y.course) || SORT.compare(y.title, x.title) || y.id - x.id);
+  }, [batches, q, hidden, ended]);
 
   if (!open)
     return (
@@ -165,7 +171,7 @@ export function EnrollPanel({ userId, batches }: { userId: number; batches: Avai
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by ID, course or batch" className="input pl-9" />
         </label>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-[#f48a33]" checked={drafts} onChange={(e) => setDrafts(e.target.checked)} /> Include drafts</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-[#f48a33]" checked={hidden} onChange={(e) => setHidden(e.target.checked)} /> Include private and drafts</label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-[#f48a33]" checked={ended} onChange={(e) => setEnded(e.target.checked)} /> Include ended</label>
       </div>
       <ul className="mt-4 max-h-80 divide-y divide-line overflow-y-auto rounded-xl border border-line">

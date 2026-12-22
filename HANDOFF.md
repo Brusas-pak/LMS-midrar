@@ -182,6 +182,8 @@ Then run `npm install`.
     - Printed copies: each request shows its next step. "Open certificate and postal label" (`/admin/certificates/requests/{id}`) prints the PDF with the issued name (warns when the asked name differs or the certificate was revoked) and a label; then Mark as printed, then courier and tracking number and Mark as posted. The steps show the current status and a "Saved: now …" line after each click (Back to new looked like it did nothing before, because the next button appears in the same place).
     - `LocationButton` is shared by the printed copy form and the profile (profile only fills city and country, no position is kept), with "If your browser asks, please press Allow" and a clear message when location is blocked.
 
+35. **2026-12-22.** "Enroll in courses" on a user's profile shows only Published and Coming soon batches by default (staff enrol early in a coming-soon batch and publish it on the day); "Include private and drafts" shows the rest. Sorted by course A–Z, then newest batch number first (numeric sort, so #28 comes before #9).
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.
