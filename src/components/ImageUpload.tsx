@@ -5,7 +5,7 @@ import { ImagePlus, X } from 'lucide-react';
 
 export const imgUrl = (key: string) => `/api/img/${key.replace(/^images\//, '')}`;
 
-/** Picks a picture, uploads it to /api/img and hands back its key. Shows a preview. */
+/** Picks a picture (click, or drag it onto the box), uploads it to /api/img and hands back its key. Shows a preview. */
 export function ImageUpload({
   value,
   onChange,
@@ -20,6 +20,7 @@ export function ImageUpload({
   const input = useRef<HTMLInputElement>(null);
   const [percent, setPercent] = useState<number | null>(null);
   const [error, setError] = useState('');
+  const [over, setOver] = useState(false);
 
   const upload = (file: File) => {
     setError('');
@@ -47,7 +48,25 @@ export function ImageUpload({
 
   return (
     <div>
-      <div className={`group relative overflow-hidden rounded-xl border border-dashed border-line bg-paper ${aspect}`}>
+      <div
+        className={`group relative overflow-hidden rounded-xl border border-dashed bg-paper transition ${over ? 'border-brand ring-2 ring-brand/30' : 'border-line'} ${aspect}`}
+        onDragOver={(e) => {
+          if (disabled) return;
+          e.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          if (disabled) return;
+          e.preventDefault();
+          setOver(false);
+          const file = e.dataTransfer.files?.[0];
+          if (!file) return;
+          // The server checks the file again; this only saves a pointless upload.
+          if (!/\.(jpe?g|png|webp)$/i.test(file.name)) return setError('Use a JPG, PNG or WebP picture.');
+          upload(file);
+        }}
+      >
         {value ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={imgUrl(value)} alt="" className="h-full w-full object-cover" />
@@ -55,7 +74,8 @@ export function ImageUpload({
           <div className="grid h-full place-items-center text-center text-xs text-muted">
             <span>
               <ImagePlus className="mx-auto mb-1" size={22} />
-              JPG, PNG or WebP · up to 5 MB
+              {over ? 'Drop the picture here' : 'Drag a picture here, or click to choose'}
+              <span className="mt-0.5 block text-[11px]">JPG, PNG or WebP · up to 5 MB</span>
             </span>
           </div>
         )}

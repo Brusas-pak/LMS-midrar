@@ -48,6 +48,10 @@ export function CertificatesHome({ templates, requests, canEdit }: { templates: 
         const { w, h } = await sizeOf(key);
         const r = await createTemplate(title, key, w, h);
         if (!r.ok) return setError(r.error);
+        // Empty the form, so coming back here asks for a new certificate instead of showing this one again.
+        setKey(null);
+        setTitle('');
+        setAdding(false);
         router.push(`/admin/certificates/${r.id}`);
       } catch (e) {
         setError((e as Error).message);
@@ -60,14 +64,14 @@ export function CertificatesHome({ templates, requests, canEdit }: { templates: 
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-bold tracking-tight">Templates</h2>
           {canEdit && !adding && (
-            <button type="button" className="btn-primary" onClick={() => setAdding(true)}>
+            <button type="button" className="btn-primary" onClick={() => { setKey(null); setTitle(''); setError(''); setAdding(true); }}>
               <Plus size={16} /> New template
             </button>
           )}
         </div>
 
         {adding && (
-          <div className="card mb-5 grid gap-4 p-5 md:grid-cols-[minmax(0,420px)_1fr]">
+          <div className="card mb-5 grid gap-4 p-5 md:grid-cols-[minmax(0,320px)_1fr]">
             <ImageUpload value={key} onChange={setKey} aspect="aspect-[4/3]" />
             <div className="space-y-3">
               <label className="label" htmlFor="tpl-title">Name</label>
@@ -80,7 +84,7 @@ export function CertificatesHome({ templates, requests, canEdit }: { templates: 
                 <button type="button" className="btn-primary" disabled={pending} onClick={create}>
                   {pending ? 'Creating…' : 'Create and place the name'}
                 </button>
-                <button type="button" className="btn-ghost" onClick={() => setAdding(false)}>Cancel</button>
+                <button type="button" className="btn-ghost" onClick={() => { setAdding(false); setKey(null); setTitle(''); setError(''); }}>Cancel</button>
               </div>
             </div>
           </div>
@@ -92,13 +96,13 @@ export function CertificatesHome({ templates, requests, canEdit }: { templates: 
             No templates yet.
           </div>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),15rem))] gap-4">
             {templates.map((t) => (
               <Link key={t.id} href={`/admin/certificates/${t.id}`} className="card group overflow-hidden transition hover:-translate-y-0.5 hover:shadow-md">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={imgUrl(t.imageKey)} alt="" className="aspect-[4/3] w-full bg-paper object-cover" loading="lazy" />
-                <div className="flex items-center justify-between gap-2 p-4">
-                  <p className="truncate font-semibold">{t.title}</p>
+                <div className="flex items-center justify-between gap-2 px-3 py-2.5">
+                  <p className="truncate text-sm font-semibold" title={t.title}>{t.title}</p>
                   <span className="shrink-0 rounded-full bg-paper px-2.5 py-0.5 text-xs font-medium text-muted">{t.issued} issued</span>
                 </div>
               </Link>

@@ -172,6 +172,8 @@ Then run `npm install`.
 
 32. **2026-12-22.** Printed certificate request: "Use my current location" (same as the LoR portal). Browser location, OpenStreetMap fills address/city/country where empty (only the two numbers are sent there), the pin is saved as `certificate_requests.lat/lng` (numbers, range-checked on the server) and admin sees "Student's location on map".
 
+33. **2026-12-22.** Certificates admin: smaller template cards (auto-fill grid, 13–15rem), "New template" always opens empty and is emptied after Create/Cancel (state survived back-navigation before), and `ImageUpload` takes drag and drop everywhere it is used (type checked on the client, again on the server).
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.
