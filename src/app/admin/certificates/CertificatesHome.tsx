@@ -173,7 +173,7 @@ function RequestLine({ r, canEdit }: { r: RequestRow; canEdit: boolean }) {
       </td>
       <td className="p-3 text-xs text-muted">{new Date(r.createdAt).toLocaleDateString('en-GB', { timeZone: 'Asia/Karachi' })}</td>
       <td className="space-y-2 p-3">
-        <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_STYLE[r.status]}`}>{STATUS_LABEL[r.status]}</span>
+        {!canEdit && <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_STYLE[r.status]}`}>{STATUS_LABEL[r.status]}</span>}
         <p className="text-xs text-muted">{NEXT_STEP[r.status]}</p>
         {canEdit && (r.status === 'pending' || r.status === 'printed') && (
           <Link href={`/admin/certificates/requests/${r.id}`} className="inline-flex items-center gap-1 text-xs font-semibold text-brand-dark hover:underline">

@@ -5,6 +5,13 @@ import { Check, PackageCheck, Truck, Undo2, X } from 'lucide-react';
 import { setRequestStatus } from '@/app/actions/certificates';
 
 type Status = 'pending' | 'printed' | 'posted' | 'cancelled';
+const LABEL: Record<Status, string> = { pending: 'New', printed: 'Printed', posted: 'Posted', cancelled: 'Cancelled' };
+const STYLE: Record<Status, string> = {
+  pending: 'bg-amber-100 text-amber-800',
+  printed: 'bg-sky-100 text-sky-800',
+  posted: 'bg-emerald-100 text-emerald-800',
+  cancelled: 'bg-gray-100 text-gray-600',
+};
 
 /**
  * The next step for a printed-copy request, one at a time:
@@ -15,15 +22,22 @@ export function RequestSteps({ id, status, note }: { id: number; status: Status;
   const [pending, start] = useTransition();
   const [tracking, setTracking] = useState(note);
   const [error, setError] = useState('');
+  const [done, setDone] = useState('');
   const go = (s: Status, n = note) =>
     start(async () => {
       setError('');
+      setDone('');
       const r = await setRequestStatus(id, s, n);
       if (!r.ok) setError(r.error);
+      else setDone(`Saved: now ${LABEL[s]}`);
     });
 
   return (
     <div className="space-y-2 text-xs">
+      <p className="font-semibold">
+        Status: <span className={`rounded-full px-2 py-0.5 ${STYLE[status]}`}>{LABEL[status]}</span>
+        {pending && <span className="ml-2 font-normal text-muted">Saving…</span>}
+      </p>
       {status === 'pending' && (
         <button type="button" className="btn-primary px-3 py-1.5 text-xs" disabled={pending} onClick={() => go('printed')}>
           <Check size={14} /> Mark as printed
@@ -70,7 +84,8 @@ export function RequestSteps({ id, status, note }: { id: number; status: Status;
           <Undo2 size={12} /> Not posted yet
         </button>
       )}
-      {error && <p className="text-red-600">{error}</p>}
+      {done && !pending && <p role="status" className="font-semibold text-emerald-700">{done}</p>}
+      {error && <p role="alert" className="text-red-600">{error}</p>}
     </div>
   );
 }

@@ -215,6 +215,7 @@ export async function setRequestStatus(requestId: number, status: 'pending' | 'p
   }
   await audit(admin.id, 'status', 'certificate_request', requestId, { status });
   revalidatePath('/admin/certificates');
+  revalidatePath(`/admin/certificates/requests/${requestId}`);
   revalidatePath('/dashboard/certificates');
   return { ok: true };
 }
