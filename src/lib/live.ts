@@ -64,6 +64,9 @@ async function zoomStarted(meetingId: string, account: number | null): Promise<b
   try {
     if (!started) started = zoomConfigured() && (await getMeeting(meetingId, account)).status === 'started';
   } catch (e) {
+    // Next stopped this render (prerender finished) and cancelled the Zoom call: not a real error.
+    // Hand it back to React and do not cache "not started" from a cancelled call.
+    if ((e as { digest?: string })?.digest === 'HANGING_PROMISE_REJECTION') throw e;
     console.error(e);
   }
   statusCache.set(meetingId, { started, at: Date.now() });
