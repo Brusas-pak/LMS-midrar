@@ -184,6 +184,8 @@ Then run `npm install`.
 
 35. **2026-12-22.** "Enroll in courses" on a user's profile shows only Published and Coming soon batches by default (staff enrol early in a coming-soon batch and publish it on the day); "Include private and drafts" shows the rest. Sorted by course A–Z, then newest batch number first (numeric sort, so #28 comes before #9).
 
+36. **2026-12-22.** Exam and result reminders (`src/lib/studentNotes.ts`). Dashboard "For you" and the course page (above the subject tabs, so exams in other subjects show too) list exams open now and not yet taken, or opening within 7 days, and "Your result is out" for 30 days after a result is released (links to the result card). Results board: an Email button per student (after release, when email is set up). Rule kept from now on: every student-facing event gets a reminder.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

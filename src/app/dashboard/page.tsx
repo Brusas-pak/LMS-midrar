@@ -4,7 +4,7 @@ import { LIVE_TODAY } from '@/lib/liveToday';
 import { Greeting } from '@/components/Greeting';
 import { Suspense } from 'react';
 import Link from 'next/link';
-import { Award, CalendarDays, ChevronRight, Clock, FileSignature, HeartHandshake, Lock, PlayCircle, Sparkles, Star, Video } from 'lucide-react';
+import { Award, CalendarDays, ClipboardCheck, Trophy, ChevronRight, Clock, FileSignature, HeartHandshake, Lock, PlayCircle, Sparkles, Star, Video } from 'lucide-react';
 import { Slider } from '@/components/Slider';
 import { requireUser } from '@/lib/auth';
 import { myBatches, type MyBatch } from '@/lib/access';
@@ -13,6 +13,7 @@ import { BatchCover } from '@/components/BatchCover';
 import { query } from '@/lib/db';
 import { classStatus, formatClassTime } from '@/lib/live';
 import { MoreTime } from './MoreTime';
+import { examsToTake, newResults, pkTime } from '@/lib/studentNotes';
 
 export const metadata = { title: 'My Courses' };
 
@@ -112,7 +113,14 @@ async function Courses() {
     const end = b.end_date ?? (b.expires_at ? new Intl.DateTimeFormat('en-CA').format(new Date(b.expires_at)) : null);
     return b.enrollment !== 'blocked' && end !== null && end >= shift(-60) && end <= shift(14);
   });
+  const exams = await examsToTake(user.id, openIds);
+  const results = await newResults(user.id);
   const notes: Note[] = [
+    ...exams.map((e): Note => ({
+      key: `e${e.id}`, icon: 'exam', title: e.open ? `Exam open · closes ${pkTime(e.closesAt)}` : `Exam opens ${pkTime(e.opensAt)}`,
+      text: `${e.title} · ${e.subject}`, href: `/learn/${e.batchId}/exam/${e.id}`, cta: e.open ? 'Start the exam' : 'See details',
+    })),
+    ...results.map((r): Note => ({ key: `r${r.batch_id}`, icon: 'result', title: 'Your result is out', text: `${r.course} · ${r.batch}`, href: `/learn/${r.batch_id}/result`, cta: 'See your result card' })),
     ...certs.map((c): Note => ({ key: `c${c.id}`, icon: 'cert', title: 'Your certificate is ready', text: c.title, href: '/dashboard/certificates', cta: 'Get your certificate' })),
     ...posted.map((r): Note => ({ key: `p${r.id}`, icon: 'cert', title: 'Printed copy posted', text: r.title, href: '/dashboard/certificates', cta: 'See the tracking number' })),
     ...expired.filter((b) => b.ask !== 'pending').map((b): Note => ({ key: `x${b.id}`, icon: 'time', title: 'Course access ended', text: `${b.course} · ${b.title}`, href: '#expired', cta: 'Ask for more time' })),
@@ -345,8 +353,8 @@ function Group({ label, items, empty, kind }: { label: string; items: Ev[]; empt
   );
 }
 
-type Note = { key: string; icon: 'cert' | 'time' | 'lor'; title: string; text: string; href: string; cta: string };
-const NOTE_ICON = { cert: Award, time: Clock, lor: FileSignature } as const;
+type Note = { key: string; icon: 'cert' | 'time' | 'lor' | 'exam' | 'result'; title: string; text: string; href: string; cta: string };
+const NOTE_ICON = { cert: Award, time: Clock, lor: FileSignature, exam: ClipboardCheck, result: Trophy } as const;
 
 /** Things to act on (certificate ready, course ended, LoR), above the classes. */
 function Notes({ notes }: { notes: Note[] }) {

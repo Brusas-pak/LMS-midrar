@@ -167,7 +167,20 @@ export function ResultsBoard({
                       <td className="p-2.5 text-center font-semibold">{x.grade}</td>
                       <td className={`p-2.5 text-center text-xs font-bold ${x.passed ? 'text-emerald-700' : 'text-red-600'}`}>{x.passed ? 'PASS' : 'FAIL'}</td>
                       <td className="no-print p-2.5 text-right">
-                        <button type="button" className="btn-ghost px-2.5 py-1 text-xs" onClick={() => setCard(x)}>Card</button>
+                        <span className="inline-flex gap-1.5">
+                          {r.published && mailReady && (
+                            <button
+                              type="button"
+                              className="btn-ghost px-2.5 py-1 text-xs"
+                              disabled={pending}
+                              title={`Email the result to ${x.email}`}
+                              onClick={() => confirm(`Email the result to ${x.name} (${x.email})?`) && run(() => emailResults(r.batchId, [x.userId]))}
+                            >
+                              <Mail size={13} /> Email
+                            </button>
+                          )}
+                          <button type="button" className="btn-ghost px-2.5 py-1 text-xs" onClick={() => setCard(x)}>Card</button>
+                        </span>
                       </td>
                     </tr>
                   );
