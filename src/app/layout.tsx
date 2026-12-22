@@ -1,6 +1,7 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Amiri, DM_Sans, Great_Vibes } from 'next/font/google';
 import { VersionWatch } from '@/components/VersionWatch';
+import { AppServiceWorker } from '@/components/AppInstall';
 import './globals.css';
 
 // UI font: DM Sans, the free look-alike of Circular Std used by the institute's current LMS.
@@ -14,6 +15,16 @@ const script = Great_Vibes({ variable: '--font-script', subsets: ['latin'], weig
 export const metadata: Metadata = {
   title: { default: 'Al Midrar LMS', template: '%s · Al Midrar LMS' },
   description: 'Al Midrar Institute learning portal',
+  applicationName: 'Al Midrar LMS',
+  // Installed on an iPhone: opens full screen with its own name under the icon.
+  appleWebApp: { capable: true, title: 'Al Midrar', statusBarStyle: 'default' },
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
+    { media: '(prefers-color-scheme: dark)', color: '#171717' },
+  ],
 };
 
 const THEME_SCRIPT = `try{if(localStorage.getItem('theme')==='dark')document.documentElement.classList.add('dark');if(localStorage.getItem('nav')==='closed')document.documentElement.dataset.nav='closed'}catch(e){}`;
@@ -28,6 +39,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
       <body className="min-h-full">
         {children}
         <VersionWatch />
+        <AppServiceWorker />
       </body>
     </html>
   );
