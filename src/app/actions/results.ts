@@ -7,6 +7,7 @@ import { audit, query } from '@/lib/db';
 import { batchResult, ordinal, type BatchResult, type ResultRow } from '@/lib/results';
 import { siteUrl } from '@/lib/siteUrl';
 import { esc, mailConfigured, sendMail } from '@/lib/mail';
+import { emailButton, emailPage, emailSmall, greeting } from '@/lib/emailLayout';
 import { hit, waitText } from '@/lib/rateLimit';
 import type { ActionResult } from './courses';
 
@@ -53,30 +54,37 @@ export async function setPublished(batchId: number, published: boolean): Promise
   return { ok: true };
 }
 
-function emailHtml(r: BatchResult, row: ResultRow, link: string) {
-  const cell = 'padding:8px 10px;border:1px solid #e5e7eb;';
+function emailHtml(r: BatchResult, row: ResultRow, link: string, base: string) {
+  const cell = 'padding:9px 10px;border:1px solid #E5DEC9;';
   const lines = r.subjects
     .map((s) => {
       const m = row.marks[s.id];
       const fail = row.failed.includes(s.id);
-      return `<tr><td style="${cell}" dir="auto">${esc(s.title)}</td><td style="${cell}text-align:center">${s.total}</td><td style="${cell}text-align:center">${s.passing}</td><td style="${cell}text-align:center;font-weight:bold;color:${fail ? '#dc2626' : '#111827'}">${m ?? 'Absent'}</td></tr>`;
+      return `<tr><td style="${cell}" dir="auto">${esc(s.title)}</td><td style="${cell}text-align:center">${s.total}</td><td style="${cell}text-align:center">${s.passing}</td><td style="${cell}text-align:center;font-weight:bold;color:${fail ? '#C0392B' : '#2C221E'}">${m ?? 'Absent'}</td></tr>`;
     })
     .join('');
-  return `<div style="font-family:Arial,Helvetica,sans-serif;color:#111827;max-width:600px;margin:auto;padding:16px">
-  <h2 style="margin:0 0 4px;color:#b45309">Your result: ${esc(r.course)}</h2>
-  <p style="margin:0 0 16px;color:#6b7280">${esc(r.batch)}</p>
-  <p dir="auto">Assalam u alaikum ${esc(row.name)},</p>
-  <p>Your result has been announced.</p>
-  <table style="border-collapse:collapse;width:100%;font-size:14px;margin:12px 0">
-    <thead><tr style="background:#fef3c7"><th style="${cell}text-align:left">Subject</th><th style="${cell}">Total</th><th style="${cell}">Passing</th><th style="${cell}">Obtained</th></tr></thead>
-    <tbody>${lines}
-      <tr style="background:#f9fafb;font-weight:bold"><td style="${cell}">Total</td><td style="${cell}text-align:center">${r.total}</td><td style="${cell}"></td><td style="${cell}text-align:center">${row.obtained}</td></tr>
-    </tbody>
-  </table>
-  <p style="font-size:15px"><b>${row.percent}%</b> · Grade <b>${row.grade}</b> · Position <b>${ordinal(row.position)}</b> of ${r.rows.length} · <b style="color:${row.passed ? '#15803d' : '#dc2626'}">${row.passed ? 'PASS' : 'FAIL'}</b></p>
-  <p><a href="${esc(link)}" style="display:inline-block;background:#d97706;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none">See and print your result card</a></p>
-  <p style="color:#6b7280;font-size:12px">Passing marks are ${r.passPercent}% of each subject. Al Midrar Institute</p>
-</div>`;
+  const pass = row.passed;
+  const stat = (label: string, value: string) =>
+    `<td style="padding:10px 6px;text-align:center;border:1px solid #E5DEC9;background:#FCFBF8;"><div style="font-size:12px;color:#7A6A5D;">${label}</div><div style="font-size:17px;font-weight:700;color:#5A1818;">${value}</div></td>`;
+  return emailPage(
+    base,
+    'Result announced',
+    `${greeting(row.name)}
+    <p style="margin:0 0 4px;">Your result for <strong dir="auto">${esc(r.course)}</strong> has been announced.</p>
+    <p style="margin:0 0 16px;color:#7A6A5D;font-size:13px;" dir="auto">${esc(r.batch)}</p>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin:8px 0 16px;"><tr>
+      ${stat('Percentage', `${row.percent}%`)}${stat('Grade', esc(row.grade))}${stat('Position', `${esc(ordinal(row.position))} of ${r.rows.length}`)}
+    </tr></table>
+    <div style="text-align:center;margin:0 0 16px;"><span style="display:inline-block;padding:6px 18px;border-radius:999px;font-weight:700;letter-spacing:1px;background:${pass ? '#F0FBF4' : '#FFF5F5'};color:${pass ? '#2D7D46' : '#C0392B'};border:1px solid ${pass ? '#2D7D46' : '#C0392B'};">${pass ? 'PASS' : 'FAIL'}</span></div>
+    <table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;font-size:14px;margin:12px 0;">
+      <thead><tr style="background:#5A1818;color:#ffffff;"><th style="${cell}text-align:left">Subject</th><th style="${cell}">Total</th><th style="${cell}">Passing</th><th style="${cell}">Obtained</th></tr></thead>
+      <tbody>${lines}
+        <tr style="background:#FAF6F0;font-weight:bold"><td style="${cell}">Total</td><td style="${cell}text-align:center">${r.total}</td><td style="${cell}"></td><td style="${cell}text-align:center">${row.obtained}</td></tr>
+      </tbody>
+    </table>
+    ${emailButton(link, 'See and print your result card')}
+    ${emailSmall(`Passing marks are ${r.passPercent}% of each subject.`)}`
+  );
 }
 
 function emailText(r: BatchResult, row: ResultRow, link: string) {
@@ -104,7 +112,7 @@ export async function emailResults(batchId: number, userIds?: number[]): Promise
   for (const row of r.rows) {
     if (want && !want.has(row.userId)) continue;
     try {
-      await sendMail(row.email, `Your result: ${r.course} (${r.batch})`, emailHtml(r, row, link), emailText(r, row, link));
+      await sendMail(row.email, `Your result: ${r.course} (${r.batch})`, emailHtml(r, row, link, base), emailText(r, row, link));
       sent++;
       await query('INSERT INTO result_emails (batch_id, user_id, ok, sent_by) VALUES ($1, $2, true, $3)', [batchId, row.userId, admin.id]);
     } catch (e) {

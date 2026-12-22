@@ -133,7 +133,7 @@ async function Courses() {
     ...expired.filter((b) => b.ask !== 'pending').map((b): Note => ({ key: `x${b.id}`, icon: 'time', title: 'Course access ended', text: `${b.course} · ${b.title}`, href: '#expired', cta: 'Ask for more time' })),
     ...ending.filter((b) => !lor.batches.includes(Number(b.id))).slice(0, 2).map((b): Note => ({
       key: `l${b.id}`, icon: 'lor', title: (b.end_date ?? '') >= today ? 'Your course is finishing' : 'Course finished',
-      text: `Need a Letter of Recommendation for ${b.course}? Ask for it here.`, href: '/dashboard/lor', cta: 'Ask for an LoR',
+      text: `Need a Letter of Recommendation for ${b.course}? Ask for it here.`, href: `/dashboard/lor?batch=${b.id}`, cta: 'Ask for an LoR',
     })),
   ];
 

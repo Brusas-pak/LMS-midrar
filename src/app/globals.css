@@ -220,3 +220,9 @@ label:has(> input[aria-invalid='true']) { border-color: #e5484d; box-shadow: 0 0
   .map-arc, .map-arc-dot, .map-arc-end, .map-sweep { animation: none; }
   .map-arc { stroke-dashoffset: 0; opacity: 0.5; }
 }
+
+/* LoR request sent: petals fall once over the page (transform and opacity only). */
+.petals { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 60; }
+.petal { position: absolute; top: -16px; width: 9px; height: 13px; border-radius: 60% 0 60% 0; opacity: 0; animation: petal-fall var(--dur, 3s) cubic-bezier(0.25, 0.6, 0.4, 1) var(--delay, 0s) both; }
+@keyframes petal-fall { 0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(0deg); } 8% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; transform: translate3d(var(--dx, 0), 105vh, 0) rotate(var(--rot, 360deg)); } }
+@media (prefers-reduced-motion: reduce) { .petals { display: none; } }

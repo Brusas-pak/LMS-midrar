@@ -194,6 +194,8 @@ Then run `npm install`.
 
 40. **2026-12-22.** Dashboard Zoom status: when Next stops a prerender it cancels the Zoom status fetch; `zoomStarted` in `src/lib/live.ts` now hands that cancel (`digest HANGING_PROMISE_REJECTION`) back to React instead of logging it, and does not cache "not started" from a cancelled call.
 
+41. **2026-12-22.** LoR page: the course that is finishing (ended in the last 60 days or ending in the next 14) is chosen in the form first, or the one from the dashboard link `/dashboard/lor?batch=ID` if it is the student's own; the student can still pick another. After sending, the form gives way to a "Request received" card with falling petals (CSS only, off with reduced motion) and the next steps; while a request is open the form for another course waits behind "Ask for another letter". Emails: LoR and result emails use the LoR portal's branded frame (`src/lib/emailLayout.ts`: maroon header, logo, Jazakumullah footer); every value is escaped.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

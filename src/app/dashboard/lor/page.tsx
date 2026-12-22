@@ -5,7 +5,7 @@ import { StudentShell } from '@/components/StudentShell';
 import { requireUser } from '@/lib/auth';
 import { queryOne } from '@/lib/db';
 import { formatClassTime } from '@/lib/live';
-import { lorCourses, myLors, vivaOpen, type MyLor } from '@/lib/lor';
+import { finishingCourse, lorCourses, myLors, vivaOpen, type MyLor } from '@/lib/lor';
 import { LorForm } from './LorForm';
 import { DisputeBox, VivaButton, WithdrawButton } from './LorActions';
 
@@ -18,6 +18,8 @@ const STEPS = ['Request sent', 'Viva', 'Decision', 'Letter'];
 const stepOf = (s: MyLor['status']) => (s === 'pending' ? 1 : s === 'viva' ? 2 : 3);
 /** Read once per request, outside render (the lint purity rule). */
 const nowMs = () => Date.now();
+/** Pakistan date `days` from today, YYYY-MM-DD. */
+const pkDay = (days: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date(nowMs() + days * 86400000));
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Karachi' });
 
 const BADGE: Record<MyLor['status'], [string, string]> = {
@@ -95,14 +97,19 @@ function Request({ r, now }: { r: MyLor; now: number }) {
   );
 }
 
-async function Content() {
+async function Content({ searchParams }: { searchParams: Promise<{ batch?: string | string[] }> }) {
   const user = await requireUser('student');
+  const asked = Number([(await searchParams).batch].flat()[0]);
   const [mine, courses, me] = await Promise.all([
     myLors(user.id),
     lorCourses(user.id),
     queryOne<{ phone: string; city: string; country: string }>('SELECT phone, city, country FROM users WHERE id = $1', [user.id]),
   ]);
   const now = nowMs();
+  // The course from the dashboard link if it is one of theirs, else the one finishing now. Only a first choice.
+  const initial = courses.some((c) => c.batchId === asked) ? asked : finishingCourse(courses, pkDay(0), pkDay(-60), pkDay(14));
+  // While a request is open, the form for another course stays folded away.
+  const busy = mine.some((r) => r.status === 'pending' || r.status === 'viva');
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <Link href="/dashboard" className="inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
@@ -121,7 +128,7 @@ async function Content() {
       {mine.map((r) => <Request key={r.id} r={r} now={now} />)}
 
       {courses.length > 0 ? (
-        <LorForm courses={courses} name={user.name} phone={me?.phone ?? ''} place={[me?.city, me?.country].filter(Boolean).join(', ')} />
+        <LorForm courses={courses} initial={initial} folded={busy} name={user.name} phone={me?.phone ?? ''} place={[me?.city, me?.country].filter(Boolean).join(', ')} />
       ) : (
         !mine.length && <p className="card p-5 text-sm text-muted">You can ask for a letter once you are enrolled in a course.</p>
       )}
@@ -136,11 +143,11 @@ async function Content() {
   );
 }
 
-export default function LorPage() {
+export default function LorPage({ searchParams }: PageProps<'/dashboard/lor'>) {
   return (
     <StudentShell>
       <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
-        <Content />
+        <Content searchParams={searchParams} />
       </Suspense>
     </StudentShell>
   );

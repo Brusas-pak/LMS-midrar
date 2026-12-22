@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { audit, query, queryOne } from '@/lib/db';
 import { esc, mailConfigured, sendMail } from '@/lib/mail';
 import { siteUrl } from '@/lib/siteUrl';
+import { emailButton, emailNote, emailPage, emailRows, emailSmall, greeting } from '@/lib/emailLayout';
 import { formatClassTime } from '@/lib/live';
 import { batchResult } from '@/lib/results';
 
@@ -34,7 +35,8 @@ async function log(requestId: number, from: string, to: string, actorId: number 
 
 // ── Student side ────────────────────────────────────────────────────────────
 
-export type LorCourse = { batchId: number; label: string };
+/** `end`: the batch's end date (YYYY-MM-DD), to pick the course that is finishing. */
+export type LorCourse = { batchId: number; label: string; end: string | null };
 export type MyLor = {
   id: number; ref: string; batchId: number; course: string; batch: string; status: LorStatus; note: string; copy: 'soft' | 'hard';
   vivaAt: string | null; vivaMin: number | null; createdAt: string; updatedAt: string;
@@ -44,8 +46,8 @@ export type MyLor = {
 
 /** Courses the student may ask a letter for: enrolled (allowed), batch not archived, no open or approved request. */
 export async function lorCourses(userId: number): Promise<LorCourse[]> {
-  const rows = await query<{ batch_id: string; course: string; batch: string }>(
-    `SELECT e.batch_id, c.title AS course, b.title AS batch
+  const rows = await query<{ batch_id: string; course: string; batch: string; end_date: string | null }>(
+    `SELECT e.batch_id, c.title AS course, b.title AS batch, to_char(b.end_date, 'YYYY-MM-DD') AS end_date
        FROM enrollments e JOIN batches b ON b.id = e.batch_id AND NOT b.archived JOIN courses c ON c.id = b.course_id
       WHERE e.user_id = $1 AND e.status = 'allowed'
         AND NOT EXISTS (SELECT 1 FROM lor_requests r WHERE r.user_id = $1 AND r.batch_id = e.batch_id AND r.status IN ('pending', 'viva', 'approved'))
@@ -53,7 +55,19 @@ export async function lorCourses(userId: number): Promise<LorCourse[]> {
       ORDER BY c.title, b.title`,
     [userId]
   );
-  return rows.map((r) => ({ batchId: Number(r.batch_id), label: `${r.course} · ${r.batch}` }));
+  return rows.map((r) => ({ batchId: Number(r.batch_id), label: `${r.course} · ${r.batch}`, end: r.end_date }));
+}
+
+/**
+ * The course to put in the form first: the one finishing now (ended in the last 60 days or ending in the
+ * next 14, closest to today first), else the only one. The student can still choose another.
+ */
+export function finishingCourse(courses: LorCourse[], today: string, from: string, to: string): number | null {
+  const near = courses
+    .filter((c) => c.end && c.end >= from && c.end <= to)
+    .sort((a, b) => Math.abs(Date.parse(a.end!) - Date.parse(today)) - Math.abs(Date.parse(b.end!) - Date.parse(today)));
+  if (near.length) return near[0].batchId;
+  return courses.length === 1 ? courses[0].batchId : null;
 }
 
 export async function myLors(userId: number): Promise<MyLor[]> {
@@ -402,14 +416,21 @@ async function mailStudent(id: number, kind: MailKind) {
       dispute_declined: ['Answer to your LoR dispute', `We checked again and the decision stays the same.${r.reply ? ` ${r.reply}` : ''}`],
     };
     const [title, body] = copy[kind];
-    const link = `${await siteUrl()}/dashboard/lor`;
-    const html = `<div style="font-family:Arial,Helvetica,sans-serif;color:#111827;max-width:520px;margin:auto;padding:16px">
-  <h2 style="margin:0 0 12px;color:#b45309">${esc(title)}</h2>
-  <p dir="auto">Assalam u alaikum ${esc(r.full_name)},</p>
-  <p dir="auto">${esc(body)}</p>
-  <p><a href="${esc(link)}" style="display:inline-block;background:#d97706;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold">Open my LoR page</a></p>
-  <p style="color:#6b7280;font-size:12px">LoR reference: ${esc(r.ref)} · Al Midrar Institute</p>
-</div>`;
+    const base = await siteUrl();
+    const link = `${base}/dashboard/lor`;
+    const tone = kind === 'approved' ? 'good' : kind === 'rejected' || kind === 'dispute_declined' ? 'bad' : kind === 'viva_cancelled' ? 'warn' : 'info';
+    const rows: [string, string][] = [['LoR reference', `<span style="white-space:nowrap">${esc(r.ref)}</span>`], ['Course', esc(r.course)]];
+    if (kind === 'viva' && when) rows.push(['Viva time (Pakistan)', `${esc(when)} · about ${r.viva_min ?? 20} minutes`]);
+    const html = emailPage(
+      base,
+      'Letter of Recommendation',
+      `${greeting(r.full_name)}
+      <h2 style="margin:0 0 4px;font-size:18px;color:#5A1818;">${esc(title)}</h2>
+      ${emailNote(esc(body), tone)}
+      ${emailRows(rows)}
+      ${emailButton(link, kind === 'viva' ? 'Open my LoR page to join' : 'Open my LoR page')}
+      ${emailSmall('Every step also shows on your LMS dashboard. Please quote your LoR reference when you contact us.')}`
+    );
     const text = `Assalam u alaikum ${r.full_name},\n\n${body}\n\n${link}\n\nLoR reference: ${r.ref}\nAl Midrar Institute`;
     await sendMail(r.email, `${title} [${r.ref}]`, html, text);
   } catch (e) {
