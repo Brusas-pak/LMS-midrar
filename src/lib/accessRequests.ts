@@ -7,8 +7,11 @@ import { audit, query, queryOne } from '@/lib/db';
  */
 export async function askMoreTime(userId: number, batchId: number, note: string): Promise<{ ok: boolean; error?: string }> {
   const expired = await queryOne(
-    `SELECT 1 FROM enrollments WHERE user_id = $1 AND batch_id = $2 AND status = 'allowed'
-        AND expires_at IS NOT NULL AND expires_at < CURRENT_DATE`,
+    `SELECT 1 FROM enrollments e JOIN batches b ON b.id = e.batch_id AND NOT b.archived
+      WHERE e.user_id = $1 AND e.batch_id = $2 AND e.status = 'allowed'
+        AND ((e.expires_at IS NOT NULL AND e.expires_at < CURRENT_DATE)
+             -- the batch ended and no time past its end was given to this student
+             OR (b.end_date IS NOT NULL AND b.end_date < CURRENT_DATE AND NOT (e.expires_at IS NOT NULL AND e.expires_at > b.end_date)))`,
     [userId, batchId]
   );
   if (!expired) return { ok: false, error: 'This course has not ended for you.' };
@@ -25,7 +28,7 @@ export type AccessRequest = { id: number; userId: number; name: string; email: s
 
 export async function pendingAccessRequests(): Promise<AccessRequest[]> {
   const rows = await query<{ id: string; user_id: string; name: string; email: string; batch: string; course: string; note: string; expired: string; created_at: Date }>(
-    `SELECT r.id, r.user_id, u.name, u.email, b.title AS batch, c.title AS course, r.note, to_char(e.expires_at, 'YYYY-MM-DD') AS expired, r.created_at
+    `SELECT r.id, r.user_id, u.name, u.email, b.title AS batch, c.title AS course, r.note, to_char(LEAST(COALESCE(e.expires_at, b.end_date), COALESCE(b.end_date, e.expires_at)), 'YYYY-MM-DD') AS expired, r.created_at
        FROM access_requests r
        JOIN users u ON u.id = r.user_id
        JOIN batches b ON b.id = r.batch_id

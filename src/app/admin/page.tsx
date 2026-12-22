@@ -1,9 +1,10 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
-import { BookOpen, ChevronRight, FileText, GraduationCap, PlayCircle, Video } from 'lucide-react';
+import { BookOpen, ChevronRight, Clock3, FileSignature, FileText, GraduationCap, PlayCircle, Printer, Video } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
 import { query, queryOne } from '@/lib/db';
 import { classStatus, formatClassTime } from '@/lib/live';
+import { closeEndedBatches } from '@/lib/batchClose';
 import { RecordingsAutoSync } from './RecordingsAutoSync';
 
 export const metadata = { title: 'Overview' };
@@ -18,6 +19,7 @@ const ACTION_TEXT: Record<string, string> = {
   allow: 'allowed',
   show: 'showed',
   hide: 'hid',
+  auto_private: 'made private (course ended)',
 };
 
 function ago(d: Date | string) {
@@ -31,6 +33,7 @@ function ago(d: Date | string) {
 async function Overview() {
   const user = await requireUser('admin', 'trainer');
   const isAdmin = user.role === 'admin';
+  await closeEndedBatches();
   // A trainer sees the numbers and classes of the batches they teach; admins see everything.
   const mine = isAdmin ? null : user.id;
   const MY_BATCH = `($1::bigint IS NULL OR b.id IN (SELECT batch_id FROM batch_trainers WHERE user_id = $1 AND active))`;
@@ -63,6 +66,25 @@ async function Overview() {
   const withStatus = await Promise.all(
     classes.map(async (c) => ({ ...c, status: await classStatus(c.start_at, c.duration_min, c.zoom_meeting_id, c.zoom_account_id === null ? null : Number(c.zoom_account_id)) }))
   );
+  // Requests that wait for staff (admins only): LoR requests and printed certificate copies.
+  type Waiting = { kind: 'lor' | 'print'; id: string; name: string; what: string; step: string; at: Date | string };
+  const waiting = isAdmin
+    ? await query<Waiting>(
+        `(SELECT 'lor' AS kind, r.id::text, r.full_name AS name, c.title || ' · ' || b.title AS what,
+                 CASE WHEN d.status = 'open' THEN 'Asked to check again' WHEN r.status = 'viva' THEN 'Viva set' ELSE 'New request' END AS step,
+                 COALESCE(d.created_at, r.updated_at) AS at
+            FROM lor_requests r JOIN batches b ON b.id = r.batch_id JOIN courses c ON c.id = b.course_id
+            LEFT JOIN lor_disputes d ON d.request_id = r.id
+           WHERE r.status IN ('pending', 'viva') OR d.status = 'open'
+           ORDER BY at LIMIT 8)
+         UNION ALL
+         (SELECT 'print', q.id::text, q.full_name, t.course_text, CASE WHEN q.status = 'printed' THEN 'Printed, to post' ELSE 'Printed copy asked' END, q.created_at
+            FROM certificate_requests q JOIN certificates t ON t.id = q.certificate_id
+           WHERE q.status IN ('pending', 'printed')
+           ORDER BY q.created_at LIMIT 8)
+         ORDER BY at`
+      )
+    : [];
   // The site-wide log is for admins only.
   const recent = isAdmin
     ? await query<{ name: string | null; action: string; entity: string; detail: Record<string, unknown>; at: Date | string }>(
@@ -146,7 +168,43 @@ async function Overview() {
         </section>
 
         {isAdmin && (
-        <section className="card rise h-fit overflow-hidden" style={{ animationDelay: '260ms' }}>
+        <section className="card rise h-fit overflow-hidden" style={{ animationDelay: '230ms' }}>
+          <div className="flex items-center justify-between border-b border-line px-5 py-4">
+            <h2 className="font-bold tracking-tight">Waiting for you</h2>
+            <span className="text-xs text-muted">LoR · printed copies</span>
+          </div>
+          {waiting.length === 0 ? (
+            <p className="px-5 py-8 text-center text-sm text-muted">Nothing waiting. New LoR requests and printed-copy requests show here.</p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {waiting.map((w) => (
+                <li key={`${w.kind}${w.id}`}>
+                  <Link
+                    href={w.kind === 'lor' ? `/admin/lor/${w.id}` : `/admin/certificates/requests/${w.id}`}
+                    className="group flex items-center gap-4 px-5 py-3.5 hover:bg-paper"
+                  >
+                    <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${w.kind === 'lor' ? 'bg-brand-soft text-brand-dark' : 'bg-violet-50 text-violet-700'}`}>
+                      {w.kind === 'lor' ? <FileSignature size={18} /> : <Printer size={18} />}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold group-hover:underline" dir="auto">{w.name}</span>
+                      <span className="block truncate text-xs text-muted" dir="auto">
+                        {w.kind === 'lor' ? 'LoR' : 'Certificate'} · {w.what}
+                      </span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800">
+                      <Clock3 size={13} /> {w.step} · {ago(w.at)}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        )}
+
+        {isAdmin && (
+        <section className="card rise h-fit overflow-hidden lg:col-start-2 lg:row-start-1 lg:row-span-2" style={{ animationDelay: '260ms' }}>
           <h2 className="border-b border-line px-5 py-4 font-bold tracking-tight">Recent activity</h2>
           <ul className="divide-y divide-line">
             {recent.map((r, i) => (

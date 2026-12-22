@@ -8,6 +8,7 @@ import { Award, CalendarDays, ClipboardCheck, Layers, Trophy, ChevronRight, Cloc
 import { Slider } from '@/components/Slider';
 import { requireUser } from '@/lib/auth';
 import { myBatches, type MyBatch } from '@/lib/access';
+import { closeEndedBatches } from '@/lib/batchClose';
 import { StudentShell } from '@/components/StudentShell';
 import { BatchCover } from '@/components/BatchCover';
 import { query } from '@/lib/db';
@@ -29,7 +30,8 @@ function pkDay(days: number) {
 }
 
 function BatchCard({ b, progress, index }: { b: MyBatch; progress?: Progress; index: number }) {
-  const open = b.enrollment === 'open' && b.status === 'published';
+  // 'private' here only means the batch ended and this student was given more time (myBatches).
+  const open = b.enrollment === 'open' && b.status !== 'coming_soon';
   const pct = progress && progress.total ? Math.round((progress.done / progress.total) * 100) : 0;
   const body = (
     <div
@@ -91,10 +93,11 @@ function BatchCard({ b, progress, index }: { b: MyBatch; progress?: Progress; in
 
 async function Courses() {
   const user = await requireUser('student');
+  await closeEndedBatches();
   const all = await myBatches(user.id);
   const current = all.filter((b) => b.enrollment !== 'expired');
   const expired = all.filter((b) => b.enrollment === 'expired');
-  const openIds = all.filter((b) => b.enrollment === 'open' && b.status === 'published').map((b) => Number(b.id));
+  const openIds = all.filter((b) => b.enrollment === 'open' && b.status !== 'coming_soon').map((b) => Number(b.id));
 
   // Notes for this student: a new certificate, a course ending (LoR), a course whose access ended.
   const certs = await query<{ id: string; title: string }>(

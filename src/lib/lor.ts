@@ -40,6 +40,8 @@ export type LorCourse = { batchId: number; label: string; end: string | null };
 export type MyLor = {
   id: number; ref: string; batchId: number; course: string; batch: string; status: LorStatus; note: string; copy: 'soft' | 'hard';
   vivaAt: string | null; vivaMin: number | null; createdAt: string; updatedAt: string;
+  /** A viva was set at some point (decided without one: the Viva step shows as skipped). */
+  hadViva: boolean;
   dispute: { status: 'open' | 'accepted' | 'declined'; reason: string; reply: string; createdAt: string } | null;
   disputeUntil: string | null; // ISO, while a rejected one can still be disputed
 };
@@ -73,11 +75,12 @@ export function finishingCourse(courses: LorCourse[], today: string, from: strin
 export async function myLors(userId: number): Promise<MyLor[]> {
   const rows = await query<{
     id: string; ref: string; batch_id: string; course: string; batch: string; status: LorStatus; student_note: string; copy: 'soft' | 'hard';
-    viva_at: Date | null; viva_min: number | null; created_at: Date; updated_at: Date; decided_at: Date | null;
+    viva_at: Date | null; viva_min: number | null; created_at: Date; updated_at: Date; decided_at: Date | null; had_viva: boolean;
     d_status: 'open' | 'accepted' | 'declined' | null; d_reason: string | null; d_reply: string | null; d_created: Date | null;
   }>(
     `SELECT r.id, r.ref, r.batch_id, c.title AS course, b.title AS batch, r.status, r.student_note, r.copy, r.viva_at, r.viva_min,
-            r.created_at, r.updated_at, r.decided_at, d.status AS d_status, d.reason AS d_reason, d.reply AS d_reply, d.created_at AS d_created
+            r.created_at, r.updated_at, r.decided_at, d.status AS d_status, d.reason AS d_reason, d.reply AS d_reply, d.created_at AS d_created,
+            (r.viva_at IS NOT NULL OR EXISTS (SELECT 1 FROM lor_history h WHERE h.request_id = r.id AND h.to_status = 'viva')) AS had_viva
        FROM lor_requests r JOIN batches b ON b.id = r.batch_id JOIN courses c ON c.id = b.course_id
        LEFT JOIN lor_disputes d ON d.request_id = r.id
       WHERE r.user_id = $1 ORDER BY r.created_at DESC LIMIT 50`,
@@ -88,7 +91,7 @@ export async function myLors(userId: number): Promise<MyLor[]> {
     const until = r.status === 'rejected' && r.decided_at && !r.d_status ? new Date(r.decided_at).getTime() + DISPUTE_DAYS * 86400_000 : 0;
     return {
       id: Number(r.id), ref: r.ref, batchId: Number(r.batch_id), course: r.course, batch: r.batch, status: r.status, note: r.student_note, copy: r.copy,
-      vivaAt: r.viva_at ? new Date(r.viva_at).toISOString() : null, vivaMin: r.viva_min,
+      vivaAt: r.viva_at ? new Date(r.viva_at).toISOString() : null, vivaMin: r.viva_min, hadViva: Boolean(r.had_viva),
       createdAt: new Date(r.created_at).toISOString(), updatedAt: new Date(r.updated_at).toISOString(),
       dispute: r.d_status ? { status: r.d_status, reason: r.d_reason ?? '', reply: r.d_reply ?? '', createdAt: new Date(r.d_created!).toISOString() } : null,
       disputeUntil: until > now ? new Date(until).toISOString() : null,

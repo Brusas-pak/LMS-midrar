@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
-import { CheckCircle2, ChevronLeft, ExternalLink, FileSignature } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, FileSignature } from 'lucide-react';
 import { StudentShell } from '@/components/StudentShell';
 import { requireUser } from '@/lib/auth';
 import { queryOne } from '@/lib/db';
@@ -10,9 +10,6 @@ import { LorForm } from './LorForm';
 import { DisputeBox, VivaButton, WithdrawButton } from './LorActions';
 
 export const metadata = { title: 'Letter of Recommendation' };
-
-/** Requests sent before the LoR moved into the LMS stay on the old portal. */
-const OLD_PORTAL = 'https://lor-midrar.vercel.app/track';
 
 const STEPS = ['Request sent', 'Viva', 'Decision', 'Letter'];
 const stepOf = (s: MyLor['status']) => (s === 'pending' ? 1 : s === 'viva' ? 2 : 3);
@@ -46,12 +43,18 @@ function Request({ r, now }: { r: MyLor; now: number }) {
 
       {done > 0 && (
         <ol className="mt-4 grid grid-cols-4 gap-1.5" aria-label="Steps">
-          {STEPS.map((s, i) => (
-            <li key={s} className="text-center">
-              <span className={`block h-1.5 rounded-full ${i < done ? 'bg-brand' : 'bg-line'}`} />
-              <span className={`mt-1 block text-[11px] ${i < done ? 'font-semibold' : 'text-muted'}`}>{s}</span>
-            </li>
-          ))}
+          {STEPS.map((s, i) => {
+            // Decided without a viva: the Viva step is shown as skipped, not as done.
+            const skipped = i === 1 && i < done && !r.hadViva;
+            return (
+              <li key={s} className="text-center">
+                <span className={`block h-1.5 rounded-full ${skipped ? 'bg-line' : i < done ? 'bg-brand' : 'bg-line'}`} />
+                <span className={`mt-1 block text-[11px] ${skipped ? 'text-muted' : i < done ? 'font-semibold' : 'text-muted'}`}>
+                  {skipped ? 'No viva' : s}
+                </span>
+              </li>
+            );
+          })}
         </ol>
       )}
 
@@ -133,12 +136,6 @@ async function Content({ searchParams }: { searchParams: Promise<{ batch?: strin
         !mine.length && <p className="card p-5 text-sm text-muted">You can ask for a letter once you are enrolled in a course.</p>
       )}
 
-      <p className="text-xs text-muted">
-        Sent a request on the old LoR portal before?{' '}
-        <a href={OLD_PORTAL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-brand-dark">
-          Track it there <ExternalLink size={12} />
-        </a>
-      </p>
     </div>
   );
 }

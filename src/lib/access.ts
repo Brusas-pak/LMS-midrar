@@ -3,12 +3,23 @@ import 'server-only';
 import { query, queryOne } from '@/lib/db';
 import type { CurrentUser } from '@/lib/auth';
 
-/** SQL condition: this student may open this batch right now. Uses $1 = user id, b = batches alias. */
+/**
+ * SQL (enrollment e, batch b): the batch has ended (end date passed) and this student was NOT given time past it.
+ * A student whose own access date is later than the batch's end keeps it, even after it goes private.
+ */
+const ENDED_FOR_STUDENT = `(b.end_date IS NOT NULL AND b.end_date < CURRENT_DATE AND NOT (e.expires_at IS NOT NULL AND e.expires_at > b.end_date))`;
+
+/**
+ * SQL condition: this student may open this batch right now. Uses $1 = user id, b = batches alias.
+ * Published and not ended; or ended (and so private) but this student was given time past the end.
+ */
 const OPEN_ENROLLMENT = `
   EXISTS (SELECT 1 FROM enrollments e
            WHERE e.user_id = $1 AND e.batch_id = b.id AND e.status = 'allowed'
-             AND (e.expires_at IS NULL OR e.expires_at >= CURRENT_DATE))
-  AND b.status = 'published' AND NOT b.archived`;
+             AND (e.expires_at IS NULL OR e.expires_at >= CURRENT_DATE)
+             AND NOT ${ENDED_FOR_STUDENT}
+             AND (b.status = 'published' OR (b.status = 'private' AND b.end_date IS NOT NULL AND b.end_date < CURRENT_DATE)))
+  AND NOT b.archived`;
 
 /**
  * SQL condition: in a "watch in order" batch, this recording (a, in section x) waits for an earlier one in the
@@ -128,11 +139,16 @@ export async function myBatches(userId: number) {
             (SELECT r.status FROM access_requests r WHERE r.user_id = e.user_id AND r.batch_id = b.id ORDER BY r.id DESC LIMIT 1) AS ask,
             CASE WHEN e.status = 'blocked' THEN 'blocked'
                  WHEN e.expires_at IS NOT NULL AND e.expires_at < CURRENT_DATE THEN 'expired'
+                 WHEN ${ENDED_FOR_STUDENT} THEN 'expired'
                  ELSE 'open' END AS enrollment
        FROM enrollments e
        JOIN batches b ON b.id = e.batch_id AND NOT b.archived
        JOIN courses c ON c.id = b.course_id
-      WHERE e.user_id = $1 AND b.status IN ('published', 'coming_soon')
+      WHERE e.user_id = $1
+        AND (b.status IN ('published', 'coming_soon')
+             -- ended batches (gone private): shown as ended for 6 months so the student can ask for more time, or while extended
+             OR (b.status = 'private' AND b.end_date IS NOT NULL AND b.end_date < CURRENT_DATE
+                 AND (b.end_date >= CURRENT_DATE - 180 OR (e.expires_at IS NOT NULL AND e.expires_at > b.end_date))))
       ORDER BY e.created_at DESC`,
     [userId]
   );
