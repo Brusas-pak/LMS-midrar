@@ -193,7 +193,7 @@ async function Courses() {
           <p className="text-sm text-muted">The office will add you to your course.</p>
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-[repeat(auto-fill,16rem)]">
+        <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),17rem))]">
           {current.map((b, i) => (
             <BatchCard key={b.id} b={b} progress={progress.get(String(b.id))} index={i} />
           ))}
@@ -203,7 +203,7 @@ async function Courses() {
       {comingSoon.length > 0 && (
         <Slider title="Coming soon" subtitle="New batches you can join">
           {comingSoon.map((b) => (
-            <div key={b.id} className="card group flex w-64 shrink-0 snap-start flex-col overflow-hidden">
+            <div key={b.id} className="card group flex w-[min(17rem,80vw)] shrink-0 snap-start flex-col overflow-hidden">
               <div className="relative h-36 overflow-hidden">
                 <BatchCover id={b.id} title={b.course} coverKey={b.cover_key} className="h-full w-full transition duration-500 group-hover:scale-105" />
                 <span className="absolute left-3 top-3 flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-semibold text-brand-dark">
@@ -228,7 +228,7 @@ async function Courses() {
       {initiatives.length > 0 && (
         <Slider title="Our welfare initiatives" subtitle="Touching lives through meaningful projects">
           {initiatives.map((w) => (
-            <Link key={w.id} href={`/dashboard/initiatives/${w.id}`} className="card group flex w-64 shrink-0 snap-start flex-col overflow-hidden transition hover:-translate-y-0.5 hover:shadow-md">
+            <Link key={w.id} href={`/dashboard/initiatives/${w.id}`} className="card group flex w-[min(17rem,80vw)] shrink-0 snap-start flex-col overflow-hidden transition hover:-translate-y-0.5 hover:shadow-md">
               <div className="relative h-36 overflow-hidden bg-paper">
                 {w.image_key ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -254,7 +254,7 @@ async function Courses() {
       {expired.length > 0 && (
         <>
           <h2 className="mt-8 mb-3 text-sm font-bold tracking-tight text-muted">Expired</h2>
-          <div className="grid gap-4 sm:grid-cols-[repeat(auto-fill,16rem)]">
+          <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),17rem))]">
             {expired.map((b, i) => (
               <BatchCard key={b.id} b={b} index={i} />
             ))}
