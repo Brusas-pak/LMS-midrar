@@ -3,10 +3,10 @@ import { LIVE_TODAY } from '@/lib/liveToday';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { Activity, Award, CheckCircle2, ChevronLeft, ClipboardCheck, Download, ExternalLink, FileText, Lock, PlayCircle, Video } from 'lucide-react';
+import { Activity, Award, CheckCircle2, ChevronLeft, ClipboardCheck, Download, ExternalLink, FileSignature, FileText, Lock, PlayCircle, Video } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
 import { openableBatch, waitsForEarlier } from '@/lib/access';
-import { examsToTake, pkTime } from '@/lib/studentNotes';
+import { examsToTake, lorNotes, pkTime } from '@/lib/studentNotes';
 import { query, queryOne } from '@/lib/db';
 import { StudentShell } from '@/components/StudentShell';
 import { BatchCover } from '@/components/BatchCover';
@@ -63,6 +63,7 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
   const resultOut = Boolean(await queryOne('SELECT 1 FROM batch_results WHERE batch_id = $1 AND published', [id]));
   // Exams in any subject of this course, so a student on another subject tab still sees them.
   const upcomingExams = user.role === 'student' ? await examsToTake(user.id, [Number(id)]) : [];
+  const lorHere = user.role === 'student' ? (await lorNotes(user.id)).notes.filter((n) => n.batchId === Number(id)) : [];
   const current = subjects.find((s) => Number(s.id) === Number(sp.subject)) ?? subjects[0];
   const sections = current
     ? await query<{ id: string; title: string }>(
@@ -142,7 +143,7 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
         </div>
       </section>
 
-      {(upcomingExams.length > 0 || resultOut) && (
+      {(upcomingExams.length > 0 || resultOut || lorHere.length > 0) && (
         <div className="rise mt-4 grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))]">
           {resultOut && (
             <Link href={`/learn/${id}/result`} className="card flex items-center gap-3 border-emerald-600/30 p-4 transition hover:border-emerald-600">
@@ -153,6 +154,16 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
               </span>
             </Link>
           )}
+          {lorHere.map((n) => (
+            <Link key={n.key} href="/dashboard/lor" className="card flex items-center gap-3 border-brand/40 p-4 transition hover:border-brand">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand"><FileSignature size={18} /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-bold tracking-tight">{n.title}</span>
+                <span className="block truncate text-xs text-muted">Letter of Recommendation</span>
+              </span>
+              <span className="shrink-0 text-xs font-semibold text-brand-dark">{n.cta}</span>
+            </Link>
+          ))}
           {upcomingExams.map((e) => (
             <Link key={e.id} href={`/learn/${id}/exam/${e.id}`} className="card flex items-center gap-3 border-brand/40 p-4 transition hover:border-brand">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand"><ClipboardCheck size={18} /></span>

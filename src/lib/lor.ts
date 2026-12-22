@@ -1,0 +1,418 @@
+import 'server-only';
+import crypto from 'node:crypto';
+import { audit, query, queryOne } from '@/lib/db';
+import { esc, mailConfigured, sendMail } from '@/lib/mail';
+import { siteUrl } from '@/lib/siteUrl';
+import { formatClassTime } from '@/lib/live';
+import { batchResult } from '@/lib/results';
+
+/**
+ * Letters of Recommendation inside the LMS (moved in from the LoR portal).
+ * pending → viva (a Zoom meeting, made like a class) → approved | rejected. A student may withdraw while it is open,
+ * and object to a rejection once within DISPUTE_DAYS. Every change is kept in lor_history; nothing is deleted.
+ */
+
+export const DISPUTE_DAYS = 14;
+export type LorStatus = 'pending' | 'viva' | 'approved' | 'rejected' | 'withdrawn';
+type Result = { ok: boolean; error?: string; id?: number };
+
+const clean = (v: unknown, max: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+const cleanLong = (v: unknown, max: number) => String(v ?? '').replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
+
+/** Viva join opens 15 minutes before and closes 30 minutes after the planned end. */
+export function vivaOpen(vivaAt: Date | string | null, min: number | null, now = Date.now()) {
+  if (!vivaAt) return false;
+  const t = new Date(vivaAt).getTime();
+  return now >= t - 15 * 60_000 && now <= t + ((min ?? 20) + 30) * 60_000;
+}
+
+async function log(requestId: number, from: string, to: string, actorId: number | null, note = '', vivaAt: string | null = null) {
+  await query('INSERT INTO lor_history (request_id, from_status, to_status, actor_id, viva_at, note) VALUES ($1, $2, $3, $4, $5, $6)', [
+    requestId, from, to, actorId, vivaAt, note.slice(0, 1000),
+  ]);
+}
+
+// ── Student side ────────────────────────────────────────────────────────────
+
+export type LorCourse = { batchId: number; label: string };
+export type MyLor = {
+  id: number; ref: string; batchId: number; course: string; batch: string; status: LorStatus; note: string; copy: 'soft' | 'hard';
+  vivaAt: string | null; vivaMin: number | null; createdAt: string; updatedAt: string;
+  dispute: { status: 'open' | 'accepted' | 'declined'; reason: string; reply: string; createdAt: string } | null;
+  disputeUntil: string | null; // ISO, while a rejected one can still be disputed
+};
+
+/** Courses the student may ask a letter for: enrolled (allowed), batch not archived, no open or approved request. */
+export async function lorCourses(userId: number): Promise<LorCourse[]> {
+  const rows = await query<{ batch_id: string; course: string; batch: string }>(
+    `SELECT e.batch_id, c.title AS course, b.title AS batch
+       FROM enrollments e JOIN batches b ON b.id = e.batch_id AND NOT b.archived JOIN courses c ON c.id = b.course_id
+      WHERE e.user_id = $1 AND e.status = 'allowed'
+        AND NOT EXISTS (SELECT 1 FROM lor_requests r WHERE r.user_id = $1 AND r.batch_id = e.batch_id AND r.status IN ('pending', 'viva', 'approved'))
+        AND NOT EXISTS (SELECT 1 FROM lor_requests r JOIN lor_disputes d ON d.request_id = r.id AND d.status = 'open' WHERE r.user_id = $1 AND r.batch_id = e.batch_id)
+      ORDER BY c.title, b.title`,
+    [userId]
+  );
+  return rows.map((r) => ({ batchId: Number(r.batch_id), label: `${r.course} · ${r.batch}` }));
+}
+
+export async function myLors(userId: number): Promise<MyLor[]> {
+  const rows = await query<{
+    id: string; ref: string; batch_id: string; course: string; batch: string; status: LorStatus; student_note: string; copy: 'soft' | 'hard';
+    viva_at: Date | null; viva_min: number | null; created_at: Date; updated_at: Date; decided_at: Date | null;
+    d_status: 'open' | 'accepted' | 'declined' | null; d_reason: string | null; d_reply: string | null; d_created: Date | null;
+  }>(
+    `SELECT r.id, r.ref, r.batch_id, c.title AS course, b.title AS batch, r.status, r.student_note, r.copy, r.viva_at, r.viva_min,
+            r.created_at, r.updated_at, r.decided_at, d.status AS d_status, d.reason AS d_reason, d.reply AS d_reply, d.created_at AS d_created
+       FROM lor_requests r JOIN batches b ON b.id = r.batch_id JOIN courses c ON c.id = b.course_id
+       LEFT JOIN lor_disputes d ON d.request_id = r.id
+      WHERE r.user_id = $1 ORDER BY r.created_at DESC LIMIT 50`,
+    [userId]
+  );
+  const now = Date.now();
+  return rows.map((r) => {
+    const until = r.status === 'rejected' && r.decided_at && !r.d_status ? new Date(r.decided_at).getTime() + DISPUTE_DAYS * 86400_000 : 0;
+    return {
+      id: Number(r.id), ref: r.ref, batchId: Number(r.batch_id), course: r.course, batch: r.batch, status: r.status, note: r.student_note, copy: r.copy,
+      vivaAt: r.viva_at ? new Date(r.viva_at).toISOString() : null, vivaMin: r.viva_min,
+      createdAt: new Date(r.created_at).toISOString(), updatedAt: new Date(r.updated_at).toISOString(),
+      dispute: r.d_status ? { status: r.d_status, reason: r.d_reason ?? '', reply: r.d_reply ?? '', createdAt: new Date(r.d_created!).toISOString() } : null,
+      disputeUntil: until > now ? new Date(until).toISOString() : null,
+    };
+  });
+}
+
+export type LorInput = { batchId: number; fullName: string; age: string | number; address: string; mapLink: string; phone: string; purpose: string; copy: string; declaration: boolean };
+
+export async function applyLor(userId: number, input: LorInput): Promise<Result> {
+  const batchId = Math.trunc(Number(input.batchId));
+  const fullName = clean(input.fullName, 100);
+  const age = Math.trunc(Number(input.age));
+  const address = clean(input.address, 300);
+  const mapLink = clean(input.mapLink, 300);
+  const phone = clean(input.phone, 30);
+  const purpose = cleanLong(input.purpose, 1500);
+  const copy = input.copy === 'hard' ? 'hard' : 'soft';
+  if (!(await lorCourses(userId)).some((c) => c.batchId === batchId)) return { ok: false, error: 'Pick one of your courses.' };
+  if (fullName.length < 2 || !/\p{L}/u.test(fullName)) return { ok: false, error: 'Write your full name as it should appear on the letter.' };
+  if (!Number.isInteger(age) || age < 10 || age > 120) return { ok: false, error: 'Write your age (10 to 120).' };
+  if (address.length < 3) return { ok: false, error: 'Write your address.' };
+  if (mapLink && !/^https:\/\/www\.google\.com\/maps\?q=-?\d{1,3}(\.\d+)?,-?\d{1,3}(\.\d+)?$/.test(mapLink)) return { ok: false, error: 'The location link is not valid. Add it again.' };
+  if (phone && !/^\+?[\d\s-]{7,20}$/.test(phone)) return { ok: false, error: 'Write a valid phone number, or leave it empty.' };
+  if (purpose.length < 10) return { ok: false, error: 'Write your current qualification and why you need the letter.' };
+  if (!input.declaration) return { ok: false, error: 'Please tick the confirmation at the end.' };
+
+  // Hard to guess, so a reference alone never reveals someone else's request.
+  for (let i = 0; i < 3; i++) {
+    const ref = `LOR-${new Date().getFullYear()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+    try {
+      const r = await queryOne<{ id: string }>(
+        `INSERT INTO lor_requests (ref, user_id, batch_id, full_name, age, address, map_link, phone, purpose, copy)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+        [ref, userId, batchId, fullName, age, address, mapLink, phone, purpose, copy]
+      );
+      const id = Number(r!.id);
+      await log(id, '', 'pending', userId);
+      await audit(userId, 'create', 'lor_request', id, { batch: batchId, copy });
+      await mailStudent(id, 'received');
+      return { ok: true, id };
+    } catch (e) {
+      const msg = String((e as Error)?.message ?? '');
+      if (msg.includes('lor_requests_one')) return { ok: false, error: 'You already have a request for this course.' };
+      if (!msg.includes('lor_requests_ref')) throw e;
+    }
+  }
+  return { ok: false, error: 'Could not save. Please try again.' };
+}
+
+/** The student takes back a request that is still being checked. Its viva meeting is removed from Zoom. */
+export async function withdrawLor(userId: number, id: number): Promise<Result> {
+  const r = await queryOne<{ status: LorStatus; zoom_meeting_id: string | null; zoom_account_id: string | null }>(
+    `UPDATE lor_requests n SET status = 'withdrawn', updated_at = now()
+       FROM (SELECT id, status, zoom_meeting_id, zoom_account_id FROM lor_requests WHERE id = $1 AND user_id = $2 AND status IN ('pending', 'viva') FOR UPDATE) o
+      WHERE n.id = o.id RETURNING o.status, o.zoom_meeting_id, o.zoom_account_id`,
+    [id, userId]
+  );
+  if (!r) return { ok: false, error: 'This request can no longer be withdrawn.' };
+  await removeMeeting(r.zoom_meeting_id, r.zoom_account_id);
+  await log(id, r.status, 'withdrawn', userId);
+  await audit(userId, 'withdraw', 'lor_request', id, {});
+  return { ok: true };
+}
+
+export async function disputeLor(userId: number, id: number, reason: string): Promise<Result> {
+  const text = cleanLong(reason, 1500);
+  if (text.length < 20) return { ok: false, error: 'Explain in a few lines (at least 20 characters) why it should be checked again.' };
+  const mine = (await myLors(userId)).find((x) => x.id === id);
+  if (!mine || !mine.disputeUntil) return { ok: false, error: 'This request cannot be disputed.' };
+  const r = await queryOne<{ id: string }>(
+    `INSERT INTO lor_disputes (request_id, reason) VALUES ($1, $2) ON CONFLICT (request_id) DO NOTHING RETURNING id`,
+    [id, text]
+  );
+  if (!r) return { ok: false, error: 'You have already disputed this decision.' };
+  await log(id, 'rejected', 'rejected', userId, 'Student asked to check again.');
+  await audit(userId, 'dispute', 'lor_request', id, {});
+  return { ok: true };
+}
+
+/** Where the viva button leads. Students: only their own, only around the viva time. Staff (admins): any request in viva. */
+export async function vivaUrl(user: { id: number; role: string }, id: number): Promise<string | null> {
+  const r = await queryOne<{ user_id: string; status: LorStatus; viva_at: Date | null; viva_min: number | null; zoom_meeting_id: string | null; zoom_account_id: string | null }>(
+    'SELECT user_id, status, viva_at, viva_min, zoom_meeting_id, zoom_account_id FROM lor_requests WHERE id = $1',
+    [id]
+  );
+  if (!r || r.status !== 'viva' || !r.zoom_meeting_id) return null;
+  const staff = user.role === 'admin';
+  if (!staff && (Number(r.user_id) !== user.id || !vivaOpen(r.viva_at, r.viva_min))) return null;
+  const { getMeeting } = await import('@/lib/zoom');
+  const m = await getMeeting(r.zoom_meeting_id, r.zoom_account_id === null ? null : Number(r.zoom_account_id));
+  const url = staff ? m.start_url : m.join_url;
+  return /^https:\/\/([a-z0-9-]+\.)*zoom\.us\//.test(url) ? url : null;
+}
+
+// ── Staff side ──────────────────────────────────────────────────────────────
+
+export type LorRow = { id: number; ref: string; name: string; email: string; course: string; batch: string; status: LorStatus; copy: string; vivaAt: string | null; createdAt: string; disputeOpen: boolean };
+
+export async function listLors(filter: string): Promise<LorRow[]> {
+  const where =
+    filter === 'open' ? "(r.status IN ('pending', 'viva') OR d.status = 'open')"
+    : filter === 'disputes' ? "d.status = 'open'"
+    : ['pending', 'viva', 'approved', 'rejected', 'withdrawn'].includes(filter) ? 'r.status = $1'
+    : 'true';
+  const rows = await query<{ id: string; ref: string; name: string; email: string; course: string; batch: string; status: LorStatus; copy: string; viva_at: Date | null; created_at: Date; d_status: string | null }>(
+    `SELECT r.id, r.ref, r.full_name AS name, u.email, c.title AS course, b.title AS batch, r.status, r.copy, r.viva_at, r.created_at, d.status AS d_status
+       FROM lor_requests r JOIN users u ON u.id = r.user_id JOIN batches b ON b.id = r.batch_id JOIN courses c ON c.id = b.course_id
+       LEFT JOIN lor_disputes d ON d.request_id = r.id
+      WHERE ${where} ORDER BY (r.status = 'viva') DESC, r.viva_at NULLS LAST, r.created_at DESC LIMIT 300`,
+    where.includes('$1') ? [filter] : []
+  );
+  return rows.map((r) => ({
+    id: Number(r.id), ref: r.ref, name: r.name, email: r.email, course: r.course, batch: r.batch, status: r.status, copy: r.copy,
+    vivaAt: r.viva_at ? new Date(r.viva_at).toISOString() : null, createdAt: new Date(r.created_at).toISOString(), disputeOpen: r.d_status === 'open',
+  }));
+}
+
+export async function lorCounts() {
+  const r = await queryOne<{ open: string; disputes: string }>(
+    `SELECT (SELECT count(*) FROM lor_requests WHERE status IN ('pending', 'viva')) AS open,
+            (SELECT count(*) FROM lor_disputes WHERE status = 'open') AS disputes`
+  );
+  return { open: Number(r?.open ?? 0), disputes: Number(r?.disputes ?? 0) };
+}
+
+/** One request with the student's record in that course, for the examiner. */
+export async function lorDetail(id: number) {
+  const r = await queryOne<{
+    id: string; ref: string; user_id: string; batch_id: string; full_name: string; age: number; address: string; map_link: string; phone: string;
+    purpose: string; copy: string; status: LorStatus; student_note: string; viva_at: Date | null; viva_min: number | null; zoom_meeting_id: string | null;
+    zoom_account_id: string | null; created_at: Date; email: string; account_name: string; course: string; batch: string;
+    enrolled_at: Date | null; expires_at: string | null; other_courses: string;
+  }>(
+    `SELECT r.id, r.ref, r.user_id, r.batch_id, r.full_name, r.age, r.address, r.map_link, r.phone, r.purpose, r.copy, r.status, r.student_note,
+            r.viva_at, r.viva_min, r.zoom_meeting_id, r.zoom_account_id, r.created_at,
+            u.email, u.name AS account_name, c.title AS course, b.title AS batch, e.created_at AS enrolled_at,
+            to_char(e.expires_at, 'YYYY-MM-DD') AS expires_at,
+            (SELECT count(*) FROM enrollments o WHERE o.user_id = r.user_id AND o.batch_id <> r.batch_id) AS other_courses
+       FROM lor_requests r JOIN users u ON u.id = r.user_id JOIN batches b ON b.id = r.batch_id JOIN courses c ON c.id = b.course_id
+       LEFT JOIN enrollments e ON e.user_id = r.user_id AND e.batch_id = r.batch_id
+      WHERE r.id = $1`,
+    [id]
+  );
+  if (!r) return null;
+  const userId = Number(r.user_id), batchId = Number(r.batch_id);
+  const IN_BATCH = `JOIN sections x ON x.id = a.section_id AND NOT x.archived JOIN subjects s ON s.id = x.subject_id AND NOT s.archived
+                    WHERE s.batch_id = $1 AND NOT a.archived`;
+  const rec = await queryOne<{ held: string; attended: string; videos: string; watched: string; exams: string; taken: string }>(
+    `SELECT
+       (SELECT count(*) FROM activities a JOIN live_classes l ON l.activity_id = a.id ${IN_BATCH} AND l.start_at < now()) AS held,
+       (SELECT count(DISTINCT t.activity_id) FROM live_attendance t JOIN activities a ON a.id = t.activity_id ${IN_BATCH} AND t.user_id = $2) AS attended,
+       (SELECT count(*) FROM activities a ${IN_BATCH} AND a.kind = 'video' AND a.visible) AS videos,
+       (SELECT count(*) FROM watch_progress w JOIN activities a ON a.id = w.activity_id ${IN_BATCH} AND a.kind = 'video' AND w.user_id = $2 AND w.completed) AS watched,
+       (SELECT count(*) FROM activities a ${IN_BATCH} AND a.kind = 'exam' AND a.visible) AS exams,
+       (SELECT count(DISTINCT t.activity_id) FROM exam_attempts t JOIN activities a ON a.id = t.activity_id ${IN_BATCH} AND t.user_id = $2 AND t.submitted_at IS NOT NULL) AS taken`,
+    [batchId, userId]
+  );
+  const result = await batchResult(batchId).catch(() => null);
+  const found = result?.rows.find((x) => x.userId === userId) ?? null;
+  const row = found && Object.values(found.marks).some((m) => m !== null) ? found : null; // no marks yet: show nothing, not 0% F
+  const history = await query<{ from_status: string; to_status: string; note: string; viva_at: Date | null; created_at: Date; actor: string | null }>(
+    `SELECT h.from_status, h.to_status, h.note, h.viva_at, h.created_at, u.name AS actor
+       FROM lor_history h LEFT JOIN users u ON u.id = h.actor_id WHERE h.request_id = $1 ORDER BY h.created_at, h.id`,
+    [id]
+  );
+  const dispute = await queryOne<{ reason: string; status: string; reply: string; created_at: Date }>(
+    'SELECT reason, status, reply, created_at FROM lor_disputes WHERE request_id = $1',
+    [id]
+  );
+  return {
+    id: Number(r.id), ref: r.ref, userId, batchId, fullName: r.full_name, accountName: r.account_name, email: r.email, age: r.age, address: r.address,
+    mapLink: r.map_link, phone: r.phone, purpose: r.purpose, copy: r.copy, status: r.status, note: r.student_note,
+    vivaAt: r.viva_at ? new Date(r.viva_at).toISOString() : null, vivaMin: r.viva_min, hasMeeting: !!r.zoom_meeting_id,
+    zoomAccount: r.zoom_account_id === null ? null : Number(r.zoom_account_id),
+    createdAt: new Date(r.created_at).toISOString(), course: r.course, batch: r.batch,
+    enrolledAt: r.enrolled_at ? new Date(r.enrolled_at).toISOString() : null, expiresAt: r.expires_at, firstCourse: Number(r.other_courses) === 0,
+    record: {
+      held: Number(rec?.held ?? 0), attended: Number(rec?.attended ?? 0), videos: Number(rec?.videos ?? 0), watched: Number(rec?.watched ?? 0),
+      exams: Number(rec?.exams ?? 0), taken: Number(rec?.taken ?? 0),
+      result: row ? { percent: row.percent, grade: row.grade, position: row.position, passed: row.passed, published: !!result?.published } : null,
+    },
+    history: history.map((h) => ({ from: h.from_status, to: h.to_status, note: h.note, vivaAt: h.viva_at ? new Date(h.viva_at).toISOString() : null, at: new Date(h.created_at).toISOString(), actor: h.actor ?? '' })),
+    dispute: dispute ? { reason: dispute.reason, status: dispute.status, reply: dispute.reply, at: new Date(dispute.created_at).toISOString() } : null,
+  };
+}
+export type LorDetail = NonNullable<Awaited<ReturnType<typeof lorDetail>>>;
+
+async function removeMeeting(meetingId: string | null, account: string | null) {
+  if (!meetingId) return;
+  try {
+    const { deleteMeeting } = await import('@/lib/zoom');
+    await deleteMeeting(meetingId, account === null ? null : Number(account));
+  } catch (e) {
+    console.error('LoR viva: Zoom meeting not removed', e); // the request still changes; an unused meeting harms no one
+  }
+}
+
+/** Sets (or moves) the viva: makes the Zoom meeting just like a class meeting, with a waiting room. */
+export async function scheduleViva(adminId: number, id: number, when: string, durationMin: number, account: number | null): Promise<Result> {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(when || ''))) return { ok: false, error: 'Pick the date and time.' };
+  const start = new Date(`${when}:00+05:00`);
+  if (Number.isNaN(start.getTime()) || start.getTime() < Date.now() - 5 * 60_000) return { ok: false, error: 'Pick a time that has not passed.' };
+  if (start.getTime() > Date.now() + 90 * 86400_000) return { ok: false, error: 'Pick a time within the next 90 days.' };
+  const dur = Math.round(Number(durationMin));
+  if (!Number.isFinite(dur) || dur < 5 || dur > 120) return { ok: false, error: 'Length must be 5 to 120 minutes.' };
+  if (account !== null && !(await queryOne('SELECT 1 FROM zoom_accounts WHERE id = $1 AND active', [account]))) return { ok: false, error: 'That Zoom account is not available.' };
+  const r = await queryOne<{ status: LorStatus; full_name: string; ref: string; zoom_meeting_id: string | null; zoom_account_id: string | null }>(
+    "SELECT status, full_name, ref, zoom_meeting_id, zoom_account_id FROM lor_requests WHERE id = $1 AND status IN ('pending', 'viva')",
+    [id]
+  );
+  if (!r) return { ok: false, error: 'This request is not open any more.' };
+  const { zoomConfigured, createMeeting } = await import('@/lib/zoom');
+  if (!zoomConfigured()) return { ok: false, error: 'Zoom keys are not set on the server yet.' };
+  let meeting;
+  try {
+    // The meeting opens 15 minutes early, like a class; the waiting room lets the examiner admit the student.
+    const linkAt = new Date(start.getTime() - 15 * 60_000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+    meeting = await createMeeting(`LoR viva · ${r.full_name} · ${r.ref}`.slice(0, 190), linkAt, dur + 15, { account, waitingRoom: true });
+  } catch (e) {
+    console.error(e);
+    return { ok: false, error: 'Zoom did not accept the meeting. Check the Zoom keys and try again.' };
+  }
+  const done = await queryOne(
+    `UPDATE lor_requests SET status = 'viva', viva_at = $2, viva_min = $3, zoom_meeting_id = $4, zoom_account_id = $5, handled_by = COALESCE(handled_by, $6), updated_at = now()
+      WHERE id = $1 AND status IN ('pending', 'viva') RETURNING id`,
+    [id, start.toISOString(), dur, String(meeting.id), account, adminId]
+  );
+  if (!done) {
+    await removeMeeting(String(meeting.id), account === null ? null : String(account));
+    return { ok: false, error: 'This request is not open any more.' };
+  }
+  await removeMeeting(r.zoom_meeting_id, r.zoom_account_id); // the old meeting, when the viva moved
+  await log(id, r.status, 'viva', adminId, r.status === 'viva' ? 'Viva moved.' : '', start.toISOString());
+  await audit(adminId, r.status === 'viva' ? 'move_viva' : 'schedule_viva', 'lor_request', id, { at: start.toISOString(), duration: dur, meeting: String(meeting.id), account });
+  await mailStudent(id, 'viva');
+  return { ok: true };
+}
+
+/** Cancels the viva (meeting removed in Zoom), back to "being checked". */
+export async function cancelViva(adminId: number, id: number): Promise<Result> {
+  const r = await queryOne<{ zoom_meeting_id: string | null; zoom_account_id: string | null }>(
+    `UPDATE lor_requests n SET status = 'pending', viva_at = NULL, viva_min = NULL, zoom_meeting_id = NULL, zoom_account_id = NULL, updated_at = now()
+       FROM (SELECT id, zoom_meeting_id, zoom_account_id FROM lor_requests WHERE id = $1 AND status = 'viva' FOR UPDATE) o
+      WHERE n.id = o.id RETURNING o.zoom_meeting_id, o.zoom_account_id`,
+    [id]
+  );
+  if (!r) return { ok: false, error: 'There is no viva to cancel.' };
+  await removeMeeting(r.zoom_meeting_id, r.zoom_account_id);
+  await log(id, 'viva', 'pending', adminId, 'Viva cancelled.');
+  await audit(adminId, 'cancel_viva', 'lor_request', id, {});
+  await mailStudent(id, 'viva_cancelled');
+  return { ok: true };
+}
+
+/** Approve or reject. A rejection needs a reason, which the student sees. */
+export async function decideLor(adminId: number, id: number, approve: boolean, note: string): Promise<Result> {
+  const text = cleanLong(note, 1000);
+  if (!approve && text.length < 5) return { ok: false, error: 'Write the reason; the student will see it.' };
+  const r = await queryOne<{ status: LorStatus; zoom_meeting_id: string | null; zoom_account_id: string | null; viva_at: Date | null }>(
+    `UPDATE lor_requests n SET status = $2, student_note = $3, decided_at = now(), handled_by = COALESCE(n.handled_by, $4), updated_at = now()
+       FROM (SELECT id, status, zoom_meeting_id, zoom_account_id, viva_at FROM lor_requests WHERE id = $1 AND status IN ('pending', 'viva') FOR UPDATE) o
+      WHERE n.id = o.id RETURNING o.status, o.zoom_meeting_id, o.zoom_account_id, o.viva_at`,
+    [id, approve ? 'approved' : 'rejected', text, adminId]
+  );
+  if (!r) return { ok: false, error: 'This request was already decided.' };
+  if (r.viva_at && new Date(r.viva_at).getTime() > Date.now()) await removeMeeting(r.zoom_meeting_id, r.zoom_account_id); // viva not needed any more
+  await log(id, r.status, approve ? 'approved' : 'rejected', adminId, text);
+  await audit(adminId, approve ? 'approve' : 'reject', 'lor_request', id, {});
+  await mailStudent(id, approve ? 'approved' : 'rejected');
+  return { ok: true };
+}
+
+/** Answer a dispute: accept sends the request back to "being checked", decline keeps the rejection. */
+export async function answerDispute(adminId: number, id: number, accept: boolean, reply: string): Promise<Result> {
+  const text = cleanLong(reply, 1000);
+  if (text.length < 5) return { ok: false, error: 'Write a short reply for the student.' };
+  if (accept) {
+    const clash = await queryOne(
+      `SELECT 1 FROM lor_requests o JOIN lor_requests r ON r.id = $1
+        WHERE o.user_id = r.user_id AND o.batch_id = r.batch_id AND o.id <> r.id AND o.status IN ('pending', 'viva', 'approved')`,
+      [id]
+    );
+    if (clash) return { ok: false, error: 'The student already has a newer request for this course. Decline this one and handle that request.' };
+  }
+  const d = await queryOne(
+    `UPDATE lor_disputes SET status = $2, reply = $3, resolved_by = $4, resolved_at = now() WHERE request_id = $1 AND status = 'open' RETURNING id`,
+    [id, accept ? 'accepted' : 'declined', text, adminId]
+  );
+  if (!d) return { ok: false, error: 'This dispute was already answered.' };
+  if (accept) {
+    await query(`UPDATE lor_requests SET status = 'pending', decided_at = NULL, student_note = '', updated_at = now() WHERE id = $1 AND status = 'rejected'`, [id]);
+    await log(id, 'rejected', 'pending', adminId, `Dispute accepted: ${text}`);
+  } else {
+    await log(id, 'rejected', 'rejected', adminId, `Dispute declined: ${text}`);
+  }
+  await audit(adminId, accept ? 'accept_dispute' : 'decline_dispute', 'lor_request', id, {});
+  await mailStudent(id, accept ? 'dispute_accepted' : 'dispute_declined');
+  return { ok: true };
+}
+
+// ── Emails to the student ───────────────────────────────────────────────────
+
+type MailKind = 'received' | 'viva' | 'viva_cancelled' | 'approved' | 'rejected' | 'dispute_accepted' | 'dispute_declined';
+
+/** Tells the student about each step. A failed email never undoes the change; the dashboard shows it too. */
+async function mailStudent(id: number, kind: MailKind) {
+  if (!mailConfigured()) return;
+  try {
+    const r = await queryOne<{ ref: string; full_name: string; email: string; course: string; viva_at: Date | null; viva_min: number | null; student_note: string; reply: string | null }>(
+      `SELECT r.ref, r.full_name, u.email, c.title AS course, r.viva_at, r.viva_min, r.student_note, d.reply
+         FROM lor_requests r JOIN users u ON u.id = r.user_id JOIN batches b ON b.id = r.batch_id JOIN courses c ON c.id = b.course_id
+         LEFT JOIN lor_disputes d ON d.request_id = r.id WHERE r.id = $1`,
+      [id]
+    );
+    if (!r) return;
+    const when = r.viva_at ? formatClassTime(r.viva_at) : '';
+    const copy: Record<MailKind, [string, string]> = {
+      received: ['We received your LoR request', `Your request for a Letter of Recommendation for ${r.course} has reached us. The faculty will check your record and set a short viva. You will see every step on your LMS dashboard.`],
+      viva: ['Your LoR viva is scheduled', `Your viva for ${r.course} is on ${when} (Pakistan time), about ${r.viva_min ?? 20} minutes. At that time open your LMS dashboard and press "Join viva". The button opens 15 minutes before.`],
+      viva_cancelled: ['Your LoR viva was cancelled', `The viva for ${r.course} was cancelled. We will set a new time and let you know.`],
+      approved: ['Your LoR is approved', `Your Letter of Recommendation for ${r.course} is approved. We are preparing the signed letter; your dashboard will tell you when it is ready.`],
+      rejected: ['About your LoR request', `Your request for ${r.course} was not approved.${r.student_note ? ` Reason: ${r.student_note}` : ''} If you think this is a mistake, you can ask us to check again from your LoR page within ${DISPUTE_DAYS} days.`],
+      dispute_accepted: ['Your LoR request is being checked again', `We will check your request again.${r.reply ? ` ${r.reply}` : ''} You will see the next step on your dashboard.`],
+      dispute_declined: ['Answer to your LoR dispute', `We checked again and the decision stays the same.${r.reply ? ` ${r.reply}` : ''}`],
+    };
+    const [title, body] = copy[kind];
+    const link = `${await siteUrl()}/dashboard/lor`;
+    const html = `<div style="font-family:Arial,Helvetica,sans-serif;color:#111827;max-width:520px;margin:auto;padding:16px">
+  <h2 style="margin:0 0 12px;color:#b45309">${esc(title)}</h2>
+  <p dir="auto">Assalam u alaikum ${esc(r.full_name)},</p>
+  <p dir="auto">${esc(body)}</p>
+  <p><a href="${esc(link)}" style="display:inline-block;background:#d97706;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold">Open my LoR page</a></p>
+  <p style="color:#6b7280;font-size:12px">LoR reference: ${esc(r.ref)} · Al Midrar Institute</p>
+</div>`;
+    const text = `Assalam u alaikum ${r.full_name},\n\n${body}\n\n${link}\n\nLoR reference: ${r.ref}\nAl Midrar Institute`;
+    await sendMail(r.email, `${title} [${r.ref}]`, html, text);
+  } catch (e) {
+    console.error('LoR email failed', kind, e);
+  }
+}

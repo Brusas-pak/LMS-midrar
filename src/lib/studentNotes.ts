@@ -45,3 +45,32 @@ export async function newResults(userId: number) {
 /** "Tue 24 Dec, 3:30 pm" in Pakistan time. */
 export const pkTime = (iso: string) =>
   new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Karachi' });
+
+export type LorNote = { key: string; title: string; text: string; cta: string; batchId: number };
+
+/** One reminder for each LoR step: viva time, being checked, approved, not approved (while it can be disputed), dispute answered. */
+export async function lorNotes(userId: number): Promise<{ notes: LorNote[]; batches: number[] }> {
+  const { myLors, vivaOpen } = await import('@/lib/lor');
+  const mine = await myLors(userId);
+  const now = Date.now();
+  const recent = (iso: string, days: number) => now - new Date(iso).getTime() < days * 86400_000;
+  const notes: LorNote[] = [];
+  for (const r of mine) {
+    const base = { key: `lor${r.id}`, text: `Letter of Recommendation · ${r.course}`, batchId: r.batchId };
+    if (r.status === 'viva' && r.vivaAt) {
+      const open = vivaOpen(r.vivaAt, r.vivaMin, now);
+      notes.push({ ...base, title: open ? 'Your LoR viva is now' : `LoR viva · ${pkTime(r.vivaAt)}`, cta: open ? 'Join viva' : 'See details' });
+    } else if (r.status === 'pending' && recent(r.updatedAt, 30)) {
+      notes.push({ ...base, title: r.dispute?.status === 'accepted' ? 'LoR being checked again' : 'LoR request being checked', cta: 'See status' });
+    } else if (r.status === 'approved' && recent(r.updatedAt, 30)) {
+      notes.push({ ...base, title: 'Your LoR is approved', cta: 'See details' });
+    } else if (r.status === 'rejected' && r.dispute && r.dispute.status !== 'open' && recent(r.updatedAt, 14)) {
+      notes.push({ ...base, title: 'Answer to your LoR dispute', cta: 'Read the answer' });
+    } else if (r.status === 'rejected' && r.dispute?.status === 'open') {
+      notes.push({ ...base, title: 'LoR: your request to check again is with us', cta: 'See status' });
+    } else if (r.status === 'rejected' && r.disputeUntil) {
+      notes.push({ ...base, title: 'LoR not approved', cta: 'See why' });
+    }
+  }
+  return { notes: notes.slice(0, 3), batches: mine.filter((r) => r.status !== 'withdrawn').map((r) => r.batchId) };
+}

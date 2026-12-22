@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Award, BookOpen, CalendarClock, ClipboardList, Globe, LayoutDashboard, LifeBuoy, QrCode, ReceiptText, Settings, Users } from 'lucide-react';
+import { Award, BookOpen, CalendarClock, ClipboardList, FileSignature, Globe, LayoutDashboard, LifeBuoy, QrCode, ReceiptText, Settings, Users } from 'lucide-react';
 
 const ITEMS = [
   { href: '/admin', label: 'Overview', icon: LayoutDashboard, exact: true, also: '', admin: false },
@@ -12,6 +12,7 @@ const ITEMS = [
   { href: '/admin/attendance', label: 'QR attendance', icon: QrCode, exact: false, also: '', admin: false },
   { href: '/admin/results', label: 'Results', icon: ClipboardList, exact: false, also: '', admin: false },
   { href: '/admin/certificates', label: 'Certificates', icon: Award, exact: false, also: '', admin: true },
+  { href: '/admin/lor', label: 'LoR requests', icon: FileSignature, exact: false, also: '', admin: true },
   { href: '/admin/invoices', label: 'Invoices', icon: ReceiptText, exact: false, also: '', admin: true },
   { href: '/admin/support', label: 'Support Tickets', icon: LifeBuoy, exact: false, also: '', admin: true },
   { href: '/admin/website', label: 'Website', icon: Globe, exact: false, also: '', admin: true },

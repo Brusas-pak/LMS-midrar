@@ -13,7 +13,7 @@ import { BatchCover } from '@/components/BatchCover';
 import { query } from '@/lib/db';
 import { classStatus, formatClassTime } from '@/lib/live';
 import { MoreTime } from './MoreTime';
-import { examsToTake, newResults, pkTime } from '@/lib/studentNotes';
+import { examsToTake, lorNotes, newResults, pkTime } from '@/lib/studentNotes';
 
 export const metadata = { title: 'My Courses' };
 
@@ -115,7 +115,9 @@ async function Courses() {
   });
   const exams = await examsToTake(user.id, openIds);
   const results = await newResults(user.id);
+  const lor = await lorNotes(user.id);
   const notes: Note[] = [
+    ...lor.notes.map((n): Note => ({ key: n.key, icon: 'lor', title: n.title, text: n.text, href: '/dashboard/lor', cta: n.cta })),
     ...exams.map((e): Note => ({
       key: `e${e.id}`, icon: 'exam', title: e.open ? `Exam open · closes ${pkTime(e.closesAt)}` : `Exam opens ${pkTime(e.opensAt)}`,
       text: `${e.title} · ${e.subject}`, href: `/learn/${e.batchId}/exam/${e.id}`, cta: e.open ? 'Start the exam' : 'See details',
@@ -124,9 +126,9 @@ async function Courses() {
     ...certs.map((c): Note => ({ key: `c${c.id}`, icon: 'cert', title: 'Your certificate is ready', text: c.title, href: '/dashboard/certificates', cta: 'Get your certificate' })),
     ...posted.map((r): Note => ({ key: `p${r.id}`, icon: 'cert', title: 'Printed copy posted', text: r.title, href: '/dashboard/certificates', cta: 'See the tracking number' })),
     ...expired.filter((b) => b.ask !== 'pending').map((b): Note => ({ key: `x${b.id}`, icon: 'time', title: 'Course access ended', text: `${b.course} · ${b.title}`, href: '#expired', cta: 'Ask for more time' })),
-    ...ending.slice(0, 2).map((b): Note => ({
+    ...ending.filter((b) => !lor.batches.includes(Number(b.id))).slice(0, 2).map((b): Note => ({
       key: `l${b.id}`, icon: 'lor', title: (b.end_date ?? '') >= today ? 'Your course is finishing' : 'Course finished',
-      text: `Need a Letter of Recommendation for ${b.course}? See how to apply.`, href: '/dashboard/lor', cta: 'How to get an LoR',
+      text: `Need a Letter of Recommendation for ${b.course}? Ask for it here.`, href: '/dashboard/lor', cta: 'Ask for an LoR',
     })),
   ];
 

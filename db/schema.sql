@@ -904,26 +904,6 @@ CREATE TABLE IF NOT EXISTS password_requests (
 CREATE UNIQUE INDEX IF NOT EXISTS password_requests_open ON password_requests (user_id) WHERE status = 'pending';
 CREATE OR REPLACE TRIGGER password_requests_no_delete BEFORE DELETE ON password_requests FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 
--- ── Supabase only: close its automatic public API ───────────────────────────
--- Supabase publishes every table in "public" through a web API for the roles anon/authenticated.
--- This app talks to Postgres directly and never uses that API, so those roles get no rights at all,
--- and row level security is on (with no policies) as a second lock. Plain Postgres has no such roles: skipped.
-DO $$
-DECLARE t record;
-BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
-    EXECUTE 'REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon, authenticated';
-    EXECUTE 'REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM anon, authenticated';
-    EXECUTE 'REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM anon, authenticated';
-    EXECUTE 'ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated';
-    EXECUTE 'ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM anon, authenticated';
-    EXECUTE 'ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM anon, authenticated';
-    FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' LOOP
-      EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t.tablename);
-    END LOOP;
-  END IF;
-END $$;
-
 -- ── Asking for more time on an expired batch ────────────────────────────────
 -- A student whose access ended asks; an admin gives a new end date or says no. One open ask per batch.
 CREATE TABLE IF NOT EXISTS access_requests (
@@ -945,6 +925,63 @@ ALTER TABLE batches ADD COLUMN IF NOT EXISTS in_order boolean NOT NULL DEFAULT f
 -- The real length of a video, the longest any player has reported, so a faked short length cannot finish it early.
 ALTER TABLE activities ADD COLUMN IF NOT EXISTS duration_sec integer CHECK (duration_sec IS NULL OR duration_sec BETWEEN 0 AND 86400);
 
+-- ── Letters of Recommendation (moved in from the LoR portal) ─────────────────
+-- A student asks for a letter for one of their courses; staff check the record, hold a viva on Zoom
+-- (made like a class meeting) and approve or reject. One open or approved request per course. Never deleted.
+CREATE TABLE IF NOT EXISTS lor_requests (
+  id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  ref             text        NOT NULL UNIQUE,
+  user_id         bigint      NOT NULL REFERENCES users(id),
+  batch_id        bigint      NOT NULL REFERENCES batches(id),
+  full_name       text        NOT NULL CHECK (length(full_name) BETWEEN 2 AND 100),
+  age             integer     NOT NULL CHECK (age BETWEEN 10 AND 120),
+  address         text        NOT NULL CHECK (length(address) BETWEEN 3 AND 300),
+  map_link        text        NOT NULL DEFAULT '' CHECK (length(map_link) <= 300),
+  phone           text        NOT NULL DEFAULT '' CHECK (length(phone) <= 30),
+  purpose         text        NOT NULL CHECK (length(purpose) BETWEEN 10 AND 1500),
+  copy            text        NOT NULL DEFAULT 'soft' CHECK (copy IN ('soft', 'hard')),
+  status          text        NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'viva', 'approved', 'rejected', 'withdrawn')),
+  student_note    text        NOT NULL DEFAULT '' CHECK (length(student_note) <= 1000),
+  viva_at         timestamptz,
+  viva_min        integer     CHECK (viva_min IS NULL OR viva_min BETWEEN 5 AND 120),
+  zoom_meeting_id text,
+  zoom_account_id bigint      REFERENCES zoom_accounts(id),
+  handled_by      bigint      REFERENCES users(id),
+  decided_at      timestamptz,
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  updated_at      timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS lor_requests_one ON lor_requests (user_id, batch_id) WHERE status IN ('pending', 'viva', 'approved');
+CREATE INDEX IF NOT EXISTS lor_requests_status ON lor_requests (status, created_at);
+CREATE OR REPLACE TRIGGER lor_requests_no_delete BEFORE DELETE ON lor_requests FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+
+-- Every status change, who made it and the note given (the request's timeline).
+CREATE TABLE IF NOT EXISTS lor_history (
+  id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  request_id  bigint      NOT NULL REFERENCES lor_requests(id),
+  from_status text        NOT NULL DEFAULT '',
+  to_status   text        NOT NULL,
+  actor_id    bigint      REFERENCES users(id),
+  viva_at     timestamptz,
+  note        text        NOT NULL DEFAULT '' CHECK (length(note) <= 1000),
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS lor_history_req ON lor_history (request_id, created_at);
+CREATE OR REPLACE TRIGGER lor_history_no_delete BEFORE DELETE ON lor_history FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+
+-- A rejected student may object once, within 14 days; an admin accepts (back to pending) or declines.
+CREATE TABLE IF NOT EXISTS lor_disputes (
+  id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  request_id  bigint      NOT NULL UNIQUE REFERENCES lor_requests(id),
+  reason      text        NOT NULL CHECK (length(reason) BETWEEN 20 AND 1500),
+  status      text        NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'accepted', 'declined')),
+  reply       text        NOT NULL DEFAULT '' CHECK (length(reply) <= 1000),
+  resolved_by bigint      REFERENCES users(id),
+  resolved_at timestamptz,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE OR REPLACE TRIGGER lor_disputes_no_delete BEFORE DELETE ON lor_disputes FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+
 -- ── Stuck pooler connections ────────────────────────────────────────────────
 -- A query with parameters goes in two steps (describe, then run). If a serverless function is frozen between
 -- them, the transaction pooler keeps that server connection forever; once all of them are stuck every page
@@ -959,5 +996,26 @@ BEGIN
        WHERE application_name = 'Supavisor' AND state = 'active' AND wait_event = 'ClientRead'
          AND pid <> pg_backend_pid() AND now() - state_change > interval '45 seconds'
     $job$);
+  END IF;
+END $$;
+
+-- ── Supabase only: close its automatic public API ───────────────────────────
+-- Supabase publishes every table in "public" through a web API for the roles anon/authenticated.
+-- This app talks to Postgres directly and never uses that API, so those roles get no rights at all,
+-- and row level security is on (with no policies) as a second lock. Plain Postgres has no such roles: skipped.
+-- Kept last in this file, so every table (also ones added later) gets the lock.
+DO $$
+DECLARE t record;
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    EXECUTE 'REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon, authenticated';
+    EXECUTE 'REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM anon, authenticated';
+    EXECUTE 'REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM anon, authenticated';
+    EXECUTE 'ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated';
+    EXECUTE 'ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM anon, authenticated';
+    EXECUTE 'ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM anon, authenticated';
+    FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' LOOP
+      EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t.tablename);
+    END LOOP;
   END IF;
 END $$;

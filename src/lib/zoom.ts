@@ -80,7 +80,7 @@ async function api<T>(method: string, path: string, body?: unknown, account: Zoo
 export type ZoomMeeting = { id: number; password?: string; start_url: string; join_url: string; status?: string };
 
 /** Schedules a meeting on the chosen account. startAt is an ISO time. Cloud recording needs a paid Zoom plan. */
-export function createMeeting(topic: string, startAt: string, durationMin: number, opts: { account?: ZoomAccount; record?: boolean } = {}) {
+export function createMeeting(topic: string, startAt: string, durationMin: number, opts: { account?: ZoomAccount; record?: boolean; waitingRoom?: boolean } = {}) {
   return api<ZoomMeeting>(
     'POST',
     '/users/me/meetings',
@@ -92,7 +92,7 @@ export function createMeeting(topic: string, startAt: string, durationMin: numbe
       timezone: 'Asia/Karachi',
       settings: {
         join_before_host: false,
-        waiting_room: false,
+        waiting_room: !!opts.waitingRoom,
         mute_upon_entry: true,
         host_video: true,
         participant_video: false,
