@@ -17,7 +17,7 @@ export function ExportMenu() {
   );
   return (
     <div className="relative">
-      <button type="button" className="btn-ghost text-sm" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+      <button type="button" className="btn-ghost w-full justify-center text-sm" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
         <Download size={15} /> Export (Excel)
       </button>
       {open && (

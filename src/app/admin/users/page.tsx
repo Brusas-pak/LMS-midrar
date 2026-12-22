@@ -5,7 +5,7 @@ import { requireUser } from '@/lib/auth';
 import { AddUserForm, ActiveToggle, UsersFilter } from './UserControls';
 import { ApprovalButtons, PasswordRequestButtons } from './ApprovalButtons';
 import { pendingRequests } from '@/lib/pwRequests';
-import { BulkUpload } from './BulkUpload';
+import { BulkUpload, BulkUploadButton } from './BulkUpload';
 import { ExportMenu } from './ExportMenu';
 
 export const metadata = { title: 'Users' };
@@ -40,7 +40,10 @@ async function Content({ searchParams }: PageProps<'/admin/users'>) {
           <h1 className="text-xl font-bold tracking-tight">Users</h1>
           <p className="text-sm text-muted">Admins, trainers and students. Open a name for the profile, enrollments and invoices. Accounts are disabled, never deleted.</p>
         </div>
-        <ExportMenu />
+        <div className="flex flex-col items-stretch gap-2">
+          <ExportMenu />
+          <BulkUploadButton />
+        </div>
       </div>
       <BulkUpload />
       {pwRequests.length > 0 && (

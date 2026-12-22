@@ -164,6 +164,8 @@ Then run `npm install`.
 
 28. **2026-12-22.** Student pages up to 1440 px wide (`StudentShell` main). Class notices sit under the greeting with a gap; one notice fills the row, several share it (`auto-fit` grid in `Notices.tsx`).
 
+29. **2026-12-22.** Enrollments export (Users > Export) is one row per enrollment like the old LMS's, with more: account state, course and batch ids, batch status, Allowed/Expired/Blocked, enrolled at/by (Sign-up self or the admin), last change at/by (audit log), billed/paid/fees state from invoices, last sign-in, and a Summary sheet. Super admin hidden from other admins here too. "Bulk upload users" button now sits under Export in the header; the panel still opens below.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

@@ -36,16 +36,72 @@ export async function GET(req: Request) {
     ] }]);
     name = 'users';
   } else if (kind === 'enrollments') {
-    const rows = await query<{ user_id: string; name: string; email: string; phone: string; batch_id: string; batch: string; course: string; status: string; created_at: Date; expires_at: string | null; active: boolean }>(
-      `SELECT e.user_id, u.name, u.email, u.phone, e.batch_id, b.title AS batch, c.title AS course, e.status, e.created_at, e.expires_at::text, u.active
-         FROM enrollments e JOIN users u ON u.id = e.user_id JOIN batches b ON b.id = e.batch_id JOIN courses c ON c.id = b.course_id
-        ORDER BY c.title, b.title, u.name`
+    // One row per enrollment, like the old LMS's export, plus fees and last sign-in.
+    type Row = {
+      user_id: string; name: string; email: string; phone: string; city: string; country: string; active: boolean; approval: string;
+      course_id: string; course: string; batch_id: string; batch: string; batch_status: string; status: string; expires_at: string | null;
+      created_at: Date; self: boolean; by_name: string | null; changed_at: Date | null; changed_by: string | null;
+      billed: string | null; paid: string | null; currency: string | null; last_in: Date | null;
+    };
+    const rows = await query<Row>(
+      `SELECT e.user_id, u.name, u.email, u.phone, u.city, u.country, u.active, u.approval,
+              c.id AS course_id, c.title AS course, b.id AS batch_id, b.title AS batch, b.status AS batch_status,
+              e.status, e.expires_at::text, e.created_at, (e.enrolled_by = e.user_id) AS self, eb.name AS by_name,
+              ch.at AS changed_at, cu.name AS changed_by,
+              f.billed::text, f.paid::text, f.currency,
+              (SELECT max(at) FROM security_log l WHERE l.user_id = u.id AND l.kind IN ('login', 'login_new_device')) AS last_in
+         FROM enrollments e
+         JOIN users u ON u.id = e.user_id
+         JOIN batches b ON b.id = e.batch_id
+         JOIN courses c ON c.id = b.course_id
+         LEFT JOIN users eb ON eb.id = e.enrolled_by
+         LEFT JOIN LATERAL (SELECT a.at, a.user_id FROM audit_log a WHERE a.entity = 'enrollment' AND a.entity_id = e.id ORDER BY a.at DESC LIMIT 1) ch ON true
+         LEFT JOIN users cu ON cu.id = ch.user_id
+         LEFT JOIN LATERAL (
+           SELECT sum(i.amount) AS billed, min(i.currency) AS currency,
+                  (SELECT COALESCE(sum(p.amount), 0) FROM payments p JOIN invoices i2 ON i2.id = p.invoice_id
+                    WHERE NOT p.voided AND NOT i2.cancelled AND i2.user_id = e.user_id AND i2.batch_id = e.batch_id) AS paid
+             FROM invoices i WHERE i.user_id = e.user_id AND i.batch_id = e.batch_id AND NOT i.cancelled) f ON true
+        WHERE $1::boolean OR NOT u.super_admin
+        ORDER BY c.title, b.title, u.name`,
+      [user?.superAdmin === true]
     );
-    bytes = makeXlsx([{ name: 'Enrollments', bold: [0], freeze: true, widths: [8, 26, 32, 18, 26, 26, 10, 10, 16, 14, 10], rows: [
-      ['User ID', 'Name', 'Email', 'WhatsApp', 'Course', 'Batch', 'Batch ID', 'Status', 'Enrolled', 'Expires', 'Account'],
-      ...rows.map((r): Cell[] => [Number(r.user_id), r.name, r.email, r.phone, r.course, r.batch, `B-${r.batch_id}`, r.status, day(r.created_at), r.expires_at ?? '', r.active ? 'Active' : 'Disabled']),
-    ] }]);
-    name = 'enrollments';
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date());
+    const state = (r: Row) => (r.status === 'blocked' ? 'Blocked' : r.expires_at && r.expires_at < today ? 'Expired' : 'Allowed');
+    const fees = (r: Row) => {
+      const billed = Number(r.billed ?? 0);
+      const paid = Number(r.paid ?? 0);
+      if (!billed) return 'No invoice';
+      return paid >= billed ? 'Paid' : paid > 0 ? 'Part paid' : 'Unpaid';
+    };
+    const BATCH: Record<string, string> = { published: 'Published', private: 'Private', coming_soon: 'Coming soon', draft: 'Draft' };
+    const count = (f: (r: Row) => boolean) => rows.filter(f).length;
+    bytes = makeXlsx([
+      { name: 'Summary', bold: [0], widths: [34, 14], rows: [
+        ['Enrollments', today],
+        ['Enrollment rows', rows.length],
+        ['Different students', new Set(rows.map((r) => r.user_id)).size],
+        ['Different batches', new Set(rows.map((r) => r.batch_id)).size],
+        ['Allowed', count((r) => state(r) === 'Allowed')],
+        ['Expired', count((r) => state(r) === 'Expired')],
+        ['Blocked', count((r) => state(r) === 'Blocked')],
+        ['Fees paid', count((r) => fees(r) === 'Paid')],
+        ['Fees part paid', count((r) => fees(r) === 'Part paid')],
+        ['Fees unpaid', count((r) => fees(r) === 'Unpaid')],
+        ['No invoice', count((r) => fees(r) === 'No invoice')],
+      ] },
+      { name: 'Enrollments', bold: [0], freeze: true, widths: [8, 24, 30, 16, 12, 12, 10, 10, 26, 9, 22, 12, 10, 18, 22, 12, 18, 20, 12, 12, 10, 12, 18], rows: [
+        ['User ID', 'Name', 'Email', 'WhatsApp', 'City', 'Country', 'Account', 'Course ID', 'Course', 'Batch ID', 'Batch', 'Batch status', 'Enrollment', 'Enrolled at', 'Enrolled by', 'Expires', 'Last changed at', 'Last changed by', 'Billed', 'Paid', 'Currency', 'Fees', 'Last sign-in'],
+        ...rows.map((r): Cell[] => [
+          Number(r.user_id), r.name, r.email, r.phone, r.city, r.country,
+          !r.active ? 'Disabled' : r.approval !== 'approved' ? 'Waiting approval' : 'Active',
+          Number(r.course_id), r.course, `B-${r.batch_id}`, r.batch, BATCH[r.batch_status] ?? r.batch_status, state(r),
+          pk(r.created_at), r.self ? 'Sign-up (self)' : r.by_name ?? '', r.expires_at ?? '', pk(r.changed_at), r.changed_by ?? '',
+          r.billed === null ? '' : Number(r.billed), r.billed === null ? '' : Number(r.paid ?? 0), r.currency ?? '', fees(r), pk(r.last_in),
+        ]),
+      ] },
+    ]);
+    name = `enrollments-${today}`;
   } else if (kind === 'active') {
     const rows = await query<{ id: string; name: string; email: string; phone: string; signins: string; classes: string; videos: string; exams: string; last_at: Date | null; batches: string | null }>(
       `WITH m AS (SELECT $1::timestamptz AS a, $1::timestamptz + interval '1 month' AS b),

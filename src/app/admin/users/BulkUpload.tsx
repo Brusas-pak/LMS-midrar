@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { FileSpreadsheet, Upload, X } from 'lucide-react';
 import { makeXlsx, type Cell } from '@/lib/xlsx';
 import { readCsv, readXlsx } from '@/lib/xlsxRead';
@@ -51,8 +51,30 @@ function template() {
   );
 }
 
+// The button sits in the page header under Export; the panel opens below the header. One small shared flag links them.
+let bulkOpen = false;
+const listeners = new Set<() => void>();
+const setOpen = (v: boolean) => {
+  bulkOpen = v;
+  listeners.forEach((l) => l());
+};
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+const useBulkOpen = () => useSyncExternalStore(subscribe, () => bulkOpen, () => false);
+
+export function BulkUploadButton() {
+  const open = useBulkOpen();
+  return (
+    <button type="button" className="btn-ghost w-full justify-center text-sm" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <Upload size={15} /> Bulk upload users
+    </button>
+  );
+}
+
 export function BulkUpload() {
-  const [open, setOpen] = useState(false);
+  const open = useBulkOpen();
   const [file, setFile] = useState('');
   const [table, setTable] = useState<string[][] | null>(null);
   const [rows, setRows] = useState<BulkRow[]>([]);
@@ -113,12 +135,7 @@ export function BulkUpload() {
 
   const count = (s: BulkResult['status']) => results?.filter((r) => r.status === s).length ?? 0;
 
-  if (!open)
-    return (
-      <button type="button" className="btn-ghost text-sm" onClick={() => setOpen(true)}>
-        <Upload size={15} /> Bulk upload users
-      </button>
-    );
+  if (!open) return null;
 
   const total = table ? Math.max(1, table.length) : 1;
   return (
