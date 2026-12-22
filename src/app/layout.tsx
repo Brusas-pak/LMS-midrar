@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   description: 'Al Midrar Institute learning portal',
 };
 
-const THEME_SCRIPT = `try{if(localStorage.getItem('theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}`;
+const THEME_SCRIPT = `try{if(localStorage.getItem('theme')==='dark')document.documentElement.classList.add('dark');if(localStorage.getItem('nav')==='closed')document.documentElement.dataset.nav='closed'}catch(e){}`;
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (

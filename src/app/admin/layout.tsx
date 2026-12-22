@@ -9,6 +9,7 @@ import { MorningCheck } from './MorningCheck';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { BackButton } from '@/components/BackButton';
 import { StaffAccountMenu } from '@/components/StaffAccountMenu';
+import { SidebarToggle } from './SidebarToggle';
 
 /** The menu for this user's role (needs the session, so it streams in). */
 async function RoleNav({ compact }: { compact?: boolean }) {
@@ -33,7 +34,8 @@ async function Who() {
 export default function AdminLayout({ children }: LayoutProps<'/admin'>) {
   return (
     <div className="flex min-h-screen">
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col bg-night p-4 text-white md:flex">
+      {/* Desktop sidebar: the header button slides it out to the left and back (choice kept in this browser). */}
+      <aside id="staff-nav" className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col overflow-hidden bg-night p-4 text-white transition-[margin-left,visibility] duration-300 ease-out motion-reduce:transition-none md:flex [html[data-nav=closed]_&]:invisible [html[data-nav=closed]_&]:-ml-64">
         <Link href="/admin" className="mb-8 flex items-center gap-2.5 px-2 pt-1">
           <span className="grid h-10 w-10 place-items-center rounded-xl bg-white">
             <Image src="/logo.png" alt="" width={32} height={23} style={{ height: 'auto' }} />
@@ -61,6 +63,7 @@ export default function AdminLayout({ children }: LayoutProps<'/admin'>) {
         <header className="sticky top-0 z-20 border-b border-line bg-surface/85 backdrop-blur">
           <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6">
             <div className="flex min-w-0 items-center gap-3">
+              <SidebarToggle />
               <Link href="/admin" className="flex items-center gap-2 md:hidden">
                 <Image className="logo-img" src="/logo.png" alt="" width={36} height={25} style={{ height: 'auto' }} />
               </Link>

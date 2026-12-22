@@ -121,8 +121,9 @@ async function Overview() {
                   >
                     <Video size={18} />
                   </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="flex items-center gap-2 truncate text-sm font-semibold">
+                  {/* The class name and details open its batch; the button on the right starts the class. */}
+                  <Link href={`/admin/batches/${c.batch_id}`} className="group min-w-0 flex-1 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2" title={`Open ${c.course} · ${c.batch}`}>
+                    <p className="flex items-center gap-2 truncate text-sm font-semibold group-hover:text-brand-600 group-hover:underline">
                       {c.status === 'live' && <span className="live-dot" />}
                       {c.title}
                       {c.status === 'live' && <span className="rounded-full bg-red-600 px-2 text-[10px] font-bold text-white">LIVE NOW</span>}
@@ -130,7 +131,7 @@ async function Overview() {
                     <p className="truncate text-xs text-muted" title={`${c.course} · ${c.batch}`}>
                       <span className="font-semibold text-ink">{c.course}</span> · {c.batch} · {formatClassTime(c.start_at)} · {c.duration_min} min · {Number(c.joined)} joined
                     </p>
-                  </div>
+                  </Link>
                   {/* Staff always enter as host: start it, or rejoin after a drop. */}
                   <Link
                     href={`/admin/batches/${c.batch_id}/live/${c.id}`}

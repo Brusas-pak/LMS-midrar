@@ -166,6 +166,8 @@ Then run `npm install`.
 
 29. **2026-12-22.** Enrollments export (Users > Export) is one row per enrollment like the old LMS's, with more: account state, course and batch ids, batch status, Allowed/Expired/Blocked, enrolled at/by (Sign-up self or the admin), last change at/by (audit log), billed/paid/fees state from invoices, last sign-in, and a Summary sheet. Super admin hidden from other admins here too. "Bulk upload users" button now sits under Export in the header; the panel still opens below.
 
+30. **2026-12-22.** Demo stalls fixed: with `prepare: false` a query is sent in two steps; a Vercel function frozen between them left Supavisor server connections stuck (`active` / `ClientRead`) until all 15 were gone and every save waited 60 s (ECHECKOUTTIMEOUT). `schema.sql` now schedules a pg_cron job (only where pg_cron exists) that ends pooler connections stuck like that for over 45 s. Admin sidebar hides/shows with a header button (slides left, kept per browser in `localStorage.nav`, applied before paint). Overview live-class rows open their batch.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

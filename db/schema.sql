@@ -920,3 +920,20 @@ BEGIN
     END LOOP;
   END IF;
 END $$;
+
+-- ── Stuck pooler connections ────────────────────────────────────────────────
+-- A query with parameters goes in two steps (describe, then run). If a serverless function is frozen between
+-- them, the transaction pooler keeps that server connection forever; once all of them are stuck every page
+-- and save waits 60 s and fails (seen 2026-12-22). Where pg_cron exists (Supabase), a job ends any pooler
+-- connection that has waited on its client in the middle of a query for over 45 s. A real query never does.
+-- It only closes connections, it touches no data. Without pg_cron (e.g. a plain server) nothing happens.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
+    PERFORM cron.schedule('lms_end_stuck_pooler_connections', '* * * * *', $job$
+      SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+       WHERE application_name = 'Supavisor' AND state = 'active' AND wait_event = 'ClientRead'
+         AND pid <> pg_backend_pid() AND now() - state_change > interval '45 seconds'
+    $job$);
+  END IF;
+END $$;
