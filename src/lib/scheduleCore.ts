@@ -170,7 +170,8 @@ function pkParts(d: Date | string) {
   return { date: `${p.year}-${p.month}-${p.day}`, local: `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}` };
 }
 
-const label = (l: LiveRow) => `${l.title} · ${pkParts(l.start_at).local.replace('T', ' ')}`;
+const label = (l: LiveRow) =>
+  `${l.title} · ${new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(l.start_at))}`;
 
 /** Reads pasted schedule messages and proposes what to do. Changes nothing. */
 /** The pickers (batches, their subjects, Zoom accounts) for rows made earlier, e.g. a WhatsApp proposal opened for changes. */

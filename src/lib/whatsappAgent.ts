@@ -350,7 +350,7 @@ async function handle(s: State, m: Inbound): Promise<Reply> {
     if (!res.done.length) return 'Karne ko kuch nahi.';
     const byKey = new Map(rows.map((r, i) => [r.key, i + 1]));
     // Say where each class went: batch, subject and time, so the office can find it in the LMS.
-    const where = new Map(rows.map((r) => [r.key, [r.batchLabel || r.heading, r.topic, r.when ? r.when.replace('T', ' ') : ''].filter(Boolean).join(' · ')]));
+    const where = new Map(rows.map((r) => [r.key, [r.batchLabel || r.heading, r.topic, r.when ? `${r.when.slice(8, 10)}/${r.when.slice(5, 7)} ${pkTime(new Date(`${r.when}:00+05:00`))}` : ''].filter(Boolean).join(' · ')]));
     const about = res.done.filter((d) => d.ok && d.id).map((d) => d.id!);
     if (src && about.length) remember(s, src, about);
     return {
