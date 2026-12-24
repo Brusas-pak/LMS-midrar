@@ -103,16 +103,32 @@ async function Content({ params, searchParams }: PageProps<'/admin/users/[id]'>)
 async function Courses({ id, active }: { id: number; active: boolean }) {
   const rows = await query<{
     id: string; batch_id: string; batch: string; course: string; status: string; expires_at: string | null; expired: boolean;
-    created_at: Date | string; by: string | null; watched: string; videos: string;
+    created_at: Date | string; by: string | null; watched: string; videos: string; lives: string; attended: string; exams: string; taken: string;
   }>(
     `SELECT e.id, b.id AS batch_id, b.title AS batch, c.title AS course, e.status, to_char(e.expires_at, 'YYYY-MM-DD') AS expires_at,
             (e.expires_at IS NOT NULL AND e.expires_at < CURRENT_DATE) AS expired, e.created_at, eb.name AS by,
-            (SELECT count(*) FROM watch_progress w JOIN activities a ON a.id = w.activity_id JOIN sections x ON x.id = a.section_id
-               JOIN subjects s ON s.id = x.subject_id WHERE w.user_id = e.user_id AND w.completed AND s.batch_id = b.id) AS watched,
-            (SELECT count(*) FROM activities a JOIN sections x ON x.id = a.section_id JOIN subjects s ON s.id = x.subject_id
-              WHERE s.batch_id = b.id AND a.kind = 'video' AND NOT a.archived) AS videos
+            p.watched, p.videos, p.lives, p.attended, p.exams, p.taken
        FROM enrollments e JOIN batches b ON b.id = e.batch_id JOIN courses c ON c.id = b.course_id
        LEFT JOIN users eb ON eb.id = e.enrolled_by
+       -- Progress like the old LMS, from everything in the course: recordings watched, live classes
+       -- attended (classes that have started), exams submitted (exams that have opened).
+       LEFT JOIN LATERAL (
+         SELECT count(*) FILTER (WHERE a.kind IN ('video', 'audio')) AS videos,
+                count(*) FILTER (WHERE a.kind IN ('video', 'audio') AND EXISTS (
+                  SELECT 1 FROM watch_progress w WHERE w.activity_id = a.id AND w.user_id = e.user_id AND w.completed)) AS watched,
+                count(*) FILTER (WHERE a.kind = 'live' AND lc.start_at <= now()) AS lives,
+                count(*) FILTER (WHERE a.kind = 'live' AND lc.start_at <= now() AND EXISTS (
+                  SELECT 1 FROM live_attendance la WHERE la.activity_id = a.id AND la.user_id = e.user_id)) AS attended,
+                count(*) FILTER (WHERE a.kind = 'exam' AND ex.opens_at <= now()) AS exams,
+                count(*) FILTER (WHERE a.kind = 'exam' AND ex.opens_at <= now() AND EXISTS (
+                  SELECT 1 FROM exam_attempts t WHERE t.activity_id = a.id AND t.user_id = e.user_id AND t.submitted_at IS NOT NULL)) AS taken
+           FROM activities a
+           JOIN sections x ON x.id = a.section_id AND NOT x.archived
+           JOIN subjects s ON s.id = x.subject_id AND NOT s.archived
+           LEFT JOIN live_classes lc ON lc.activity_id = a.id
+           LEFT JOIN exams ex ON ex.activity_id = a.id
+          WHERE s.batch_id = b.id AND a.visible AND NOT a.archived
+       ) p ON true
       WHERE e.user_id = $1 ORDER BY e.created_at DESC`,
     [id]
   );
@@ -141,7 +157,13 @@ async function Courses({ id, active }: { id: number; active: boolean }) {
           <tbody className="divide-y divide-line">
             {rows.length === 0 && <tr><td colSpan={5} className="px-4 py-10 text-center text-muted">Not enrolled in any batch yet.</td></tr>}
             {rows.map((r) => {
-              const pct = Number(r.videos) ? Math.round((Number(r.watched) / Number(r.videos)) * 100) : 0;
+              // The average of the parts this course has (a course without exams is not held back by them).
+              const parts = [
+                { done: Number(r.watched), total: Number(r.videos), label: 'recordings' },
+                { done: Number(r.attended), total: Number(r.lives), label: 'live' },
+                { done: Number(r.taken), total: Number(r.exams), label: 'exams' },
+              ].filter((x) => x.total > 0);
+              const pct = parts.length ? Math.round((parts.reduce((t, x) => t + Math.min(1, x.done / x.total), 0) / parts.length) * 100) : 0;
               const blocked = r.status === 'blocked';
               return (
                 <tr key={r.id} className={blocked ? 'opacity-60' : ''}>
@@ -151,9 +173,21 @@ async function Courses({ id, active }: { id: number; active: boolean }) {
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
-                      <span className="h-1.5 w-24 overflow-hidden rounded-full bg-paper"><span className="block h-full bg-brand" style={{ width: `${pct}%` }} /></span>
-                      <span className="text-xs text-muted">{r.watched}/{r.videos} videos</span>
+                      <span
+                        role="progressbar"
+                        aria-label={`${r.batch} progress`}
+                        aria-valuenow={pct}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        className="h-2 w-28 overflow-hidden rounded-full bg-paper"
+                      >
+                        <span className="progress-fill block h-full rounded-full bg-brand" style={{ '--w': `${pct}%` } as React.CSSProperties} />
+                      </span>
+                      <span className="text-sm font-semibold tabular-nums">{pct}%</span>
                     </div>
+                    <p className="mt-1 text-[11px] text-muted">
+                      {parts.length ? parts.map((x) => `${Math.min(x.done, x.total)}/${x.total} ${x.label}`).join(' · ') : 'Nothing to count yet'}
+                    </p>
                   </td>
                   <td className="px-4 py-3 text-muted">{r.expires_at ? dateText(r.expires_at) : 'No limit'}</td>
                   <td className="px-4 py-3">

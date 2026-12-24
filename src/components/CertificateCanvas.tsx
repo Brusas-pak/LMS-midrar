@@ -3,6 +3,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { FIELD_ORDER, type Fields, type FontName } from '@/lib/certificateFields';
+import { saveInApp } from '@/lib/appNative';
 
 /**
  * Draws a certificate in the browser: the template picture at full size, then the text on top.
@@ -135,10 +136,14 @@ export const CertificateCanvas = forwardRef<CertificateHandle, { template: CertT
           const h = template.height * scale;
           doc.addPage([w, h]).drawImage(jpg, { x: 0, y: 0, width: w, height: h });
           const bytes = await doc.save();
-          const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }));
+          const pdf = new Blob([bytes as BlobPart], { type: 'application/pdf' });
+          const name = `${fileName.replace(/[^\w\- ]+/g, '').trim() || 'certificate'}.pdf`;
+          // In our phone app the page cannot download a file it made: the app saves it to Downloads.
+          if (await saveInApp(pdf, name)) return;
+          const url = URL.createObjectURL(pdf);
           const a = document.createElement('a');
           a.href = url;
-          a.download = `${fileName.replace(/[^\w\- ]+/g, '').trim() || 'certificate'}.pdf`;
+          a.download = name;
           document.body.appendChild(a);
           a.click();
           a.remove();

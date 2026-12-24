@@ -5,6 +5,7 @@ import { Eye, EyeOff, Mail, Printer, Trophy, X } from 'lucide-react';
 import { emailResults, setPassPercent, setPublished } from '@/app/actions/results';
 import { ResultCard } from '@/components/ResultCard';
 import { ordinal, type BatchResult, type ResultRow } from '@/lib/resultShared';
+import { printPage } from '@/lib/appNative';
 
 const today = () => new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 const MEDAL = ['text-amber-500', 'text-slate-400', 'text-orange-700'];
@@ -30,7 +31,7 @@ export function ResultsBoard({
   const print = (what: 'sheet' | 'card') => {
     setPrinting(what);
     setTimeout(() => {
-      window.print();
+      printPage();
       setPrinting(null);
     }, 50);
   };

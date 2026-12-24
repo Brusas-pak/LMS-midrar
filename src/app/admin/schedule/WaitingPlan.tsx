@@ -19,6 +19,7 @@ export function WaitingPlan({ at, rows, accounts, choose }: { at: number; rows: 
   const router = useRouter();
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const usable = rows.some((r) => r.on);
   const decide = (ok: boolean) =>
     start(async () => {
       const r = await decideWhatsAppPlan(at, ok);
@@ -43,12 +44,13 @@ export function WaitingPlan({ at, rows, accounts, choose }: { at: number; rows: 
           </li>
         ))}
       </ol>
+      {!usable && <p className="mt-3 text-sm text-amber-700">Nothing in this message can be created (no class or batch was found). Drop it and send the schedule again.</p>}
       {choose && <p className="mt-3 text-sm text-amber-700">First choose the classes on WhatsApp (for example: only 1, 1 and 2, or both).</p>}
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <button type="button" disabled={pending || choose} onClick={() => decide(true)} className="btn-primary disabled:opacity-50">
+        <button type="button" disabled={pending || choose || !usable} onClick={() => decide(true)} className="btn-primary disabled:opacity-50">
           <Check size={16} /> Yes, create it
         </button>
-        <button type="button" disabled={pending || choose} onClick={() => window.dispatchEvent(new CustomEvent('wa-plan-edit', { detail: at }))} className="btn-ghost">
+        <button type="button" disabled={pending || choose || !usable} onClick={() => window.dispatchEvent(new CustomEvent('wa-plan-edit', { detail: at }))} className="btn-ghost">
           <Pencil size={16} /> Change time, Zoom or name
         </button>
         <button type="button" disabled={pending} onClick={() => decide(false)} className="btn-ghost">

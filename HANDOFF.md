@@ -247,6 +247,12 @@ Then run `npm install`.
 - `PullRefresh` (root layout, app mode only): pull down from the top to `router.refresh()`; not on live/exam pages, text boxes, dialogs or scrolled boxes. Chip drawn in CSS (`.pull-refresh`) from one `--pull` variable. No new APK needed.
 - "Course access ended" reminder now links to `/dashboard#expired` (the app's Reminders tab had no #expired on its page, so the tap did nothing).
 
+### 58. Overall progress, app grid, app print/save/location, 👍 as a message (2026-12-24)
+- Admin user › Enrolled courses: progress is the average of recordings watched, live classes attended (started ones) and exams submitted (opened ones), only the parts a course has; bar fills from 0 (`.progress-fill`).
+- App: My courses is a 2-column grid of compact cards (`.batch-grid` etc., app mode only).
+- App 1.1.0 (versionCode 2): location permission; `AppToolsPlugin` (print via Android print/Save as PDF, save a page-made PDF/picture to Downloads, only on our host, max 25 MB). Web side `src/lib/appNative.ts` (`printPage`, `saveInApp`) with browser fallback; used by result/invoice print, admin report/results print and certificate download. LocationButton gives phone-settings advice in the app.
+- WhatsApp agent: 👍/👎 typed as a message = yes/no; a message with nothing usable never replaces a waiting plan; Daily schedule disables create when no line can be done.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

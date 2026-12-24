@@ -3,12 +3,13 @@
 import { useRef, useState, useTransition } from 'react';
 import { useKeepForm } from '@/components/useKeepForm';
 import { Printer } from 'lucide-react';
+import { printPage } from '@/lib/appNative';
 import { cancelInvoice, createInvoice, recordPayment, voidPayment } from '@/app/actions/invoices';
 import { FormError, SubmitButton } from '@/components/forms';
 
 export function PrintButton() {
   return (
-    <button type="button" onClick={() => window.print()} className="btn-ghost border border-line">
+    <button type="button" onClick={() => printPage()} className="btn-ghost border border-line">
       <Printer size={16} /> Print / save PDF
     </button>
   );

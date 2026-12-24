@@ -270,8 +270,14 @@ async function handle(s: State, m: Inbound): Promise<Reply> {
     if (REACT_NO.has(emoji)) return handle(s, { ...m, type: 'text', text: { body: 'no' } });
     return 'Is message par 👍 = kar do, 👎 = chhor do.';
   }
-  const text = (m.text?.body ?? '').trim().slice(0, 40_000);
+  let text = (m.text?.body ?? '').trim().slice(0, 40_000);
   if (m.type !== 'text' || !text) return s.owner === m.from ? 'Sirf likh kar bhejen (text).' : null;
+  // 👍 or 👎 sent as a message (not as a reaction) is a yes or no too.
+  const marks = text.replace(/\s+/g, '').match(/\p{Extended_Pictographic}\p{Emoji_Modifier}?\uFE0F?/gu);
+  if (marks && marks.join('') === text.replace(/\s+/g, '')) {
+    if (marks.every((e) => REACT_YES.has(e) || REACT_YES.has(e.replace(/\uFE0F/g, '')))) text = 'yes';
+    else if (marks.every((e) => REACT_NO.has(e) || REACT_NO.has(e.replace(/\uFE0F/g, '')))) text = 'no';
+  }
 
   // Not linked yet: only the one-time code is accepted.
   if (!s.owner || s.owner !== m.from) {
@@ -373,6 +379,11 @@ async function handle(s: State, m: Inbound): Promise<Reply> {
   if (!plan.ok) return `${roman(plan.error)}\n\n${HELP}`;
   // Over WhatsApp nothing can be picked from a list, so a line with a missing batch or subject is left out.
   for (const r of plan.rows) if (!r.batchId || (r.action === 'create' && (!r.subjectId || !r.when))) r.on = false;
+  // Nothing in it can be done: never let it replace a schedule that is still waiting.
+  if (!plan.rows.some((r) => r.on))
+    return s.pending
+      ? `Is message mein koi schedule nahi mila.\n\nPichla schedule abhi bhi intezar mein hai:\n${describe(s.pending.rows, s.pending.accounts)}\n\nKarna ho to *yes*, chhorna ho to *no*.`
+      : `Is message mein koi schedule nahi mila. Office ka poora message paste karen.\n\n${HELP}`;
   s.pending = { rows: plan.rows, at: Date.now(), accounts: plan.accounts, src: m.id };
   const warned = describe(plan.rows, plan.accounts).includes('⚠');
   return `Maine yeh parha:\n${describe(plan.rows, plan.accounts)}\n\nKarna ho to *yes*, koi line chhorni ho to *skip 2*, sab chhorna ho to *no*. Zoom apne alfaaz mein chunen, maslan *line 2 zoom 2 se*.${warned ? '\n⚠ = us line ka batch, subject ya time nahi mila: LMS (Daily schedule) mein theek karen ya skip karen.' : ''}`;

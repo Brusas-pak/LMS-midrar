@@ -26,6 +26,7 @@ import {
 import { makeXlsx, type Cell, type Sheet } from '@/lib/xlsx';
 import { noteReportExport } from '@/app/actions/report';
 import { Donut, StackedBars, saveFile, svgToPng, type BarRow } from './charts';
+import { printPage } from '@/lib/appNative';
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const niceDate = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? `${Number(d.slice(8))} ${MON[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}` : '');
@@ -278,7 +279,7 @@ export function ReportView({ batch, students, sessions, today }: { batch: { id: 
           <button onClick={exportExcel} disabled={!!busy || !shown.length} className="btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-sm disabled:opacity-50">
             <FileSpreadsheet size={15} /> {busy === 'excel' ? 'Making…' : 'Excel (full report)'}
           </button>
-          <button onClick={async () => (await note('print')) && window.print()} disabled={!shown.length} className="btn-ghost inline-flex items-center gap-1.5 px-3 py-1.5 text-sm disabled:opacity-50">
+          <button onClick={async () => (await note('print')) && printPage()} disabled={!shown.length} className="btn-ghost inline-flex items-center gap-1.5 px-3 py-1.5 text-sm disabled:opacity-50">
             <Printer size={15} /> Print / PDF
           </button>
         </div>

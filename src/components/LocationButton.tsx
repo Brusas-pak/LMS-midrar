@@ -54,8 +54,10 @@ export function LocationButton({
         setBusy(false);
         setError(
           err.code === err.PERMISSION_DENIED
-            ? 'Location is blocked. Allow it from the lock icon next to the address bar, or type it in.'
-            : 'We could not get your location. Please try again or type it in.'
+            ? document.documentElement.dataset.app
+              ? 'Location is off for this app. Open your phone Settings › Apps › Al Midrar LMS › Permissions › Location, allow it, then try again. Or type it in.'
+              : 'Location is blocked. Allow it from the lock icon next to the address bar, or type it in.'
+            : 'We could not get your location. Turn on your phone’s location (GPS) and try again, or type it in.'
         );
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
@@ -84,7 +86,7 @@ export function LocationButton({
       )}
       <span className="text-[11px] text-muted">
         {hint}
-        {!pin && ' · If your browser asks, please press “Allow”.'}
+        {!pin && ' · If your phone or browser asks, please press “Allow”.'}
       </span>
       {error && (
         <p className="w-full text-xs text-red-600" role="alert">

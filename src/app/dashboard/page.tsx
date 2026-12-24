@@ -37,19 +37,19 @@ function BatchCard({ b, progress, index }: { b: MyBatch; progress?: Progress; in
   const pct = progress && progress.total ? Math.round((progress.done / progress.total) * 100) : 0;
   const body = (
     <div
-      className={`card rise group flex h-full flex-col overflow-hidden transition duration-300 ${
+      className={`batch-card card rise group flex h-full flex-col overflow-hidden transition duration-300 ${
         open ? 'hover:-translate-y-1 hover:border-brand/60 hover:shadow-lg hover:shadow-brand/10' : 'opacity-70 grayscale-[40%]'
       }`}
       style={{ animationDelay: `${120 + index * 70}ms` }}
     >
-      <div className="relative h-36 overflow-hidden">
+      <div className="batch-cover relative h-36 overflow-hidden">
         <BatchCover id={b.id} title={b.course} coverKey={b.cover_key} className="h-full w-full transition duration-500 group-hover:scale-105" />
         {b.status === 'coming_soon' && (
           <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-semibold text-blue-700">Coming soon</span>
         )}
       </div>
-      <div className="flex flex-1 flex-col p-4">
-        <p className="text-xs font-semibold text-muted">{b.course}</p>
+      <div className="batch-body flex flex-1 flex-col p-4">
+        <p className="line-clamp-1 text-xs font-semibold text-muted">{b.course}</p>
         <h2 className="mt-0.5 font-bold leading-snug tracking-tight">{b.title}</h2>
         {open && progress && progress.total > 0 && (
           <div className="mt-4">
@@ -266,7 +266,7 @@ async function Courses({ reminders = false }: { reminders?: boolean }) {
           <p className="text-sm text-muted">The office will add you to your course.</p>
         </div>
       ) : (
-        <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),17rem))]">
+        <div className="batch-grid grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),17rem))]">
           {current.map((b, i) => (
             <BatchCard key={b.id} b={b} progress={progress.get(String(b.id))} index={i} />
           ))}
@@ -327,7 +327,7 @@ async function Courses({ reminders = false }: { reminders?: boolean }) {
       {expired.length > 0 && (
         <>
           <h2 id="expired" className="mt-8 mb-3 scroll-mt-24 text-sm font-bold tracking-tight text-muted">Expired</h2>
-          <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),17rem))]">
+          <div className="batch-grid grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),17rem))]">
             {expired.map((b, i) => (
               <BatchCard key={b.id} b={b} index={i} />
             ))}
