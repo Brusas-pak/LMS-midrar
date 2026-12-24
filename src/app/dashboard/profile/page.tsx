@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { AppMenu } from '@/components/AppMenu';
 import QRCode from 'qrcode';
 import { Mail, MapPin, Phone } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
@@ -48,7 +49,8 @@ async function Profile() {
       </section>
 
       <div className="space-y-6">
-        <PushCard variant="row" />
+        <AppMenu />
+        <div className="site-only"><PushCard variant="row" /></div>
         <ProfileForms name={u.name} phone={u.phone} city={u.city} country={u.country} asked={!!(await openRequestOf(user.id))} />
       </div>
     </div>

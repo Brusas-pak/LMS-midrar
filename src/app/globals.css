@@ -226,3 +226,11 @@ label:has(> input[aria-invalid='true']) { border-color: #e5484d; box-shadow: 0 0
 .petal { position: absolute; top: -16px; width: 9px; height: 13px; border-radius: 60% 0 60% 0; opacity: 0; animation: petal-fall var(--dur, 3s) cubic-bezier(0.25, 0.6, 0.4, 1) var(--delay, 0s) both; }
 @keyframes petal-fall { 0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(0deg); } 8% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; transform: translate3d(var(--dx, 0), 105vh, 0) rotate(var(--rot, 360deg)); } }
 @media (prefers-reduced-motion: reduce) { .petals { display: none; } }
+
+/* Phone app mode (html[data-app], set before first paint in app/layout.tsx): app bars instead of the site header. */
+html:not([data-app]) .app-only { display: none !important; }
+html[data-app] .site-only { display: none !important; }
+html[data-app] body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
+html[data-app] .app-main { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
+/* Sign-in, sign-up and password pages in the app: just the form, no website header or footer. */
+html[data-app] body:has(.auth-shell) .public-chrome { display: none !important; }

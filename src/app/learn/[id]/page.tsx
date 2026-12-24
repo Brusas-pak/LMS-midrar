@@ -122,7 +122,7 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
 
   return (
     <>
-      <Link href="/dashboard" className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
+      <Link href="/dashboard" className="site-only mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> My courses
       </Link>
       <Notices batchIds={[Number(batch.id)]} />

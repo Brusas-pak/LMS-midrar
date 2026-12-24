@@ -7,6 +7,7 @@ import { logout } from '@/app/actions/auth';
 import { ThemeToggle } from './ThemeToggle';
 import { AccountMenu } from './AccountMenu';
 import { BackButton } from './BackButton';
+import { AppBars } from './AppBars';
 
 async function Account() {
   const user = await getCurrentUser();
@@ -18,7 +19,7 @@ async function Account() {
 export function StudentShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-line bg-surface/85 px-4 backdrop-blur sm:px-6">
+      <header className="site-only sticky top-0 z-20 flex h-16 items-center justify-between border-b border-line bg-surface/85 px-4 backdrop-blur sm:px-6">
         <Link href="/dashboard" className="flex items-center gap-2">
           <Image className="logo-img" src="/logo.png" alt="" width={44} height={31} style={{ height: 'auto' }} />
           <span className="hidden text-sm font-bold tracking-tight sm:inline">Al Midrar LMS</span>
@@ -38,7 +39,8 @@ export function StudentShell({ children }: { children: ReactNode }) {
           </Suspense>
         </div>
       </header>
-      <main className="mx-auto max-w-[1440px] p-4 sm:p-6 xl:px-10">{children}</main>
+      <AppBars />
+      <main className="app-main mx-auto max-w-[1440px] p-4 sm:p-6 xl:px-10">{children}</main>
     </div>
   );
 }

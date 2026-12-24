@@ -93,7 +93,7 @@ function BatchCard({ b, progress, index }: { b: MyBatch; progress?: Progress; in
   return open ? <Link href={`/learn/${b.id}`}>{body}</Link> : body;
 }
 
-async function Courses() {
+async function Courses({ reminders = false }: { reminders?: boolean }) {
   const user = await requireUser('student');
   await closeEndedBatches();
   const all = await myBatches(user.id);
@@ -195,6 +195,15 @@ async function Courses() {
   const upcoming = withStatus.filter((c) => c.status === 'upcoming');
   const past = withStatus.filter((c) => c.status === 'ended').reverse().slice(0, 5);
 
+  // Phone app's Reminders tab: the reminders panel alone, full width.
+  if (reminders) {
+    return (
+      <div className="mx-auto max-w-2xl">
+        <Reminders live={liveNow} upcoming={upcoming} past={past} notes={notes} />
+      </div>
+    );
+  }
+
   return (
     <>
       {/* Greeting */}
@@ -245,7 +254,7 @@ async function Courses() {
 
       <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_270px] lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0">
-      <div className="mt-6 space-y-3 empty:hidden">
+      <div className="site-only mt-6 space-y-3 empty:hidden">
         <InstallAppCard />
         <PushCard />
       </div>
@@ -326,7 +335,10 @@ async function Courses() {
         </>
       )}
         </div>
-        <Reminders live={liveNow} upcoming={upcoming} past={past} notes={notes} />
+        {/* In the phone app this panel is its own tab. */}
+        <div className="site-only">
+          <Reminders live={liveNow} upcoming={upcoming} past={past} notes={notes} />
+        </div>
       </div>
     </>
   );
@@ -424,11 +436,16 @@ function Reminders({ live, upcoming, past, notes }: { live: Ev[]; upcoming: Ev[]
   );
 }
 
-export default function Dashboard() {
+async function View({ searchParams }: { searchParams: PageProps<'/dashboard'>['searchParams'] }) {
+  const view = (await searchParams).view;
+  return <Courses reminders={view === 'reminders'} />;
+}
+
+export default function Dashboard(props: PageProps<'/dashboard'>) {
   return (
     <StudentShell>
       <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
-        <Courses />
+        <View searchParams={props.searchParams} />
       </Suspense>
     </StudentShell>
   );

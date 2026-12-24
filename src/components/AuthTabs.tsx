@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { PublicFooter, PublicHeader } from '@/app/PublicFrame';
 
@@ -15,10 +16,12 @@ export function AuthTabs({ tab, heading, children }: { tab: 'login' | 'register'
     </Link>
   );
   return (
-    <div className="flex min-h-screen flex-col bg-surface">
+    <div className="auth-shell flex min-h-screen flex-col bg-surface">
       <PublicHeader />
       <main className="flex-1 px-4 pb-20 pt-12">
         <div className="mx-auto w-full max-w-sm">
+          {/* In the phone app the website header is hidden, so the logo sits here. */}
+          <Image className="logo-img app-only mx-auto mb-8 block" src="/logo.png" alt="Al Midrar Institute" width={120} height={85} priority style={{ height: 'auto' }} />
           <nav className="flex justify-center border-b border-line">
             {t('/login', 'Login', tab === 'login')}
             {t('/signup', 'Register', tab === 'register')}

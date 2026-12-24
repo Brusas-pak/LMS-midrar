@@ -27,13 +27,13 @@ export const viewport: Viewport = {
   ],
 };
 
-const THEME_SCRIPT = `try{if(localStorage.getItem('theme')==='dark')document.documentElement.classList.add('dark');if(localStorage.getItem('nav')==='closed')document.documentElement.dataset.nav='closed'}catch(e){}`;
+const THEME_SCRIPT = `try{if(localStorage.getItem('theme')==='dark')document.documentElement.classList.add('dark');if(localStorage.getItem('nav')==='closed')document.documentElement.dataset.nav='closed'}catch(e){}try{if(/AlMidrarApp/.test(navigator.userAgent)||matchMedia('(display-mode: standalone)').matches)document.documentElement.dataset.app='1'}catch(e){}`;
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html lang="en" suppressHydrationWarning className={`${ui.variable} ${amiri.variable} ${script.variable} h-full antialiased`}>
       <head>
-        {/* Apply the saved theme before the first paint, so a dark page never flashes white. */}
+        {/* Apply the saved theme, and app mode inside our phone app, before the first paint, so nothing flashes. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className="min-h-full">

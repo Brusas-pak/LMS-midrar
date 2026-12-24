@@ -15,7 +15,7 @@ export function PublicHeader() {
   return (
     <>
       {/* Contact strip */}
-      <div className="bg-night text-xs text-white/70">
+      <div className="public-chrome bg-night text-xs text-white/70">
         <div className="mx-auto flex h-9 max-w-6xl items-center gap-5 overflow-x-auto px-4 [scrollbar-width:none] sm:px-6">
           {INSTITUTE.phones.map((p) => (
             <a key={p} href={`tel:${p.replace(/-/g, '')}`} className="flex shrink-0 items-center gap-1.5 hover:text-white">
@@ -35,7 +35,7 @@ export function PublicHeader() {
         </div>
       </div>
 
-      <header className="sticky top-0 z-30 border-b border-line bg-surface/90 backdrop-blur">
+      <header className="public-chrome sticky top-0 z-30 border-b border-line bg-surface/90 backdrop-blur">
         <div className="mx-auto flex h-[72px] max-w-7xl items-center gap-4 px-4 sm:px-6">
           <Link href="/" className="flex shrink-0 items-center gap-3">
             <Image className="logo-img" src="/logo.png" alt="" width={50} height={35} priority style={{ height: 'auto' }} />
@@ -63,7 +63,7 @@ export function PublicHeader() {
 
 export function PublicFooter() {
   return (
-      <footer className="bg-night text-white">
+      <footer className="public-chrome bg-night text-white">
         <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:grid-cols-2 sm:px-6 lg:grid-cols-[1.5fr_1fr_1.2fr_1.3fr]">
           <div>
             <div className="flex items-center gap-2.5">

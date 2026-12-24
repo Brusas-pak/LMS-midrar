@@ -215,6 +215,11 @@ Then run `npm install`.
 - Course covers no longer show the big letters (Z3, AQ...).
 - Android TWA built outside git in `F:\lms-android\app` (`app-release-signed.apk`, `app-release-bundle.aab`, package `com.almidrar.lms`, upload key in `F:\lms-android\keys`, back it up). Vercel has `ANDROID_APP_PACKAGE` and `ANDROID_APP_SHA256` for `/.well-known/assetlinks.json`. The app opens the demo host; rebuild it for the company domain.
 
+### 50. Phone app mode (2026-12-24)
+- Android app is now Capacitor (own WebView, not Chrome), outside git in `F:\lms-android\cap`; builds need JDK 21 (`F:\android-tools\jdk\jdk-21.0.13.1+2`). FLAG_SECURE blocks screenshots and screen recording; downloads go through DownloadManager with the session cookie, only from our host; camera/mic permissions for Zoom; offline page; no backup of app data. Signed files in `F:\lms-android\final`. Web push does not work in the WebView: app push needs Firebase later.
+- `html[data-app]` is set before first paint (app/layout.tsx) when the user agent has `AlMidrarApp` or the site runs as an installed web app. CSS: `.app-only` / `.site-only`.
+- `AppBars` (StudentShell): orange top bar with title or back, bottom tabs Courses / Reminders / Certificates / Profile; no tabs during a live class or exam. `/dashboard?view=reminders` is the Reminders tab. `AppMenu` on Profile holds what the account menu has (LoR, invoices, help, review, dark mode, log out). Install and push cards, the in-page "My courses" link and the website header/footer on sign-in pages are hidden in the app.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.
