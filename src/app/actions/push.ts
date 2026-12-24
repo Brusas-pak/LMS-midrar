@@ -1,7 +1,7 @@
 'use server';
 
 import { requireUser } from '@/lib/auth';
-import { audit } from '@/lib/db';
+import { audit, query } from '@/lib/db';
 import { cleanSubscription, disableSubscription, notify, pushConfigured, saveAppToken, saveSubscription } from '@/lib/push';
 import { fcmConfigured, FCM_TOKEN } from '@/lib/fcm';
 import { hit, waitText } from '@/lib/rateLimit';
@@ -38,6 +38,21 @@ export async function saveAppPush(token: string): Promise<Res> {
     await audit(user.id, 'push_on', 'push_subscription', null, { app: true });
     await notify([user.id], { title: 'Notifications are on', body: 'You will get your class, exam and result reminders here.', url: '/dashboard', tag: 'welcome' });
   }
+  return { ok: true };
+}
+
+/** Sends a test notification to the signed-in person's own devices (rate limited). */
+export async function testAppPush(): Promise<Res> {
+  const user = await requireUser();
+  const v = await hit('push', user.id);
+  if (!v.ok) return { ok: false, error: waitText(v.retryAfter) };
+  const dev = await deviceId();
+  const has = await query<{ n: number }>(
+    'SELECT count(*)::int AS n FROM push_subscriptions WHERE user_id = $1 AND NOT disabled AND device_id = $2',
+    [user.id, dev]
+  );
+  if (!has[0]?.n) return { ok: false, error: 'Notifications are not on for this phone. Allow them when the app asks, or in phone Settings › Apps › Al Midrar LMS › Notifications.' };
+  await notify([user.id], { title: 'Test notification', body: 'Notifications are working on this phone.', url: '/dashboard', tag: 'test' });
   return { ok: true };
 }
 

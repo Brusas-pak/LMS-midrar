@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ChevronRight, FileText, LifeBuoy, LogOut, ReceiptText, Star } from 'lucide-react';
 import { logout } from '@/app/actions/auth';
 import { ThemeToggle } from './ThemeToggle';
+import { TestPushRow } from './TestPushRow';
 
 const LINKS = [
   { href: '/dashboard/lor', label: 'Recommendation letter', icon: FileText },
@@ -23,6 +24,7 @@ export function AppMenu() {
           <ChevronRight size={18} className="text-muted" />
         </Link>
       ))}
+      <TestPushRow className={row} />
       <div className={row}>
         <span className="flex-1">Dark mode</span>
         <ThemeToggle />

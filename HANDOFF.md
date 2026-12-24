@@ -253,6 +253,10 @@ Then run `npm install`.
 - App 1.1.0 (versionCode 2): location permission; `AppToolsPlugin` (print via Android print/Save as PDF, save a page-made PDF/picture to Downloads, only on our host, max 25 MB). Web side `src/lib/appNative.ts` (`printPage`, `saveInApp`) with browser fallback; used by result/invoice print, admin report/results print and certificate download. LocationButton gives phone-settings advice in the app.
 - WhatsApp agent: 👍/👎 typed as a message = yes/no; a message with nothing usable never replaces a waiting plan; Daily schedule disables create when no line can be done.
 
+### 59. App notifications while the app is open; test button (2026-12-24)
+- Android does not show an FCM notification while the app is in front: app 1.1.1 (versionCode 3) sets `plugins.PushNotifications.presentationOptions` so it shows then too. Demo DB showed the token saved and FCM accepting the welcome push, so the server side works.
+- App Profile menu: "Send a test notification" (`testAppPush`, own devices only, rate limited).
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.
