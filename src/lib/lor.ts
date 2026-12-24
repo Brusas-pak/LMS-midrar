@@ -471,7 +471,7 @@ async function mailStudent(id: number, kind: MailKind) {
       <h2 style="margin:0 0 4px;font-size:18px;color:#5A1818;">${esc(title)}</h2>
       ${emailNote(esc(body), tone)}
       ${emailRows(rows)}
-      ${emailButton(link, kind === 'viva' ? 'Go to LMS to join the viva' : 'Open my LoR page')}
+      ${emailButton(link, kind === 'viva' ? 'Join the viva' : 'Open my LoR page')}
       ${emailSmall('Every step also shows on your LMS dashboard. Please quote your LoR reference when you contact us.')}`
     );
     const text = `Assalam u alaikum ${r.full_name},\n\n${body}\n\n${link}\n\nLoR reference: ${r.ref}\nAl Midrar Institute`;

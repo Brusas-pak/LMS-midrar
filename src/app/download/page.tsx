@@ -12,9 +12,24 @@ export const metadata = {
 
 type Phone = 'iphone' | 'android';
 
+/**
+ * The store page once the app is published (server env PLAY_STORE_URL / APP_STORE_URL), only from the
+ * real stores; until then null and the code installs the web app from this site.
+ */
+function storeUrl(phone: Phone): string | null {
+  const raw = (phone === 'android' ? process.env.PLAY_STORE_URL : process.env.APP_STORE_URL)?.trim() ?? '';
+  try {
+    const u = new URL(raw);
+    const ok = u.protocol === 'https:' && (phone === 'android' ? u.hostname === 'play.google.com' : u.hostname === 'apps.apple.com');
+    return ok ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Drawn on the server as SVG from our own address: no third-party QR service ever sees the link. */
 async function qrFor(base: string, phone: Phone) {
-  return QRCode.toString(`${base}/download?on=${phone}#${phone}`, {
+  return QRCode.toString(storeUrl(phone) ?? `${base}/download?on=${phone}#${phone}`, {
     type: 'svg',
     margin: 0,
     errorCorrectionLevel: 'M',
@@ -83,7 +98,8 @@ const STEPS: Record<Phone, { icon: typeof Share; text: string }[]> = {
 
 function PhoneBlock({ phone, svg, base }: { phone: Phone; svg: string; base: string }) {
   const ios = phone === 'iphone';
-  const link = `${base}/dashboard?source=app`;
+  const store = storeUrl(phone);
+  const link = store ?? `${base}/dashboard?source=app`;
   return (
     <section id={phone} className="scroll-mt-24 rounded-3xl border border-line bg-surface p-6 shadow-sm sm:p-8">
       <p className="text-center text-xs font-bold uppercase tracking-[0.25em] text-brand">{ios ? 'iPhone · iOS' : 'Android'}</p>
@@ -93,11 +109,11 @@ function PhoneBlock({ phone, svg, base }: { phone: Phone; svg: string; base: str
       <div className="mt-6 text-center">
         <p className="text-sm text-muted">On this phone already?</p>
         <a href={link} className="mt-1 inline-block break-all font-semibold text-brand-dark underline decoration-brand/40 underline-offset-4 hover:decoration-brand">
-          {link.replace(/^https?:\/\//, '').replace('?source=app', '')}
+          {store ? (ios ? 'Open in the App Store' : 'Open in Google Play') : link.replace(/^https?:\/\//, '').replace('?source=app', '')}
         </a>
       </div>
       <ol className="mt-6 space-y-3">
-        {STEPS[phone].map((s, i) => (
+        {(store ? [{ icon: Download, text: ios ? 'Scan the code or tap the link, then tap Get in the App Store.' : 'Scan the code or tap the link, then tap Install in Google Play.' }, { icon: BellRing, text: 'Open Al Midrar, sign in, and allow notifications.' }] : STEPS[phone]).map((s, i) => (
           <li key={i} className="flex items-start gap-3 text-sm">
             <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand-soft text-brand-dark">
               <s.icon size={15} />

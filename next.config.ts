@@ -31,6 +31,10 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // Android app (Trusted Web Activity): Google checks this file to trust the app with our site.
+  async rewrites() {
+    return [{ source: '/.well-known/assetlinks.json', destination: '/api/assetlinks' }];
+  },
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },
