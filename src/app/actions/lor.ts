@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { requireUser } from '@/lib/auth';
 import { hit, waitText } from '@/lib/rateLimit';
-import { answerDispute, applyLor, cancelViva, decideLor, disputeLor, scheduleViva, withdrawLor, type LorInput } from '@/lib/lor';
+import { answerDispute, applyLor, askNewVivaTime, cancelViva, decideLor, disputeLor, scheduleViva, type LorInput } from '@/lib/lor';
 
 type Res = { ok: boolean; error?: string; id?: number };
 
@@ -27,12 +27,13 @@ export async function sendLorRequest(input: LorInput): Promise<Res> {
   return r;
 }
 
-export async function withdrawLorRequest(id: number): Promise<Res> {
+/** The student missed the viva and asks for a new time (once, after the time has passed). */
+export async function askNewVivaTimeAction(id: number, note: string): Promise<Res> {
   const user = await requireUser('student');
   if (!okId(id)) return { ok: false, error: 'Request not found.' };
   const v = await hit('lorApply', user.id);
   if (!v.ok) return { ok: false, error: waitText(v.retryAfter) };
-  const r = await withdrawLor(user.id, id);
+  const r = await askNewVivaTime(user.id, id, String(note ?? ''));
   refresh(id);
   return r;
 }

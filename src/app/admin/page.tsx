@@ -71,7 +71,7 @@ async function Overview() {
   const waiting = isAdmin
     ? await query<Waiting>(
         `(SELECT 'lor' AS kind, r.id::text, r.full_name AS name, c.title || ' · ' || b.title AS what,
-                 CASE WHEN d.status = 'open' THEN 'Asked to check again' WHEN r.status = 'viva' THEN 'Viva set' ELSE 'New request' END AS step,
+                 CASE WHEN d.status = 'open' THEN 'Asked to check again' WHEN r.viva_missed_at IS NOT NULL AND r.status = 'viva' THEN 'Viva missed, new time asked' WHEN r.status = 'viva' THEN 'Viva set' ELSE 'New request' END AS step,
                  COALESCE(d.created_at, r.updated_at) AS at
             FROM lor_requests r JOIN batches b ON b.id = r.batch_id JOIN courses c ON c.id = b.course_id
             LEFT JOIN lor_disputes d ON d.request_id = r.id

@@ -19,7 +19,7 @@ export async function POST(_request: Request, ctx: { params: Promise<{ id: strin
   }
   try {
     const url = await vivaUrl(user, id);
-    if (!url) return Response.json({ ok: false, error: 'The viva is not open now. The button works from 15 minutes before its time.' }, { status: 403 });
+    if (!url) return Response.json({ ok: false, error: 'The viva is not open yet. Please come back at your viva time.' }, { status: 403 });
     await audit(user.id, user.role === 'admin' ? 'start_viva' : 'join_viva', 'lor_request', id, {});
     return Response.json({ ok: true, url }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (e) {

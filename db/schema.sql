@@ -967,6 +967,9 @@ CREATE TABLE IF NOT EXISTS lor_history (
   created_at  timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS lor_history_req ON lor_history (request_id, created_at);
+-- A student who missed the viva asks for a new time (once per viva; cleared when a new viva is set).
+ALTER TABLE lor_requests ADD COLUMN IF NOT EXISTS viva_missed_at timestamptz;
+ALTER TABLE lor_requests ADD COLUMN IF NOT EXISTS viva_missed_note text NOT NULL DEFAULT '' CHECK (length(viva_missed_note) <= 500);
 CREATE OR REPLACE TRIGGER lor_history_no_delete BEFORE DELETE ON lor_history FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 
 -- A rejected student may object once, within 14 days; an admin accepts (back to pending) or declines.

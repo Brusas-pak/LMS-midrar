@@ -109,6 +109,13 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
           {r.status === 'viva' && r.vivaAt && (
             <p className="card p-4 text-sm"><span className="font-semibold">Viva:</span> {formatClassTime(r.vivaAt)}, {r.vivaMin} min</p>
           )}
+          {r.status === 'viva' && r.vivaMissedAt && (
+            <section className="card border-amber-300 p-4 text-sm">
+              <p className="font-semibold text-amber-800">The student missed the viva and asked for a new time</p>
+              {r.vivaMissedNote && <p className="mt-1 whitespace-pre-line" dir="auto">{r.vivaMissedNote}</p>}
+              <p className="mt-1 text-xs text-muted">Set a new time below (the old Zoom meeting is removed), or decide without a viva.</p>
+            </section>
+          )}
           <VivaPanel id={r.id} status={r.status} vivaAt={r.vivaAt} vivaMin={r.vivaMin} account={r.zoomAccount} accounts={accounts} zoomReady={zoomConfigured()} />
           <DecisionPanel id={r.id} status={r.status} />
           <section className="card p-5">

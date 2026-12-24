@@ -47,6 +47,9 @@ export function HomeCourses({ batches }: { batches: PublicBatch[] }) {
   }
   const [teachers, setTeachers] = useState<string[]>([]);
   const [modes, setModes] = useState<string[]>([]);
+  // Like almidrar.com: a few courses first, the rest one tap away (on phones they swipe sideways).
+  const [all, setAll] = useState(false);
+  const FIRST = 6;
 
   const facets = useMemo(() => {
     const count = <K,>(keys: K[]) => {
@@ -73,14 +76,27 @@ export function HomeCourses({ batches }: { batches: PublicBatch[] }) {
   if (!batches.length) return <p className="card p-8 text-center text-sm text-muted">New courses will appear here soon.</p>;
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_260px]">
-      <div>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_260px]">
+      <div className="min-w-0">
+        {/* Phones: programme chips instead of the side filter. */}
+        <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:hidden">
+          <button type="button" onClick={() => setQuals([])} className={`shrink-0 rounded-full border px-3 py-1 text-xs font-semibold ${!quals.length ? 'border-brand bg-brand text-white' : 'border-line'}`}>
+            All
+          </button>
+          {facets.quals.map(([id, label]) => (
+            <button key={id} type="button" onClick={() => setQuals(quals.length === 1 && quals[0] === id ? [] : [id])}
+              className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-semibold ${quals.length === 1 && quals[0] === id ? 'border-brand bg-brand text-white' : 'border-line'}`}>
+              {label}
+            </button>
+          ))}
+        </div>
         <p className="mb-4 text-sm text-muted">
-          Showing {shown.length} of {batches.length} {batches.length === 1 ? 'course' : 'courses'}
+          {shown.length} {shown.length === 1 ? 'course' : 'courses'}
+          <span className="sm:hidden">{shown.length > 1 ? ' · swipe to see more' : ''}</span>
         </p>
-        <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-          {shown.map((b) => (
-            <li key={b.id} className="card group flex flex-col overflow-hidden transition hover:-translate-y-0.5 hover:shadow-xl hover:shadow-black/5">
+        <ul className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-3 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:px-0 sm:pb-0 xl:grid-cols-3">
+          {shown.map((b, idx) => (
+            <li key={b.id} className={`card group flex w-[78%] shrink-0 snap-start flex-col overflow-hidden transition hover:-translate-y-0.5 hover:shadow-xl hover:shadow-black/5 sm:w-auto ${!all && idx >= FIRST ? 'sm:hidden' : ''}`}>
               <Link href={`/courses/${b.id}`} className="relative block aspect-[16/10] overflow-hidden">
                 <CoverImage b={b} className="h-full w-full transition duration-500 group-hover:scale-[1.04]" />
                 {b.status === 'coming_soon' && (
@@ -124,9 +140,16 @@ export function HomeCourses({ batches }: { batches: PublicBatch[] }) {
           ))}
         </ul>
         {!shown.length && <p className="card p-8 text-center text-sm text-muted">No course matches these filters.</p>}
+        {shown.length > FIRST && (
+          <div className="mt-6 hidden justify-center sm:flex">
+            <button type="button" className="btn-ghost rounded-full px-5" onClick={() => setAll(!all)}>
+              {all ? 'Show fewer courses' : `Show all ${shown.length} courses`}
+            </button>
+          </div>
+        )}
       </div>
 
-      <aside className="card h-fit space-y-6 p-5 lg:sticky lg:top-24">
+      <aside className="card hidden h-fit space-y-6 p-5 lg:sticky lg:top-24 lg:block">
         <Facet title="Programme">
           {facets.quals.map(([id, label, n]) => (
             <Check key={id} label={label} n={n} on={quals.includes(id)} toggle={() => flip(quals, setQuals, id)} />

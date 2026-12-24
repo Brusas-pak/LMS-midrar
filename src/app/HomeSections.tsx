@@ -150,7 +150,8 @@ export function Admissions({ items }: { items: ScheduleItem[] }) {
             ))}
           </div>
         </div>
-        <ul className="mt-4 divide-y divide-line">
+        {/* About six rows show; the rest scroll inside, so the course card beside it never looks empty. */}
+        <ul className="mt-4 max-h-[26rem] divide-y divide-line overflow-y-auto overscroll-contain pr-1 lg:max-h-[31rem]">
           {shown.map((i) => {
             const d = i.start ? i.start.slice(0, 10).split('-').map(Number) : null; // [y, m, d] as the office set it
             const soon = i.upcoming && !future(i);

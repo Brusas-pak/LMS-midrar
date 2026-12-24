@@ -33,7 +33,7 @@ export function VivaPanel({ id, status, vivaAt, vivaMin, account, accounts, zoom
 }) {
   const { pending, run, note } = useRun();
   const [when, setWhen] = useState(pkInput(vivaAt));
-  const [min, setMin] = useState(String(vivaMin ?? 20));
+  const [min, setMin] = useState(String(vivaMin ?? 15));
   const [acc, setAcc] = useState(account === null ? '' : String(account));
   const open = status === 'pending' || status === 'viva';
   if (!open) return null;

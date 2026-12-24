@@ -7,12 +7,38 @@ import { queryOne } from '@/lib/db';
 import { formatClassTime } from '@/lib/live';
 import { finishingCourse, lorCourses, myLors, vivaOpen, type MyLor } from '@/lib/lor';
 import { LorForm } from './LorForm';
-import { DisputeBox, VivaButton, WithdrawButton } from './LorActions';
+import { DisputeBox, MissedVivaBox, VivaButton } from './LorActions';
 
 export const metadata = { title: 'Letter of Recommendation' };
 
-const STEPS = ['Request sent', 'Viva', 'Decision', 'Letter'];
-const stepOf = (s: MyLor['status']) => (s === 'pending' ? 1 : s === 'viva' ? 2 : 3);
+type Step = { label: string; state: 'done' | 'skipped' | 'todo' };
+
+/**
+ * The steps a request went through. A first decision of "not approved" followed by a request to check
+ * again gets its own line (sent, not approved, check again, viva, final decision, letter), so the student
+ * never sees "Viva" before a "Decision" they already had.
+ */
+function stepsOf(r: MyLor): Step[] {
+  const s = r.status;
+  const mark = (label: string, done: boolean, skipped = false): Step => ({ label, state: skipped ? 'skipped' : done ? 'done' : 'todo' });
+  if (r.dispute) {
+    const d = r.dispute.status;
+    if (d !== 'accepted') {
+      return [mark('Request sent', true), mark('Not approved', true), mark('Check again asked', true), mark(d === 'open' ? 'Answer' : 'Decision stays', d === 'declined')];
+    }
+    const decided = s === 'approved' || s === 'rejected';
+    return [
+      mark('Request sent', true),
+      mark('Not approved', true),
+      mark('Checking again', true),
+      decided && !r.recheckViva ? mark('No viva', true, true) : mark('Viva', s === 'viva' || decided),
+      mark('Final decision', decided),
+      mark('Letter', false),
+    ];
+  }
+  const n = s === 'pending' ? 1 : s === 'viva' ? 2 : 3;
+  return ['Request sent', 'Viva', 'Decision', 'Letter'].map((label, i) => (i === 1 && i < n && !r.hadViva ? mark('No viva', true, true) : mark(label, i < n)));
+}
 /** Read once per request, outside render (the lint purity rule). */
 const nowMs = () => Date.now();
 /** Pakistan date `days` from today, YYYY-MM-DD. */
@@ -29,8 +55,10 @@ const BADGE: Record<MyLor['status'], [string, string]> = {
 
 function Request({ r, now }: { r: MyLor; now: number }) {
   const [label, tone] = BADGE[r.status];
-  const done = r.status === 'withdrawn' ? -1 : stepOf(r.status);
+  const steps = r.status === 'withdrawn' ? [] : stepsOf(r);
   const canJoin = r.status === 'viva' && vivaOpen(r.vivaAt, r.vivaMin, now);
+  // The viva time (plus 30 minutes) has passed and no decision yet: they may have missed it.
+  const vivaPast = r.status === 'viva' && !!r.vivaAt && now > new Date(r.vivaAt).getTime() + ((r.vivaMin ?? 15) + 30) * 60_000;
   return (
     <article className="card p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -41,20 +69,14 @@ function Request({ r, now }: { r: MyLor; now: number }) {
         <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${tone}`}>{label}</span>
       </div>
 
-      {done > 0 && (
-        <ol className="mt-4 grid grid-cols-4 gap-1.5" aria-label="Steps">
-          {STEPS.map((s, i) => {
-            // Decided without a viva: the Viva step is shown as skipped, not as done.
-            const skipped = i === 1 && i < done && !r.hadViva;
-            return (
-              <li key={s} className="text-center">
-                <span className={`block h-1.5 rounded-full ${skipped ? 'bg-line' : i < done ? 'bg-brand' : 'bg-line'}`} />
-                <span className={`mt-1 block text-[11px] ${skipped ? 'text-muted' : i < done ? 'font-semibold' : 'text-muted'}`}>
-                  {skipped ? 'No viva' : s}
-                </span>
-              </li>
-            );
-          })}
+      {steps.length > 0 && (
+        <ol className={`mt-4 grid gap-1.5 ${steps.length > 4 ? 'grid-cols-3 sm:grid-cols-6' : 'grid-cols-4'}`} aria-label="Steps">
+          {steps.map((st, i) => (
+            <li key={i} className="text-center">
+              <span className={`block h-1.5 rounded-full ${st.state === 'done' ? (st.label === 'Not approved' ? 'bg-red-400' : 'bg-brand') : 'bg-line'}`} />
+              <span className={`mt-1 block text-[11px] ${st.state === 'done' ? 'font-semibold' : 'text-muted'}`}>{st.label}</span>
+            </li>
+          ))}
         </ol>
       )}
 
@@ -62,13 +84,21 @@ function Request({ r, now }: { r: MyLor; now: number }) {
         {r.status === 'pending' && <p className="text-muted">The faculty is checking your record. You will get a viva time here and by email.</p>}
         {r.status === 'viva' && r.vivaAt && (
           <div className="rounded-xl border border-brand/40 bg-brand/5 p-3">
-            <p className="font-semibold">Viva on {formatClassTime(r.vivaAt)} (Pakistan time), about {r.vivaMin ?? 20} minutes</p>
-            <p className="mt-0.5 text-xs text-muted">The button opens 15 minutes before. Wait in Zoom until the teacher lets you in.</p>
-            <div className="mt-2">
-              <VivaButton id={r.id} open={canJoin} label={canJoin ? 'Join viva' : 'Join viva (opens 15 min before)'} />
-            </div>
+            <p className="font-semibold">Viva on {formatClassTime(r.vivaAt)} (Pakistan time)</p>
+            <p className="mt-0.5 text-xs text-muted">A short talk of 10 to 15 minutes. Please be on time, then wait in Zoom until the teacher lets you in.</p>
+            {!vivaPast && (
+              <div className="mt-2">
+                <VivaButton id={r.id} open={canJoin} label={canJoin ? 'Join viva' : 'Join viva (opens at your viva time)'} />
+              </div>
+            )}
           </div>
         )}
+        {vivaPast &&
+          (r.vivaMissedAt ? (
+            <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">You asked for a new viva time. The office will set it and tell you here and by email.</p>
+          ) : (
+            <MissedVivaBox id={r.id} />
+          ))}
         {r.status === 'approved' && (
           <p className="flex items-start gap-2 text-emerald-700">
             <CheckCircle2 size={16} className="mt-0.5 shrink-0" />
@@ -94,7 +124,6 @@ function Request({ r, now }: { r: MyLor; now: number }) {
         {r.status === 'pending' && r.dispute?.status === 'accepted' && r.dispute.reply && (
           <p className="rounded-xl bg-brand/5 p-3 text-xs" dir="auto">We are checking again: {r.dispute.reply}</p>
         )}
-        {(r.status === 'pending' || r.status === 'viva') && <WithdrawButton id={r.id} />}
       </div>
     </article>
   );

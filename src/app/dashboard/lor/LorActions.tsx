@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Video } from 'lucide-react';
-import { disputeLorRequest, withdrawLorRequest } from '@/app/actions/lor';
+import { askNewVivaTimeAction, disputeLorRequest } from '@/app/actions/lor';
 
 /** Asks the server for the Zoom link at the moment of joining, then opens Zoom. Used by students and staff. */
 export function VivaButton({ id, label = 'Join viva', open = true }: { id: number; label?: string; open?: boolean }) {
@@ -33,29 +33,43 @@ export function VivaButton({ id, label = 'Join viva', open = true }: { id: numbe
   );
 }
 
-export function WithdrawButton({ id }: { id: number }) {
+/** Shown once the viva time has passed: the student says they missed it and asks for a new time (once). */
+export function MissedVivaBox({ id }: { id: number }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const [note, setNote] = useState('');
   const [error, setError] = useState('');
   return (
-    <span className="inline-flex flex-col gap-1">
+    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-200/30">
+      <p className="text-sm font-semibold text-amber-800">Missed your viva?</p>
+      <p className="mt-0.5 text-xs text-amber-800">Tell us why in a line and ask for a new time. The office will set it and tell you here and by email.</p>
+      <textarea
+        className="input mt-2 text-sm"
+        rows={2}
+        maxLength={500}
+        value={note}
+        disabled={pending}
+        onChange={(e) => setNote(e.target.value)}
+        placeholder="e.g. I had no internet at that time."
+        aria-label="Why you missed the viva"
+      />
       <button
         type="button"
-        className="btn-ghost text-xs"
+        className="btn-primary mt-2"
         disabled={pending}
         onClick={() =>
-          confirm('Withdraw this request? You can send a new one later.') &&
           start(async () => {
-            const r = await withdrawLorRequest(id);
-            if (!r.ok) setError(r.error || 'Could not withdraw.');
+            setError('');
+            const r = await askNewVivaTimeAction(id, note);
+            if (!r.ok) setError(r.error || 'Could not send.');
             else router.refresh();
           })
         }
       >
-        {pending ? 'Withdrawing…' : 'Withdraw request'}
+        {pending ? 'Sending…' : 'Ask for a new viva time'}
       </button>
-      {error && <span role="alert" className="text-xs text-red-600">{error}</span>}
-    </span>
+      {error && <p role="alert" className="mt-1 text-xs text-red-600">{error}</p>}
+    </div>
   );
 }
 

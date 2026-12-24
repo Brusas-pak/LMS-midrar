@@ -43,6 +43,10 @@ export type MyLor = {
   vivaAt: string | null; vivaMin: number | null; createdAt: string; updatedAt: string;
   /** A viva was set at some point (decided without one: the Viva step shows as skipped). */
   hadViva: boolean;
+  /** A viva was set after the request to check again was accepted (the re-check round). */
+  recheckViva: boolean;
+  /** When the student said they missed the viva and asked for a new time. */
+  vivaMissedAt: string | null;
   dispute: { status: 'open' | 'accepted' | 'declined'; reason: string; reply: string; createdAt: string } | null;
   disputeUntil: string | null; // ISO, while a rejected one can still be disputed
 };
@@ -77,11 +81,14 @@ export async function myLors(userId: number): Promise<MyLor[]> {
   const rows = await query<{
     id: string; ref: string; batch_id: string; course: string; batch: string; status: LorStatus; student_note: string; copy: 'soft' | 'hard';
     viva_at: Date | null; viva_min: number | null; created_at: Date; updated_at: Date; decided_at: Date | null; had_viva: boolean;
+    recheck_viva: boolean; viva_missed_at: Date | null;
     d_status: 'open' | 'accepted' | 'declined' | null; d_reason: string | null; d_reply: string | null; d_created: Date | null;
   }>(
     `SELECT r.id, r.ref, r.batch_id, c.title AS course, b.title AS batch, r.status, r.student_note, r.copy, r.viva_at, r.viva_min,
             r.created_at, r.updated_at, r.decided_at, d.status AS d_status, d.reason AS d_reason, d.reply AS d_reply, d.created_at AS d_created,
-            (r.viva_at IS NOT NULL OR EXISTS (SELECT 1 FROM lor_history h WHERE h.request_id = r.id AND h.to_status = 'viva')) AS had_viva
+            (r.viva_at IS NOT NULL OR EXISTS (SELECT 1 FROM lor_history h WHERE h.request_id = r.id AND h.to_status = 'viva')) AS had_viva,
+            (d.status = 'accepted' AND EXISTS (SELECT 1 FROM lor_history h WHERE h.request_id = r.id AND h.to_status = 'viva' AND h.created_at > d.created_at)) AS recheck_viva,
+            r.viva_missed_at
        FROM lor_requests r JOIN batches b ON b.id = r.batch_id JOIN courses c ON c.id = b.course_id
        LEFT JOIN lor_disputes d ON d.request_id = r.id
       WHERE r.user_id = $1 ORDER BY r.created_at DESC LIMIT 50`,
@@ -93,6 +100,7 @@ export async function myLors(userId: number): Promise<MyLor[]> {
     return {
       id: Number(r.id), ref: r.ref, batchId: Number(r.batch_id), course: r.course, batch: r.batch, status: r.status, note: r.student_note, copy: r.copy,
       vivaAt: r.viva_at ? new Date(r.viva_at).toISOString() : null, vivaMin: r.viva_min, hadViva: Boolean(r.had_viva),
+      recheckViva: Boolean(r.recheck_viva), vivaMissedAt: r.viva_missed_at ? new Date(r.viva_missed_at).toISOString() : null,
       createdAt: new Date(r.created_at).toISOString(), updatedAt: new Date(r.updated_at).toISOString(),
       dispute: r.d_status ? { status: r.d_status, reason: r.d_reason ?? '', reply: r.d_reply ?? '', createdAt: new Date(r.d_created!).toISOString() } : null,
       disputeUntil: until > now ? new Date(until).toISOString() : null,
@@ -141,6 +149,23 @@ export async function applyLor(userId: number, input: LorInput): Promise<Result>
     }
   }
   return { ok: false, error: 'Could not save. Please try again.' };
+}
+
+/**
+ * The student missed the viva: once its time (plus 30 minutes) has passed, they ask for a new time.
+ * Once per viva; the office sets a new one (the old Zoom meeting is removed then) or decides.
+ */
+export async function askNewVivaTime(userId: number, id: number, note: string): Promise<Result> {
+  const r = await queryOne(
+    `UPDATE lor_requests SET viva_missed_at = now(), viva_missed_note = $3, updated_at = now()
+      WHERE id = $1 AND user_id = $2 AND status = 'viva' AND viva_missed_at IS NULL
+        AND viva_at + (COALESCE(viva_min, 15) + 30) * interval '1 minute' < now() RETURNING id`,
+    [id, userId, note.replace(/\s+/g, ' ').trim().slice(0, 500)]
+  );
+  if (!r) return { ok: false, error: 'You can ask for a new time only after your viva time has passed, once.' };
+  await log(id, 'viva', 'viva', userId, 'Missed the viva and asked for a new time.');
+  await audit(userId, 'viva_missed', 'lor_request', id, {});
+  return { ok: true };
 }
 
 /** The student takes back a request that is still being checked. Its viva meeting is removed from Zoom. */
@@ -225,10 +250,11 @@ export async function lorDetail(id: number) {
     id: string; ref: string; user_id: string; batch_id: string; full_name: string; age: number; address: string; map_link: string; phone: string;
     purpose: string; copy: string; status: LorStatus; student_note: string; viva_at: Date | null; viva_min: number | null; zoom_meeting_id: string | null;
     zoom_account_id: string | null; created_at: Date; email: string; account_name: string; course: string; batch: string;
+    viva_missed_at: Date | null; viva_missed_note: string;
     enrolled_at: Date | null; expires_at: string | null; other_courses: string;
   }>(
     `SELECT r.id, r.ref, r.user_id, r.batch_id, r.full_name, r.age, r.address, r.map_link, r.phone, r.purpose, r.copy, r.status, r.student_note,
-            r.viva_at, r.viva_min, r.zoom_meeting_id, r.zoom_account_id, r.created_at,
+            r.viva_at, r.viva_min, r.zoom_meeting_id, r.zoom_account_id, r.created_at, r.viva_missed_at, r.viva_missed_note,
             u.email, u.name AS account_name, c.title AS course, b.title AS batch, e.created_at AS enrolled_at,
             to_char(e.expires_at, 'YYYY-MM-DD') AS expires_at,
             (SELECT count(*) FROM enrollments o WHERE o.user_id = r.user_id AND o.batch_id <> r.batch_id) AS other_courses
@@ -266,7 +292,8 @@ export async function lorDetail(id: number) {
   return {
     id: Number(r.id), ref: r.ref, userId, batchId, fullName: r.full_name, accountName: r.account_name, email: r.email, age: r.age, address: r.address,
     mapLink: r.map_link, phone: r.phone, purpose: r.purpose, copy: r.copy, status: r.status, note: r.student_note,
-    vivaAt: r.viva_at ? new Date(r.viva_at).toISOString() : null, vivaMin: r.viva_min, hasMeeting: !!r.zoom_meeting_id,
+    vivaAt: r.viva_at ? new Date(r.viva_at).toISOString() : null, vivaMin: r.viva_min,
+    vivaMissedAt: r.viva_missed_at ? new Date(r.viva_missed_at).toISOString() : null, vivaMissedNote: r.viva_missed_note, hasMeeting: !!r.zoom_meeting_id,
     zoomAccount: r.zoom_account_id === null ? null : Number(r.zoom_account_id),
     createdAt: new Date(r.created_at).toISOString(), course: r.course, batch: r.batch,
     enrolledAt: r.enrolled_at ? new Date(r.enrolled_at).toISOString() : null, expiresAt: r.expires_at, firstCourse: Number(r.other_courses) === 0,
@@ -317,7 +344,8 @@ export async function scheduleViva(adminId: number, id: number, when: string, du
     return { ok: false, error: 'Zoom did not accept the meeting. Check the Zoom keys and try again.' };
   }
   const done = await queryOne(
-    `UPDATE lor_requests SET status = 'viva', viva_at = $2, viva_min = $3, zoom_meeting_id = $4, zoom_account_id = $5, handled_by = COALESCE(handled_by, $6), updated_at = now()
+    `UPDATE lor_requests SET status = 'viva', viva_at = $2, viva_min = $3, zoom_meeting_id = $4, zoom_account_id = $5, handled_by = COALESCE(handled_by, $6),
+            viva_missed_at = NULL, viva_missed_note = '', updated_at = now()
       WHERE id = $1 AND status IN ('pending', 'viva') RETURNING id`,
     [id, start.toISOString(), dur, String(meeting.id), account, adminId]
   );
@@ -411,7 +439,7 @@ async function mailStudent(id: number, kind: MailKind) {
     const when = r.viva_at ? formatClassTime(r.viva_at) : '';
     const copy: Record<MailKind, [string, string]> = {
       received: ['We received your LoR request', `Your request for a Letter of Recommendation for ${r.course} has reached us. The faculty will check your record and set a short viva. You will see every step on your LMS dashboard.`],
-      viva: ['Your LoR viva is scheduled', `Your viva for ${r.course} is on ${when} (Pakistan time), about ${r.viva_min ?? 20} minutes. At that time open your LMS dashboard and press "Join viva". The button opens 15 minutes before.`],
+      viva: ['Your LoR viva is scheduled', `Your viva for ${r.course} is on ${when} (Pakistan time). It is a short talk of 10 to 15 minutes. Please be on time: at your viva time, go to your LMS, open the LoR page and press "Join viva".`],
       viva_cancelled: ['Your LoR viva was cancelled', `The viva for ${r.course} was cancelled. We will set a new time and let you know.`],
       approved: ['Your LoR is approved', `Your Letter of Recommendation for ${r.course} is approved. We are preparing the signed letter; your dashboard will tell you when it is ready.`],
       rejected: ['About your LoR request', `Your request for ${r.course} was not approved.${r.student_note ? ` Reason: ${r.student_note}` : ''} If you think this is a mistake, you can ask us to check again from your LoR page within ${DISPUTE_DAYS} days.`],
@@ -435,7 +463,7 @@ async function mailStudent(id: number, kind: MailKind) {
     const link = `${base}/dashboard/lor`;
     const tone = kind === 'approved' ? 'good' : kind === 'rejected' || kind === 'dispute_declined' ? 'bad' : kind === 'viva_cancelled' ? 'warn' : 'info';
     const rows: [string, string][] = [['LoR reference', `<span style="white-space:nowrap">${esc(r.ref)}</span>`], ['Course', esc(r.course)]];
-    if (kind === 'viva' && when) rows.push(['Viva time (Pakistan)', `${esc(when)} · about ${r.viva_min ?? 20} minutes`]);
+    if (kind === 'viva' && when) rows.push(['Viva time (Pakistan)', esc(when)]);
     const html = emailPage(
       base,
       'Letter of Recommendation',
@@ -443,7 +471,7 @@ async function mailStudent(id: number, kind: MailKind) {
       <h2 style="margin:0 0 4px;font-size:18px;color:#5A1818;">${esc(title)}</h2>
       ${emailNote(esc(body), tone)}
       ${emailRows(rows)}
-      ${emailButton(link, kind === 'viva' ? 'Open my LoR page to join' : 'Open my LoR page')}
+      ${emailButton(link, kind === 'viva' ? 'Go to LMS to join the viva' : 'Open my LoR page')}
       ${emailSmall('Every step also shows on your LMS dashboard. Please quote your LoR reference when you contact us.')}`
     );
     const text = `Assalam u alaikum ${r.full_name},\n\n${body}\n\n${link}\n\nLoR reference: ${r.ref}\nAl Midrar Institute`;

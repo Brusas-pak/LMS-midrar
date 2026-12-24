@@ -2,11 +2,10 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { CalendarClock, Check, Megaphone, Pencil, Trash2, Video, X } from 'lucide-react';
+import { CalendarClock, Check, Clock, Megaphone, Pencil, Trash2, Type, Video, X } from 'lucide-react';
 import { applySchedule, hideNotice, previewSchedule, subjectsFor } from '@/app/actions/schedule';
 import type { Option, PlanRow } from '@/lib/scheduleCore';
 import { noticeFor, type NoticeKind } from '@/lib/noticeText';
-import { applyWords } from '@/lib/scheduleWords';
 
 const ACTION: Record<PlanRow['action'], { label: string; icon: typeof Video; cls: string }> = {
   create: { label: 'New class', icon: Video, cls: 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' },
@@ -16,6 +15,29 @@ const ACTION: Record<PlanRow['action'], { label: string; icon: typeof Video; cls
 };
 
 const input = 'min-w-0 max-w-full rounded-lg border border-line bg-white px-2 py-1.5 text-sm dark:bg-slate-900';
+
+/** "19:30" -> "7:30 PM": the office reads 12-hour time, whatever the phone's own setting. */
+function time12(hhmm: string) {
+  const [h, m] = hhmm.split(':').map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return '';
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+/** Every 5 minutes of the day, shown in 12-hour time. */
+const TIMES = Array.from({ length: 288 }, (_, i) => `${String(Math.floor(i / 12)).padStart(2, '0')}:${String((i % 12) * 5).padStart(2, '0')}`);
+/** The Zoom link opens 15 minutes before the class time. */
+function zoomOpens(when: string) {
+  const [d, t] = when.split('T');
+  if (!d || !t) return '';
+  const [h, m] = t.split(':').map(Number);
+  const mins = (h * 60 + m - 15 + 1440) % 1440;
+  return time12(`${Math.floor(mins / 60)}:${mins % 60}`);
+}
+function dayLabel(d: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return '';
+  return new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
+}
+
+type EditPart = 'zoom' | 'time' | 'name';
 
 const pkToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date());
 
@@ -37,17 +59,9 @@ export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: 
   const [accounts, setAccounts] = useState<Option[]>([]);
   const [error, setError] = useState('');
   const [result, setResult] = useState<Record<string, { ok: boolean; text: string }>>({});
-  const [words, setWords] = useState('');
-  const [wordsMsg, setWordsMsg] = useState('');
-
-  // Plain words, as on WhatsApp: "Sem 2 ki dono classes Zoom 2 se, baqi main Zoom se".
-  const applyTyped = () => {
-    if (!rows || !words.trim()) return;
-    const r = applyWords(words, rows, accounts);
-    setRows(r.rows);
-    setWordsMsg(r.reply);
-    if (r.changed) setWords('');
-  };
+  // Which part of a line is open for changing: Zoom account, time, or class name.
+  const [open, setOpen] = useState<Record<string, EditPart | null>>({});
+  const toggle = (key: string, part: EditPart) => setOpen((o) => ({ ...o, [key]: o[key] === part ? null : part }));
 
   const set = (key: string, patch: Partial<PlanRow>) => setRows((rs) => rs?.map((r) => (r.key === key ? { ...r, ...patch } : r)) ?? rs);
 
@@ -165,31 +179,74 @@ export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: 
                     )}
                   </div>
 
-                  {(r.action === 'create' || r.action === 'update') && (
-                    <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_auto_auto]">
-                      <input className={input} value={r.title} maxLength={150} disabled={locked} onChange={(e) => set(r.key, { title: e.target.value })} aria-label="Class name" />
-                      <input type="datetime-local" className={input} value={r.when} disabled={locked} onChange={(e) => set(r.key, { when: e.target.value })} aria-label="Start (Pakistan time)" />
-                      <label className="flex items-center gap-1 text-xs">
-                        <input type="number" className={`${input} w-20`} min={15} max={600} value={r.minutes} disabled={locked} onChange={(e) => set(r.key, { minutes: Number(e.target.value) })} aria-label="Minutes" /> min
-                      </label>
-                    </div>
-                  )}
-                  {r.action === 'create' && (
-                    <div className="mt-2 flex flex-wrap items-center gap-4 text-xs">
-                      <select className={input} value={r.account ?? ''} disabled={locked} onChange={(e) => set(r.key, { account: e.target.value ? Number(e.target.value) : null })} aria-label="Zoom account">
-                        <option value="">Main Zoom account</option>
-                        {accounts.map((a) => (
-                          <option key={a.id} value={a.id}>{a.label}</option>
-                        ))}
-                      </select>
-                      <label className="flex items-center gap-1.5">
-                        <input type="checkbox" checked={r.record} disabled={locked || r.autoAdd} onChange={(e) => set(r.key, { record: e.target.checked })} /> Record in Zoom cloud
-                      </label>
-                      <label className="flex items-center gap-1.5">
-                        <input type="checkbox" checked={r.autoAdd} disabled={locked} onChange={(e) => set(r.key, { autoAdd: e.target.checked, record: e.target.checked || r.record })} /> Upload the recording here by itself
-                      </label>
-                    </div>
-                  )}
+                  {(r.action === 'create' || r.action === 'update') && (() => {
+                    const [d = '', t = ''] = r.when.split('T');
+                    const part = open[r.key] ?? null;
+                    const accLabel = r.account ? accounts.find((a) => a.id === r.account)?.label ?? 'Zoom account' : 'Main Zoom account';
+                    const chip = (p: EditPart, icon: typeof Video, label: string) => {
+                      const I = icon;
+                      return (
+                        <button type="button" disabled={locked} onClick={() => toggle(r.key, p)} aria-expanded={part === p}
+                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold ${part === p ? 'border-brand bg-brand-soft text-brand-dark' : 'border-line hover:border-brand'}`}>
+                          <I size={12} /> {label}
+                        </button>
+                      );
+                    };
+                    return (
+                      <div className="mt-2 space-y-2">
+                        <div className="rounded-lg bg-paper p-2 text-sm">
+                          <p className="font-semibold">{r.title || 'Class'}</p>
+                          <p className="text-xs text-muted">
+                            {dayLabel(d)} · {time12(t)} · {r.minutes} min{r.action === 'create' ? ` · ${accLabel}` : ''}
+                          </p>
+                          {t && <p className="mt-0.5 text-xs text-muted">Zoom link opens at {zoomOpens(r.when)} (15 minutes before the class).</p>}
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {r.action === 'create' && chip('zoom', Video, 'Change Zoom account')}
+                          {chip('time', Clock, 'Change time')}
+                          {chip('name', Type, 'Change class name')}
+                        </div>
+                        {part === 'zoom' && r.action === 'create' && (
+                          <div className="flex flex-wrap items-center gap-4 text-xs">
+                            {accounts.length ? (
+                              <select className={input} value={r.account ?? ''} disabled={locked} onChange={(e) => set(r.key, { account: e.target.value ? Number(e.target.value) : null })} aria-label="Zoom account">
+                                <option value="">Main Zoom account</option>
+                                {accounts.map((a) => (
+                                  <option key={a.id} value={a.id}>{a.label}</option>
+                                ))}
+                              </select>
+                            ) : (
+                              <p className="font-medium text-amber-700 dark:text-amber-300">Only the main Zoom account is added. A second account can be added by the super admin on the Zoom page.</p>
+                            )}
+                            <label className="flex items-center gap-1.5">
+                              <input type="checkbox" checked={r.record} disabled={locked || r.autoAdd} onChange={(e) => set(r.key, { record: e.target.checked })} /> Record in Zoom cloud
+                            </label>
+                            <label className="flex items-center gap-1.5">
+                              <input type="checkbox" checked={r.autoAdd} disabled={locked} onChange={(e) => set(r.key, { autoAdd: e.target.checked, record: e.target.checked || r.record })} /> Upload the recording here by itself
+                            </label>
+                          </div>
+                        )}
+                        {part === 'time' && (
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
+                            <input type="date" className={input} value={d} disabled={locked} onChange={(e) => set(r.key, { when: `${e.target.value}T${t || '19:00'}` })} aria-label="Class date" />
+                            <select className={input} value={t} disabled={locked} onChange={(e) => set(r.key, { when: `${d}T${e.target.value}` })} aria-label="Class time (Pakistan)">
+                              {!TIMES.includes(t) && t && <option value={t}>{time12(t)}</option>}
+                              {TIMES.map((x) => (
+                                <option key={x} value={x}>{time12(x)}</option>
+                              ))}
+                            </select>
+                            <label className="flex items-center gap-1">
+                              <input type="number" className={`${input} w-20`} min={15} max={600} value={r.minutes} disabled={locked} onChange={(e) => set(r.key, { minutes: Number(e.target.value) })} aria-label="Minutes" /> min
+                            </label>
+                            <span className="text-muted">Class time, Pakistan. Zoom opens 15 minutes before by itself.</span>
+                          </div>
+                        )}
+                        {part === 'name' && (
+                          <input className={`${input} w-full`} value={r.title} maxLength={150} disabled={locked} onChange={(e) => set(r.key, { title: e.target.value })} aria-label="Class name" />
+                        )}
+                      </div>
+                    );
+                  })()}
                   {r.existingLabel && <p className="mt-2 text-xs text-muted">Class now: {r.existingLabel}</p>}
                   <div className="mt-2 rounded-lg bg-sky-50/70 p-2 text-xs dark:bg-sky-950/40">
                     <label className="flex items-center gap-1.5 font-semibold text-sky-900 dark:text-sky-200">
@@ -217,23 +274,6 @@ export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: 
               );
             })}
           </ul>
-          <div className="mt-4 rounded-xl border border-dashed border-line p-3">
-            <label className="text-xs font-semibold" htmlFor="sched-words">Tell it in your words (optional)</label>
-            <div className="mt-1.5 flex gap-2">
-              <input
-                id="sched-words"
-                className={`${input} flex-1`}
-                value={words}
-                maxLength={500}
-                disabled={pending}
-                placeholder="e.g. Sem 2 ki dono classes Zoom 2 se, baqi main Zoom se"
-                onChange={(e) => setWords(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); applyTyped(); } }}
-              />
-              <button type="button" className="btn-ghost shrink-0" disabled={pending || !words.trim()} onClick={applyTyped}>Apply</button>
-            </div>
-            {wordsMsg && <p className="mt-1.5 whitespace-pre-line text-xs text-muted">{wordsMsg}</p>}
-          </div>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <button type="button" className="btn-primary" disabled={pending || ticked === 0} onClick={confirm}>
               {pending ? 'Working… (Zoom may take a moment)' : `Confirm ${ticked} step${ticked === 1 ? '' : 's'}`}
