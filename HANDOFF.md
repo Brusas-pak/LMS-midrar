@@ -228,6 +228,9 @@ Then run `npm install`.
 - A WhatsApp schedule waiting for "yes" now waits until its last class time has passed (at most 18 h) instead of 30 minutes, and shows at the top of Daily schedule ("Waiting for your OK"). There the admin can create it or drop it (`decideWhatsAppPlan`, checks the proposal's `at` so a plan changed on WhatsApp is never done by mistake); WhatsApp gets a short note.
 - Public course content no longer shows "N lessons"; an arrow shows instead.
 
+### 53. Answer the WhatsApp plan with one reaction (2026-12-24)
+- WhatsApp's agent API sends only text/media (no buttons), so the plan message now ends with "react: 👍 = do it, 👎 = drop it". A 👍/👎 reaction from the linked admin on that exact message (`pending.msgIds`) runs the same path as typing yes/no; reactions on any other message, or from anyone else, are ignored.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

@@ -22,7 +22,7 @@ type State = {
   linkHash: string | null; // sha256 of the one-time link code
   linkUntil: number | null;
   linkBy: number | null;
-  pending: { rows: PlanRow[]; at: number; accounts?: Option[]; choose?: boolean; src?: string } | null;
+  pending: { rows: PlanRow[]; at: number; accounts?: Option[]; choose?: boolean; src?: string; msgIds?: string[] } | null;
   refs: { m: string; ids: number[] }[]; // which classes each message was about, for replies ("ye wala delete kar do")
   recent: number[]; // the classes the last answer was about
   reminded: number[]; // live class ids already reminded
@@ -232,7 +232,19 @@ async function command(s: State, c: Command, replied: number[] | null, src: stri
   return { text: `Main yeh karunga:\n${describe(rows)}\n\nKarna ho to *yes*, chhorna ho to *no*.${c.notify ? ' Students ko reminder na bhejna ho to *students ko mat batao* likhen.' : ''}`, about: ids };
 }
 
+// A reaction on the message that shows the waiting plan answers it: 👍 = yes, 👎 = no.
+const REACT_YES = new Set(['👍', '👍🏻', '👍🏼', '👍🏽', '👍🏾', '👍🏿', '✅', '👌', '🆗', '✔️']);
+const REACT_NO = new Set(['👎', '👎🏻', '👎🏼', '👎🏽', '👎🏾', '👎🏿', '❌', '🚫']);
+
 async function handle(s: State, m: Inbound): Promise<Reply> {
+  if (m.type === 'reaction') {
+    const emoji = m.reaction?.emoji ?? '';
+    // Only the linked admin, only on the plan's own message, and a removed reaction does nothing.
+    if (s.owner !== m.from || !emoji || !s.pending || !s.pending.msgIds?.includes(m.reaction?.message_id ?? '')) return null;
+    if (REACT_YES.has(emoji)) return handle(s, { ...m, type: 'text', text: { body: 'yes' } });
+    if (REACT_NO.has(emoji)) return handle(s, { ...m, type: 'text', text: { body: 'no' } });
+    return 'Is message par 👍 = kar do, 👎 = chhor do.';
+  }
   const text = (m.text?.body ?? '').trim().slice(0, 40_000);
   if (m.type !== 'text' || !text) return s.owner === m.from ? 'Sirf likh kar bhejen (text).' : null;
 
@@ -396,9 +408,13 @@ export async function agentTick(wait = 20) {
         reply = 'Kuch gadbad ho gayi. Aur kuch nahi badla; dobara koshish karen ya LMS istemal karen.';
       }
       if (reply) {
-        const text = typeof reply === 'string' ? reply : reply.text;
+        let text = typeof reply === 'string' ? reply : reply.text;
         const about = typeof reply === 'string' ? null : reply.about;
+        // A plan waiting for "yes": say it can be answered with one reaction, and remember which message to watch.
+        const asks = !!s.pending && /\*yes\*/.test(text);
+        if (asks) text += '\n\nYa isi message par react karen: 👍 = kar do, 👎 = chhor do.';
         const sent = await sendText(m.from, text);
+        if (asks && s.pending) s.pending.msgIds = sent.slice(-1);
         if (about?.length) {
           s.recent = about.slice(0, 50);
           for (const id of sent) remember(s, id, about);

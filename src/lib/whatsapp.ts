@@ -18,7 +18,7 @@ function headers() {
 }
 
 /** `context` is set when the admin replies to (tags) one of the assistant's messages. */
-export type Inbound = { from: string; id: string; timestamp: string; type: string; text?: { body: string }; context?: { id?: string; message_id?: string; from?: string } };
+export type Inbound = { from: string; id: string; timestamp: string; type: string; text?: { body: string }; reaction?: { message_id?: string; emoji?: string }; context?: { id?: string; message_id?: string; from?: string } };
 
 /** Long-poll for new messages (holds up to `timeout` seconds). 204 = nothing new. */
 export async function pollUpdates(offset: number | null, timeout = 20): Promise<{ messages: Inbound[]; next: number | null }> {
