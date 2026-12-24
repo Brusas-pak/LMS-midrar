@@ -3,8 +3,8 @@
 import { revalidatePath } from 'next/cache';
 import { audit, queryOne } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { decideWaitingPlan } from '@/lib/whatsappAgent';
-import { buildPlan, runPlan, subjectsOfBatches, type ApplyResult, type Option, type PlanRow, type Preview } from '@/lib/scheduleCore';
+import { decideWaitingPlan, takeWaitingPlan, tellOwner, waitingRows } from '@/lib/whatsappAgent';
+import { buildPlan, pickersFor, runPlan, subjectsOfBatches, type ApplyResult, type Option, type PlanRow, type Preview } from '@/lib/scheduleCore';
 
 /** Reads pasted schedule messages and proposes what to do. Changes nothing. */
 export async function previewSchedule(text: string): Promise<Preview> {
@@ -13,9 +13,29 @@ export async function previewSchedule(text: string): Promise<Preview> {
 }
 
 /** Does the ticked rows after checking each again on the server. */
-export async function applySchedule(rows: PlanRow[]): Promise<ApplyResult> {
+export async function applySchedule(rows: PlanRow[], fromWhatsApp?: number): Promise<ApplyResult> {
   const admin = await requireUser('admin');
-  return runPlan(admin.id, rows);
+  // A WhatsApp proposal changed here: take it off WhatsApp first, so it is never created twice.
+  const at = Number(fromWhatsApp);
+  const wa = fromWhatsApp !== undefined && Number.isSafeInteger(at) && at > 0;
+  if (wa && !(await takeWaitingPlan(admin.id, at))) return { ok: false, error: 'This WhatsApp schedule is no longer waiting (done or changed there). Reload the page.' };
+  const res = await runPlan(admin.id, rows, wa ? 'whatsapp' : 'lms');
+  if (wa && res.ok) {
+    const good = res.done.filter((d) => d.ok).length;
+    await tellOwner(`Schedule LMS mein badal kar bana diya gaya: ${good} kaam ho gaye. ✅`);
+  }
+  revalidatePath('/admin/schedule');
+  return res;
+}
+
+/** Admin: open the waiting WhatsApp proposal in the editor (time, Zoom account, name). Changes nothing. */
+export async function editWhatsAppPlan(at: number): Promise<Preview> {
+  await requireUser('admin');
+  const stamp = Number(at);
+  if (!Number.isSafeInteger(stamp) || stamp <= 0) return { ok: false, error: 'Bad request.' };
+  const rows = await waitingRows(stamp);
+  if (!rows) return { ok: false, error: 'This WhatsApp schedule is no longer waiting. Reload the page.' };
+  return pickersFor(rows);
 }
 
 /** Subjects of one batch, for the picker. */

@@ -240,6 +240,9 @@ Then run `npm install`.
 ### 55. Home page numbers fixed (2026-12-24)
 - Owner's choice: the Numbers tab is gone from Website settings; `saveHomeStats` refuses unless env `HOME_STATS_EDITABLE=1`. The numbers in `home_stats` stay as they are (Numbers.tsx kept, unused).
 
+### 56. Change a WhatsApp schedule before creating it (2026-12-24)
+- "Change time, Zoom or name" on the waiting WhatsApp plan opens its rows in the Daily schedule editor (`editWhatsAppPlan`, changes nothing). Confirming there calls `applySchedule(rows, at)`, which first takes the plan off WhatsApp (`takeWaitingPlan`, checks `at`) so a WhatsApp "yes" can never create it twice, then tells the owner on WhatsApp.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

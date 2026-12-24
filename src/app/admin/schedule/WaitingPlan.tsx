@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, MessageCircle, X } from 'lucide-react';
+import { Check, MessageCircle, Pencil, X } from 'lucide-react';
 import { decideWhatsAppPlan } from '@/app/actions/schedule';
 import type { Option, PlanRow } from '@/lib/scheduleCore';
 
@@ -47,6 +47,9 @@ export function WaitingPlan({ at, rows, accounts, choose }: { at: number; rows: 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <button type="button" disabled={pending || choose} onClick={() => decide(true)} className="btn-primary disabled:opacity-50">
           <Check size={16} /> Yes, create it
+        </button>
+        <button type="button" disabled={pending || choose} onClick={() => window.dispatchEvent(new CustomEvent('wa-plan-edit', { detail: at }))} className="btn-ghost">
+          <Pencil size={16} /> Change time, Zoom or name
         </button>
         <button type="button" disabled={pending} onClick={() => decide(false)} className="btn-ghost">
           <X size={16} /> Drop it

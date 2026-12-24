@@ -69,6 +69,31 @@ export async function decideWaitingPlan(adminId: number, at: number, ok: boolean
   return { ok: true, text: `${good} done${res.done.length > good ? `, ${res.done.length - good} failed` : ''}.` };
 }
 
+/** Daily schedule: the waiting proposal's rows, to change them in the LMS before creating. Nothing changes here. */
+export async function waitingRows(at: number): Promise<PlanRow[] | null> {
+  const s = await loadState();
+  if (!s.pending || pendingStale(s.pending) || s.pending.at !== at || s.pending.choose) return null;
+  return s.pending.rows;
+}
+
+/**
+ * Daily schedule: the admin changed the proposal in the LMS and confirmed it. The proposal is taken off
+ * WhatsApp first (so a "yes" there cannot create it twice); returns false when it was no longer waiting.
+ */
+export async function takeWaitingPlan(adminId: number, at: number): Promise<boolean> {
+  const s = await loadState();
+  if (!s.pending || s.pending.at !== at) return false;
+  s.pending = null;
+  await saveState(s, adminId);
+  return true;
+}
+
+/** A short note to the owner on WhatsApp; never throws. */
+export async function tellOwner(text: string) {
+  const s = await loadState();
+  if (s.owner) await sendText(s.owner, text).catch(() => {});
+}
+
 const sha = (s: string) => crypto.createHash('sha256').update(s).digest('hex');
 
 export async function loadState(): Promise<State> {

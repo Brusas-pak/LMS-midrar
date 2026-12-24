@@ -173,6 +173,23 @@ function pkParts(d: Date | string) {
 const label = (l: LiveRow) => `${l.title} · ${pkParts(l.start_at).local.replace('T', ' ')}`;
 
 /** Reads pasted schedule messages and proposes what to do. Changes nothing. */
+/** The pickers (batches, their subjects, Zoom accounts) for rows made earlier, e.g. a WhatsApp proposal opened for changes. */
+export async function pickersFor(rows: PlanRow[]): Promise<Preview> {
+  const batches = await allBatches();
+  const ids = [...new Set(rows.map((r) => r.batchId).filter((id): id is number => Number.isSafeInteger(id) && (id as number) > 0))];
+  const [subjects, accounts] = await Promise.all([
+    subjectsOfBatches(ids),
+    query<{ id: string; label: string }>('SELECT id, label FROM zoom_accounts WHERE active ORDER BY id'),
+  ]);
+  return {
+    ok: true,
+    rows,
+    batches: batches.map((b) => ({ id: Number(b.id), label: b.label })),
+    subjects,
+    accounts: accounts.map((a) => ({ id: Number(a.id), label: a.label })),
+  };
+}
+
 export async function buildPlan(text: string): Promise<Preview> {
   const messages = parseSchedule(String(text ?? ''));
   if (!messages.length) return { ok: false, error: 'No schedule found in this text. Paste the office message as it is.' };

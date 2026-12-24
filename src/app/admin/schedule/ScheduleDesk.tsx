@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { CalendarClock, Check, Clock, Megaphone, Pencil, Trash2, Type, Video, X } from 'lucide-react';
-import { applySchedule, hideNotice, previewSchedule, subjectsFor } from '@/app/actions/schedule';
+import { applySchedule, editWhatsAppPlan, hideNotice, previewSchedule, subjectsFor } from '@/app/actions/schedule';
 import type { Option, PlanRow } from '@/lib/scheduleCore';
 import { noticeFor, type NoticeKind } from '@/lib/noticeText';
 
@@ -63,6 +63,32 @@ export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: 
   const [open, setOpen] = useState<Record<string, EditPart | null>>({});
   const toggle = (key: string, part: EditPart) => setOpen((o) => ({ ...o, [key]: o[key] === part ? null : part }));
 
+  // Set when the rows are a WhatsApp proposal opened for changes (its "at"): confirming then takes it off WhatsApp.
+  const [fromWa, setFromWa] = useState<number | null>(null);
+  useEffect(() => {
+    const onEdit = (e: Event) => {
+      const at = Number((e as CustomEvent).detail);
+      if (!Number.isSafeInteger(at) || at <= 0) return;
+      start(async () => {
+        setError('');
+        setResult({});
+        const res = await editWhatsAppPlan(at);
+        if (!res.ok) {
+          setError(res.error);
+          return;
+        }
+        setFromWa(at);
+        setRows(res.rows);
+        setBatches(res.batches);
+        setSubjects(res.subjects);
+        setAccounts(res.accounts);
+        document.getElementById('schedule-desk')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    };
+    window.addEventListener('wa-plan-edit', onEdit);
+    return () => window.removeEventListener('wa-plan-edit', onEdit);
+  }, []);
+
   const set = (key: string, patch: Partial<PlanRow>) => setRows((rs) => rs?.map((r) => (r.key === key ? { ...r, ...patch } : r)) ?? rs);
 
   const read = () =>
@@ -70,6 +96,7 @@ export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: 
       setError('');
       setResult({});
       const res = await previewSchedule(text);
+      setFromWa(null);
       if (!res.ok) {
         setRows(null);
         setError(res.error);
@@ -100,7 +127,8 @@ export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: 
   const confirm = () =>
     start(async () => {
       if (!rows) return;
-      const res = await applySchedule(rows.filter((r) => r.on && !result[r.key]?.ok));
+      const res = await applySchedule(rows.filter((r) => r.on && !result[r.key]?.ok), fromWa ?? undefined);
+      setFromWa(null);
       if (!res.ok) {
         setError(res.error);
         return;
@@ -113,7 +141,7 @@ export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: 
   const ticked = rows?.filter((r) => r.on && !result[r.key]?.ok).length ?? 0;
 
   return (
-    <section className={compact ? 'min-w-0' : 'card min-w-0 p-5'}>
+    <section id="schedule-desk" className={compact ? 'min-w-0 scroll-mt-4' : 'card min-w-0 scroll-mt-4 p-5'}>
       {!rows ? (
         <>
           <label className="mb-1.5 flex items-center gap-2 text-sm font-semibold">
@@ -137,9 +165,19 @@ export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: 
       ) : (
         <>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm text-muted">Check each line. Untick what you do not want. Nothing has changed yet.</p>
-            <button type="button" className="text-sm font-semibold text-brand-dark hover:underline" onClick={() => setRows(null)} disabled={pending}>
-              Back to the message
+            <p className="text-sm text-muted">
+              {fromWa ? 'The WhatsApp schedule: change the time, Zoom account or name, then confirm. ' : ''}Check each line. Untick what you do not want. Nothing has changed yet.
+            </p>
+            <button
+              type="button"
+              className="text-sm font-semibold text-brand-dark hover:underline"
+              onClick={() => {
+                setRows(null);
+                setFromWa(null);
+              }}
+              disabled={pending}
+            >
+              {fromWa ? 'Close' : 'Back to the message'}
             </button>
           </div>
           <ul className="space-y-3">
