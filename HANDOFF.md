@@ -231,6 +231,12 @@ Then run `npm install`.
 ### 53. Answer the WhatsApp plan with one reaction (2026-12-24)
 - WhatsApp's agent API sends only text/media (no buttons), so the plan message now ends with "react: 👍 = do it, 👎 = drop it". A 👍/👎 reaction from the linked admin on that exact message (`pending.msgIds`) runs the same path as typing yes/no; reactions on any other message, or from anyone else, are ignored.
 
+### 54. Android app notifications through Firebase (2026-12-24)
+- Firebase project `al-midrar-lms`; the service-account JSON is in Vercel env `FCM_SERVICE_ACCOUNT` (base64), never in git. `src/lib/fcm.ts` signs a short-lived Google token with node:crypto and calls FCM HTTP v1 (no library), with sound, vibration and the brand colour.
+- `push_subscriptions.kind` = 'web' | 'app'; an app device is stored as endpoint `fcm:<token>`. `notify()` sends to both kinds, still only where the person is signed in on that device. Bad or removed tokens are switched off, never deleted.
+- `AppPush` (in StudentShell) runs only inside the Capacitor app: asks for notification permission, saves the token via `saveAppPush` (session user, rate limited), opens the tapped notification's path (only paths on this site).
+- App side (`F:\lms-android\cap`): `@capacitor/push-notifications` 9.0.3, `google-services.json`, white bell small icon `ic_stat_notify`. New APK/AAB needed for this.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

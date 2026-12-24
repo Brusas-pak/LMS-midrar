@@ -1,6 +1,7 @@
 import 'server-only';
 import webpush from 'web-push';
 import { query } from '@/lib/db';
+import { fcmConfigured, FCM_TOKEN, sendFcm } from '@/lib/fcm';
 
 /**
  * Phone notifications (web push), free: VAPID keys made by the web-push library, kept in the server env
@@ -15,6 +16,7 @@ import { query } from '@/lib/db';
 export function pushConfigured() {
   return Boolean(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim() && process.env.VAPID_PRIVATE_KEY?.trim());
 }
+const anyPush = () => pushConfigured() || fcmConfigured();
 
 let ready = false;
 function setup() {
@@ -61,6 +63,20 @@ export async function saveSubscription(userId: number, sub: PushSub, device: str
   );
 }
 
+/** The Android app's Firebase token for this device. Returns true when it is new here (or was off / someone else's). */
+export async function saveAppToken(userId: number, token: string, deviceId: string): Promise<boolean> {
+  if (!FCM_TOKEN.test(token)) return false;
+  const endpoint = `fcm:${token}`;
+  const before = await query<{ user_id: string; disabled: boolean; device_id: string }>('SELECT user_id, disabled, device_id FROM push_subscriptions WHERE endpoint = $1', [endpoint]);
+  await query(
+    `INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, device, device_id, kind) VALUES ($1, $2, '-', '-', 'Android app', $3, 'app')
+     ON CONFLICT (endpoint) DO UPDATE SET user_id = $1, device_id = $3, disabled = false`,
+    [userId, endpoint, deviceId.slice(0, 64)]
+  );
+  const b = before[0];
+  return !b || b.disabled || Number(b.user_id) !== userId || b.device_id !== deviceId;
+}
+
 /** Switches a device off (on sign-out or when the student turns notifications off). Only their own. */
 export async function disableSubscription(userId: number, endpoint: string) {
   await query('UPDATE push_subscriptions SET disabled = true WHERE user_id = $1 AND endpoint = $2', [userId, endpoint.slice(0, 1000)]);
@@ -74,22 +90,30 @@ export type PushMessage = { title: string; body: string; url: string; tag?: stri
  * (404/410) are switched off.
  */
 export async function notify(userIds: number[], msg: PushMessage) {
-  if (!pushConfigured() || !userIds.length) return;
+  if (!anyPush() || !userIds.length) return;
   try {
-    setup();
     const url = msg.url.startsWith('/') && !msg.url.startsWith('//') ? msg.url : '/dashboard';
     const payload = JSON.stringify({ title: msg.title.slice(0, 80), body: msg.body.slice(0, 180), url, tag: msg.tag?.slice(0, 60) });
-    const subs = await query<{ id: string; endpoint: string; p256dh: string; auth: string }>(
+    const kinds = [...(pushConfigured() ? ['web'] : []), ...(fcmConfigured() ? ['app'] : [])];
+    if (kinds.includes('web')) setup();
+    const subs = await query<{ id: string; endpoint: string; p256dh: string; auth: string; kind: string }>(
       // Only devices where the person is signed in now (signed out on a shared phone = no more pushes there).
-      `SELECT p.id, p.endpoint, p.p256dh, p.auth FROM push_subscriptions p
-        WHERE p.user_id = ANY($1::bigint[]) AND NOT p.disabled AND p.device_id <> ''
+      `SELECT p.id, p.endpoint, p.p256dh, p.auth, p.kind FROM push_subscriptions p
+        WHERE p.user_id = ANY($1::bigint[]) AND NOT p.disabled AND p.device_id <> '' AND p.kind = ANY($2::text[])
           AND EXISTS (SELECT 1 FROM sessions s WHERE s.user_id = p.user_id AND s.device_id = p.device_id AND s.expires_at > now())
         LIMIT 2000`,
-      [userIds]
+      [userIds, kinds]
     );
+    const tag = msg.tag?.slice(0, 60);
     await Promise.all(
       subs.map(async (s) => {
         try {
+          if (s.kind === 'app') {
+            const r = await sendFcm(s.endpoint.slice(4), { title: msg.title.slice(0, 80), body: msg.body.slice(0, 180), url, tag });
+            if (r === 'ok') await query('UPDATE push_subscriptions SET last_ok_at = now() WHERE id = $1', [s.id]);
+            else if (r === 'gone') await query('UPDATE push_subscriptions SET disabled = true WHERE id = $1', [s.id]);
+            return;
+          }
           await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 6 * 3600, timeout: 8000 });
           await query('UPDATE push_subscriptions SET last_ok_at = now() WHERE id = $1', [s.id]);
         } catch (e) {
@@ -106,7 +130,7 @@ export async function notify(userIds: number[], msg: PushMessage) {
 
 /** Like notify, but each person gets a given reminder (key) only once. */
 export async function notifyOnce(userIds: number[], key: string, msg: PushMessage) {
-  if (!pushConfigured() || !userIds.length) return;
+  if (!anyPush() || !userIds.length) return;
   const fresh = await query<{ user_id: string }>(
     `INSERT INTO push_sent (user_id, key) SELECT u, $2 FROM unnest($1::bigint[]) AS u
      ON CONFLICT DO NOTHING RETURNING user_id`,

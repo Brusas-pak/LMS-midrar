@@ -8,6 +8,7 @@ import { ThemeToggle } from './ThemeToggle';
 import { AccountMenu } from './AccountMenu';
 import { BackButton } from './BackButton';
 import { AppBars } from './AppBars';
+import { AppPush } from './AppPush';
 
 async function Account() {
   const user = await getCurrentUser();
@@ -40,6 +41,7 @@ export function StudentShell({ children }: { children: ReactNode }) {
         </div>
       </header>
       <AppBars />
+      <AppPush />
       <main className="app-main mx-auto max-w-[1440px] p-4 sm:p-6 xl:px-10">{children}</main>
     </div>
   );

@@ -1069,6 +1069,8 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
   last_ok_at  timestamptz
 );
 CREATE INDEX IF NOT EXISTS push_subscriptions_user ON push_subscriptions (user_id) WHERE NOT disabled;
+-- 'app' = our Android app (Firebase): endpoint is 'fcm:' + its token, p256dh/auth are unused ('-').
+ALTER TABLE push_subscriptions ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'web' CHECK (kind IN ('web', 'app'));
 CREATE OR REPLACE TRIGGER push_subscriptions_no_delete BEFORE DELETE ON push_subscriptions FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 -- Timed reminders (a class about to start, an exam opening) are sent once per person: key = what it was for.
 CREATE TABLE IF NOT EXISTS push_sent (
