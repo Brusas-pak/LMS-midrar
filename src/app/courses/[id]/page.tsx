@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import { formatPrice } from '@/lib/price';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { BookOpen, CalendarDays, Check, ChevronLeft, Clock, Languages, PlayCircle, Radio, Signal } from 'lucide-react';
+import { BookOpen, CalendarDays, Check, ChevronDown, ChevronLeft, Clock, Languages, PlayCircle, Radio, Signal } from 'lucide-react';
 import { EnrolPanel } from './EnrolPanel';
 import { query, queryOne } from '@/lib/db';
 import { INSTITUTE } from '@/lib/institute';
@@ -168,7 +168,7 @@ async function Content({ params }: PageProps<'/courses/[id]'>) {
                   <details key={n} open={n === 0} className="card group overflow-hidden open:border-l-4 open:border-l-brand">
                     <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 text-sm font-bold uppercase tracking-wide [&::-webkit-details-marker]:hidden">
                       <span className="flex-1">{c.title}</span>
-                      {c.units.length > 0 && <span className="text-xs font-normal normal-case tracking-normal text-muted">{c.units.length} {c.units.length === 1 ? 'lesson' : 'lessons'}</span>}
+                      <ChevronDown size={18} className="shrink-0 text-muted transition-transform group-open:rotate-180" />
                     </summary>
                     {c.summary && <p className="border-t border-line px-4 py-2.5 text-sm text-muted">{c.summary}</p>}
                     {c.units.length > 0 && (

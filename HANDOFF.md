@@ -224,6 +224,10 @@ Then run `npm install`.
 - Every page sends `X-Robots-Tag: noindex, nofollow` and a noindex meta unless `SITE_INDEXABLE=1`. `src/app/robots.ts` allows crawling so the noindex is read; with `SITE_INDEXABLE=1` it closes /dashboard, /admin, /learn, /api and /account, which keep noindex always.
 - **Still to do at the company-domain move: full SEO** (set SITE_INDEXABLE=1, per-course title/description/OG image, sitemap, Course JSON-LD, canonical and links with almidrar.com, audit with an SEO plugin).
 
+### 52. WhatsApp proposal also in Daily schedule; no lesson counts (2026-12-24)
+- A WhatsApp schedule waiting for "yes" now waits until its last class time has passed (at most 18 h) instead of 30 minutes, and shows at the top of Daily schedule ("Waiting for your OK"). There the admin can create it or drop it (`decideWhatsAppPlan`, checks the proposal's `at` so a plan changed on WhatsApp is never done by mistake); WhatsApp gets a short note.
+- Public course content no longer shows "N lessons"; an arrow shows instead.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

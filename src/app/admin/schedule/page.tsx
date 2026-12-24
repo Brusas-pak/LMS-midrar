@@ -6,6 +6,8 @@ import { todaysClasses } from '@/lib/scheduleToday';
 import { todayLog } from '@/lib/scheduleLog';
 import { MessageCircle, MonitorSmartphone } from 'lucide-react';
 import { ScheduleDesk, HideNoticeButton } from './ScheduleDesk';
+import { WaitingPlan } from './WaitingPlan';
+import { waitingPlan } from '@/lib/whatsappAgent';
 
 export const metadata = { title: 'Daily schedule' };
 
@@ -16,7 +18,7 @@ const pkTime = (d: Date | string) =>
 
 async function Body() {
   await requireUser('admin');
-  const [today, log, notices] = await Promise.all([
+  const [today, log, notices, waiting] = await Promise.all([
     todaysClasses(),
     todayLog(),
     query<Notice>(
@@ -25,9 +27,11 @@ async function Body() {
         WHERE NOT n.archived AND n.until > now()
         ORDER BY n.created_at DESC LIMIT 50`
     ),
+    waitingPlan(),
   ]);
   return (
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+      {waiting && <WaitingPlan at={waiting.at} rows={waiting.rows} accounts={waiting.accounts} choose={waiting.choose} />}
       <ScheduleDesk />
       <div className="space-y-5">
         <section className={`card p-5 ${log.length ? '' : 'border-amber-300 dark:border-amber-700'}`}>

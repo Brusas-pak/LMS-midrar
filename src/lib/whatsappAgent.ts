@@ -11,7 +11,8 @@ import { newWhen, onlyNumbers, parseCommand, pickClasses, retitle, type ClassIte
  * The office's WhatsApp assistant. It works for one LMS admin only:
  *  - linked with a one-time code made in System settings (expires in 15 minutes);
  *  - every change is proposed first and done only after the admin replies "yes";
- *  - a proposal expires after 30 minutes;
+ *  - a proposal waits for that "yes" until its last class time has passed (at most 18 hours); it also
+ *    shows in Daily schedule, where the admin can create or drop it too;
  *  - reminders: today's classes each morning, and each class 45 minutes before it starts.
  */
 type State = {
@@ -30,6 +31,44 @@ type State = {
 };
 
 const EMPTY: State = { offset: null, owner: null, adminId: null, linkHash: null, linkUntil: null, linkBy: null, pending: null, refs: [], recent: [], reminded: [], morningDay: '', seen: [] };
+/** A waiting proposal is dropped once all its classes are in the past, or after 18 hours. */
+function pendingStale(p: NonNullable<State['pending']>) {
+  if (Date.now() - p.at > 18 * 3600_000) return true;
+  const times = p.rows.filter((r) => r.on && r.when).map((r) => Date.parse(`${r.when}:00+05:00`)).filter(Number.isFinite);
+  return times.length > 0 && Math.max(...times) < Date.now();
+}
+
+/** Daily schedule: the WhatsApp proposal still waiting for "yes", if any. */
+export async function waitingPlan() {
+  const s = await loadState();
+  if (!s.pending || pendingStale(s.pending)) return null;
+  return { at: s.pending.at, rows: s.pending.rows, accounts: s.pending.accounts ?? [], choose: !!s.pending.choose };
+}
+
+/**
+ * Daily schedule: the admin creates (ok) or drops the waiting WhatsApp proposal from the LMS.
+ * `at` must match, so a proposal that changed on WhatsApp in the meantime is never done by mistake.
+ */
+export async function decideWaitingPlan(adminId: number, at: number, ok: boolean): Promise<{ ok: boolean; error?: string; text?: string }> {
+  const s = await loadState();
+  if (!s.pending || pendingStale(s.pending)) return { ok: false, error: 'Nothing is waiting any more.' };
+  if (s.pending.at !== at) return { ok: false, error: 'It changed on WhatsApp. Reload the page and check it again.' };
+  if (ok && s.pending.choose) return { ok: false, error: 'Choose the classes on WhatsApp first.' };
+  const rows = s.pending.rows;
+  s.pending = null;
+  await saveState(s, adminId);
+  if (!ok) {
+    await audit(adminId, 'update', 'setting', null, { whatsapp: 'proposal dropped in LMS' });
+    if (s.owner) await sendText(s.owner, 'Schedule LMS se chhor diya gaya. ❌').catch(() => {});
+    return { ok: true, text: 'Dropped.' };
+  }
+  const res = await runPlan(adminId, rows, 'whatsapp');
+  if (!res.ok) return { ok: false, error: res.error };
+  const good = res.done.filter((d) => d.ok).length;
+  if (s.owner) await sendText(s.owner, `Schedule LMS se bana diya gaya: ${good} kaam ho gaye. ✅`).catch(() => {});
+  return { ok: true, text: `${good} done${res.done.length > good ? `, ${res.done.length - good} failed` : ''}.` };
+}
+
 const sha = (s: string) => crypto.createHash('sha256').update(s).digest('hex');
 
 export async function loadState(): Promise<State> {
@@ -210,7 +249,7 @@ async function handle(s: State, m: Inbound): Promise<Reply> {
   }
 
   const word = text.toLowerCase().replace(/[.!]+$/, '');
-  if (s.pending && Date.now() - s.pending.at > 30 * 60_000) s.pending = null;
+  if (s.pending && pendingStale(s.pending)) s.pending = null;
 
   // A reply to one of the assistant's messages (or to the admin's own schedule message): that message's classes.
   const quoted = m.context?.id ?? m.context?.message_id;

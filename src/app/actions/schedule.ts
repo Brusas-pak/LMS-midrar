@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { audit, queryOne } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
+import { decideWaitingPlan } from '@/lib/whatsappAgent';
 import { buildPlan, runPlan, subjectsOfBatches, type ApplyResult, type Option, type PlanRow, type Preview } from '@/lib/scheduleCore';
 
 /** Reads pasted schedule messages and proposes what to do. Changes nothing. */
@@ -36,4 +37,14 @@ export async function hideNotice(id: number): Promise<{ ok: boolean; error?: str
   revalidatePath(`/learn/${row.batch_id}`);
   revalidatePath('/admin/schedule');
   return { ok: true };
+}
+
+/** Admin: create or drop the WhatsApp proposal that is waiting for "yes". */
+export async function decideWhatsAppPlan(at: number, ok: boolean): Promise<{ ok: boolean; error?: string; text?: string }> {
+  const admin = await requireUser('admin');
+  const stamp = Number(at);
+  if (!Number.isSafeInteger(stamp) || stamp <= 0) return { ok: false, error: 'Bad request.' };
+  const res = await decideWaitingPlan(admin.id, stamp, ok === true);
+  revalidatePath('/admin/schedule');
+  return res;
 }
