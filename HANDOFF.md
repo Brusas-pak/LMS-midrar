@@ -220,6 +220,10 @@ Then run `npm install`.
 - `html[data-app]` is set before first paint (app/layout.tsx) when the user agent has `AlMidrarApp` or the site runs as an installed web app. CSS: `.app-only` / `.site-only`.
 - `AppBars` (StudentShell): orange top bar with title or back, bottom tabs Courses / Reminders / Certificates / Profile; no tabs during a live class or exam. `/dashboard?view=reminders` is the Reminders tab. `AppMenu` on Profile holds what the account menu has (LoR, invoices, help, review, dark mode, log out). Install and push cards, the in-page "My courses" link and the website header/footer on sign-in pages are hidden in the app.
 
+### 51. Demo hidden from search engines (2026-12-24)
+- Every page sends `X-Robots-Tag: noindex, nofollow` and a noindex meta unless `SITE_INDEXABLE=1`. `src/app/robots.ts` allows crawling so the noindex is read; with `SITE_INDEXABLE=1` it closes /dashboard, /admin, /learn, /api and /account, which keep noindex always.
+- **Still to do at the company-domain move: full SEO** (set SITE_INDEXABLE=1, per-course title/description/OG image, sitemap, Course JSON-LD, canonical and links with almidrar.com, audit with an SEO plugin).
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

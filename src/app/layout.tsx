@@ -16,6 +16,8 @@ export const metadata: Metadata = {
   title: { default: 'Al Midrar LMS', template: '%s · Al Midrar LMS' },
   description: 'Al Midrar Institute learning portal',
   applicationName: 'Al Midrar LMS',
+  // Demo stays out of search results until SITE_INDEXABLE=1 on the company domain (see next.config.ts).
+  ...(process.env.SITE_INDEXABLE === '1' ? {} : { robots: { index: false, follow: false } }),
   // Installed on an iPhone: opens full screen with its own name under the icon.
   appleWebApp: { capable: true, title: 'Al Midrar', statusBarStyle: 'default' },
 };

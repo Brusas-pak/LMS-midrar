@@ -38,6 +38,14 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },
+      // Search engines: the demo is never indexed (its course text also lives on almidrar.com), so every
+      // page says noindex until SITE_INDEXABLE=1 is set on the real company domain. Private pages never are.
+      ...(process.env.SITE_INDEXABLE === '1'
+        ? ['/dashboard/:path*', '/admin/:path*', '/learn/:path*', '/api/:path*', '/account/:path*'].map((source) => ({
+            source,
+            headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+          }))
+        : [{ source: '/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] }]),
       // The app's service worker: always the newest copy, and it may load nothing from other sites.
       {
         source: '/sw.js',
