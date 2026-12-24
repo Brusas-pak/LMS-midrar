@@ -208,6 +208,13 @@ Then run `npm install`.
 
 48. **2026-12-24.** Store apps, chosen route. Android: a Trusted Web Activity (made with Google's Bubblewrap) around this site: the same LMS, push already works, it updates with every deploy, tiny download. Ready on the site: `/.well-known/assetlinks.json` (rewrite to `/api/assetlinks`, from env `ANDROID_APP_PACKAGE` + `ANDROID_APP_SHA256`, empty until set) and `/download` switches its QR and link to the store when `PLAY_STORE_URL` / `APP_STORE_URL` are set (only play.google.com / apps.apple.com accepted). Still needed: Google Play developer account (one-time fee), JDK 17 + Android SDK on the PC (this PC has Java 8 only), and a signing key the owner keeps safe forever. iPhone: a Capacitor shell with native push later; needs an Apple developer account (yearly fee) and a Mac or a cloud Mac build. Viva email button now just "Join the viva".
 
+### 49. Course pages like almidrar.com, Android app built (2026-12-24)
+- `courses.overview` (jsonb, default `{}`): about, what you will learn, who it is for, materials, features, requirements, outline, level, language. Filled from the institute's own public almidrar.com course pages by `scripts/import-course-overviews.mjs` (source JSON in gitignored `.data/import/`). It only fills empty overviews; `--redo` refills only rows it wrote itself (source almidrar.com). 15 site courses matched; webinars are skipped.
+- `/courses/[id]`: About (intro, then modules under See more), ticks lists, outline; sidebar has the facts, a 3-step enrol panel (details, payment method, confirmation) and features/requirements.
+- Enrol panel (`EnrolPanel.tsx`) saves nothing on our server: the last step opens WhatsApp to the office with name, number and chosen payment method. No public write endpoint, so no spam or PII stored. A saved leads list can come later.
+- Course covers no longer show the big letters (Z3, AQ...).
+- Android TWA built outside git in `F:\lms-android\app` (`app-release-signed.apk`, `app-release-bundle.aab`, package `com.almidrar.lms`, upload key in `F:\lms-android\keys`, back it up). Vercel has `ANDROID_APP_PACKAGE` and `ANDROID_APP_SHA256` for `/.well-known/assetlinks.json`. The app opens the demo host; rebuild it for the company domain.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

@@ -30,7 +30,7 @@ export function CoverImage({ b, className = '' }: { b: Pick<PublicBatch, 'id' | 
     // eslint-disable-next-line @next/next/no-img-element
     <img src={`/api/cover/${b.id}`} alt={b.course} loading="lazy" className={`object-cover ${className}`} />
   ) : (
-    <BatchCover id={b.id} title={b.course} initials className={className} />
+    <BatchCover id={b.id} title={b.course} className={className} />
   );
 }
 

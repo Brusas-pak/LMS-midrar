@@ -2,7 +2,8 @@ import { Suspense } from 'react';
 import { formatPrice } from '@/lib/price';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { BookOpen, CalendarDays, ChevronLeft, Clock, MessageCircle, PlayCircle, Radio } from 'lucide-react';
+import { BookOpen, CalendarDays, Check, ChevronLeft, Clock, Languages, PlayCircle, Radio, Signal } from 'lucide-react';
+import { EnrolPanel } from './EnrolPanel';
 import { query, queryOne } from '@/lib/db';
 import { INSTITUTE } from '@/lib/institute';
 import { CoverImage } from '../../HomeCourses';
@@ -13,6 +14,65 @@ import { PublicFooter, PublicHeader } from '../../PublicFrame';
 
 export const metadata = { title: 'Course' };
 
+/** Course overview copied from the institute's own almidrar.com course page (courses.overview). */
+type Overview = {
+  tagline?: string; short?: string; about?: string[]; learn?: string[]; audience?: string[]; materials?: string[];
+  features?: string[]; requirements?: string[]; curriculum?: string[]; quote?: string;
+  facts?: { duration?: string; structure?: string; format?: string; language?: string; level?: string };
+};
+const arr = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.trim() !== '') : []);
+
+function Ticks({ title, items, cols = true }: { title: string; items: string[]; cols?: boolean }) {
+  if (!items.length) return null;
+  return (
+    <section className="mt-8">
+      <h2 className="mb-3 text-xl font-bold tracking-tight">{title}</h2>
+      <ul className={`grid gap-x-6 gap-y-2.5 ${cols ? 'sm:grid-cols-2' : ''}`}>
+        {items.map((t, i) => (
+          <li key={i} className="flex gap-2.5 text-sm leading-relaxed">
+            <Check size={16} className="mt-0.5 shrink-0 text-brand" /> <span>{t}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Plain lines, "• " bullets and "Module ..." headings; the intro shows, the rest opens with See more. */
+function AboutText({ lines }: { lines: string[] }) {
+  const cut = lines.findIndex((l) => l.startsWith('• ') || /^(module|section|week|part|subject|unit)\b/i.test(l));
+  const head = cut > 0 ? lines.slice(0, cut) : lines.slice(0, 2);
+  const rest = lines.slice(head.length);
+  const render = (ls: string[]) => {
+    const out: React.ReactNode[] = [];
+    for (let i = 0; i < ls.length; i++) {
+      if (ls[i].startsWith('• ')) {
+        const items: string[] = [];
+        while (i < ls.length && ls[i].startsWith('• ')) items.push(ls[i++].slice(2));
+        i--;
+        out.push(
+          <ul key={i} className="list-disc space-y-1 pl-5">
+            {items.map((t, k) => <li key={k}>{t}</li>)}
+          </ul>
+        );
+      } else if (/^(module|section|week|part|subject|unit)\b/i.test(ls[i])) out.push(<h3 key={i} className="pt-2 font-bold">{ls[i]}</h3>);
+      else out.push(<p key={i}>{ls[i]}</p>);
+    }
+    return out;
+  };
+  return (
+    <div className="space-y-3 leading-relaxed">
+      {render(head)}
+      {rest.length > 0 && (
+        <details className="group">
+          <summary className="btn-primary inline-flex cursor-pointer list-none rounded-full px-5 py-2 text-sm group-open:hidden [&::-webkit-details-marker]:hidden">See more</summary>
+          <div className="space-y-3">{render(rest)}</div>
+        </details>
+      )}
+    </div>
+  );
+}
+
 const day = (d: string | Date | null) =>
   d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Karachi' }) : '';
 
@@ -22,10 +82,10 @@ async function Content({ params }: PageProps<'/courses/[id]'>) {
   if (!Number.isInteger(id) || id <= 0) notFound();
   const b = await queryOne<{
     id: string; title: string; status: string; start_date: string | Date | null; end_date: string | Date | null; short_desc: string;
-    cover_key: string | null; course: string; qualification: string; course_id: string; qualification_id: string; price: string; duration: string; sessions: number | null; delivery: string;
+    cover_key: string | null; overview: Overview | null; course: string; qualification: string; course_id: string; qualification_id: string; price: string; duration: string; sessions: number | null; delivery: string;
   }>(
     `SELECT b.id, b.title, b.status, b.start_date, b.end_date, b.short_desc, b.cover_key, b.price, b.duration, b.sessions, b.delivery,
-            c.title AS course, q.title AS qualification, c.id AS course_id, q.id AS qualification_id
+            c.overview, c.title AS course, q.title AS qualification, c.id AS course_id, q.id AS qualification_id
        FROM batches b JOIN courses c ON c.id = b.course_id JOIN qualifications q ON q.id = c.qualification_id
       WHERE b.id = $1 AND NOT b.archived AND NOT c.archived AND NOT q.archived AND b.status IN ('published', 'coming_soon')`,
     [id]
@@ -49,13 +109,18 @@ async function Content({ params }: PageProps<'/courses/[id]'>) {
     `SELECT u.name FROM batch_trainers t JOIN users u ON u.id = t.user_id WHERE t.batch_id = $1 AND t.active AND u.active ORDER BY u.name`,
     [id]
   );
-  const enrolText = `Assalam u alaikum, I want to enrol in ${b.course} (${b.title}).`;
+  const ov: Overview = b.overview && typeof b.overview === 'object' ? b.overview : {};
+  const about = arr(ov.about);
+  const curriculum = arr(ov.curriculum);
+  const intro = (ov.short || '').trim() || b.short_desc;
   const facts = [
     b.duration && [Clock, 'Duration', b.duration],
     b.sessions && [PlayCircle, 'Sessions', String(b.sessions)],
     [Radio, 'Classes', b.delivery === 'recorded' ? 'Recorded' : 'Live online'],
     b.start_date && [CalendarDays, 'Starts', day(b.start_date)],
     subjects.length > 0 && [BookOpen, 'Subjects', String(subjects.length)],
+    ov.facts?.level && [Signal, 'Level', ov.facts.level],
+    ov.facts?.language && [Languages, 'Language', ov.facts.language],
   ].filter(Boolean) as [typeof Clock, string, string][];
 
   return (
@@ -71,7 +136,30 @@ async function Content({ params }: PageProps<'/courses/[id]'>) {
           <p className="mt-6 text-xs font-bold uppercase tracking-wider text-brand-dark">{b.qualification}</p>
           <h1 className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">{b.course}</h1>
           <p className="mt-1 text-lg text-muted">{b.title}</p>
-          {b.short_desc && <p className="mt-4 max-w-2xl">{b.short_desc}</p>}
+          {intro && <p className="mt-4 max-w-2xl text-muted">{intro}</p>}
+
+          {about.length > 0 && (
+            <section className="mt-8">
+              <h2 className="mb-3 text-xl font-bold tracking-tight">About the course</h2>
+              <AboutText lines={about} />
+            </section>
+          )}
+          <Ticks title="What you will learn" items={arr(ov.learn)} />
+          <Ticks title="Who this course is for" items={arr(ov.audience)} />
+          <Ticks title="Materials included" items={arr(ov.materials)} />
+          {curriculum.length > 0 && !programme && (
+            <section className="mt-8">
+              <h2 className="mb-3 text-xl font-bold tracking-tight">Course outline</h2>
+              <ol className="space-y-2">
+                {curriculum.map((c, i) => (
+                  <li key={i} className="card flex items-center gap-3 px-4 py-3 text-sm font-semibold">
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand-soft text-sm font-bold text-brand-dark">{i + 1}</span>
+                    {c}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
 
           {programme ? (
             <section className="mt-8">
@@ -159,15 +247,12 @@ async function Content({ params }: PageProps<'/courses/[id]'>) {
               </div>
             ))}
           </dl>
-          <a
-            href={`https://wa.me/${INSTITUTE.whatsapp}?text=${encodeURIComponent(enrolText)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-primary mt-6 w-full rounded-full py-3"
-          >
-            <MessageCircle size={17} /> Enroll now on WhatsApp
-          </a>
-          <p className="mt-3 text-center text-xs text-muted">
+          <div className="mt-6 border-t border-line pt-5">
+            <EnrolPanel course={b.course} batch={b.title} whatsapp={INSTITUTE.whatsapp} />
+          </div>
+          <Ticks title="Course features" items={arr(ov.features)} cols={false} />
+          <Ticks title="Requirements" items={arr(ov.requirements)} cols={false} />
+          <p className="mt-5 text-center text-xs text-muted">
             Or call {INSTITUTE.phones[0]}. Enrolled already?{' '}
             <Link href="/login" className="font-semibold text-brand-dark hover:underline">Sign in</Link>
           </p>

@@ -1047,6 +1047,10 @@ ALTER TABLE exam_attempts ADD COLUMN IF NOT EXISTS marked_by     bigint      REF
 ALTER TABLE exam_attempts ADD COLUMN IF NOT EXISTS marked_at     timestamptz;
 CREATE INDEX IF NOT EXISTS exam_attempts_marking ON exam_attempts (activity_id) WHERE needs_marking;
 
+-- Public course overview (about, what you will learn, who it is for, curriculum headings...), shown on /courses/[id].
+-- Filled once from the institute's own almidrar.com course pages by scripts/import-course-overviews.mjs; never overwrites.
+ALTER TABLE courses ADD COLUMN IF NOT EXISTS overview jsonb NOT NULL DEFAULT '{}'::jsonb;
+
 -- ── Phone notifications (web push) ─────────────────────────────────────────
 -- One row per device that allowed notifications. A device the push service no longer knows is switched off
 -- (disabled), never deleted. endpoint is only ever a known push service (checked in src/lib/push.ts).
