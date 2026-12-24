@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { CircleHelp, ShieldCheck, Clapperboard, ExternalLink, GraduationCap, HandHeart, HeartHandshake, Images, Megaphone, MessageSquareQuote, TrendingUp } from 'lucide-react';
+import { CircleHelp, ShieldCheck, Clapperboard, ExternalLink, GraduationCap, HandHeart, HeartHandshake, Images, Megaphone, MessageSquareQuote } from 'lucide-react';
 import { query } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { HomeEditor, type Banner } from '../homepage/HomeEditor';
@@ -9,7 +9,6 @@ import { Initiatives, type Initiative } from '../initiatives/Initiatives';
 import { Instructors, type CourseOption, type InstructorRow } from './Instructors';
 import { CounselingRequests, type CounselingRow } from './CounselingRequests';
 import type { CounselingStatus } from '@/lib/counseling';
-import { Numbers } from './Numbers';
 import { OfficialNumbers, type ReportRow } from './OfficialNumbers';
 import { HomeItems } from './HomeItems';
 import { ReviewModeration, type ModRow } from './ReviewModeration';
@@ -20,7 +19,6 @@ export const metadata = { title: 'Website settings' };
 const TABS = [
   { id: 'banners', label: 'Banners', icon: Images, note: 'Pictures that slide at the top of the home page. With none, a course banner is made from your batches.' },
   { id: 'courses', label: 'Courses & popup', icon: Megaphone, note: 'Which batches the home page shows, and which ones appear in the popup.' },
-  { id: 'numbers', label: 'Numbers', icon: TrendingUp, note: 'The big numbers on the home page, beside the world map. They count up when a visitor scrolls to them.' },
   { id: 'reviews', label: 'Reviews', icon: MessageSquareQuote, note: 'Students write reviews from their own account, with stars and an optional short video. Approve the ones to show on the home page.' },
   { id: 'videos', label: 'Videos', icon: Clapperboard, note: 'YouTube videos on the home page. Paste a link; it plays on the page without leaving the site.' },
   { id: 'faqs', label: 'Questions', icon: CircleHelp, note: 'Frequently asked questions. The first six show on the home page, all of them on the FAQs page.' },
@@ -58,7 +56,6 @@ async function Body({ searchParams }: { searchParams: PageProps<'/admin/website'
       {tab === 'banners' && <Banners />}
       {tab === 'courses' && <Courses />}
       {tab === 'welfare' && <Welfare canEdit={user.role === 'admin'} />}
-      {tab === 'numbers' && <NumbersTab />}
       {tab === 'reviews' && <ReviewsTab />}
       {tab === 'videos' && <ItemsTab kind="video" />}
       {tab === 'faqs' && <ItemsTab kind="faq" />}
@@ -113,13 +110,6 @@ async function VerifyTab() {
       }))}
     />
   );
-}
-
-async function NumbersTab() {
-  const rows = await query<{ key: string; label: string; value: string; suffix: string; visible: boolean }>(
-    'SELECT key, label, value, suffix, visible FROM home_stats ORDER BY sort, key'
-  );
-  return <Numbers initial={rows.map((r) => ({ ...r, value: Number(r.value) }))} />;
 }
 
 async function Banners() {

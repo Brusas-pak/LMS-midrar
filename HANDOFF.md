@@ -237,6 +237,9 @@ Then run `npm install`.
 - `AppPush` (in StudentShell) runs only inside the Capacitor app: asks for notification permission, saves the token via `saveAppPush` (session user, rate limited), opens the tapped notification's path (only paths on this site).
 - App side (`F:\lms-android\cap`): `@capacitor/push-notifications` 9.0.3, `google-services.json`, white bell small icon `ic_stat_notify`. New APK/AAB needed for this.
 
+### 55. Home page numbers fixed (2026-12-24)
+- Owner's choice: the Numbers tab is gone from Website settings; `saveHomeStats` refuses unless env `HOME_STATS_EDITABLE=1`. The numbers in `home_stats` stay as they are (Numbers.tsx kept, unused).
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

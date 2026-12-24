@@ -12,6 +12,8 @@ const SUFFIX = /^(K|M)?\+?$/;
 /** Admin: the headline numbers on the home page. Only the existing rows can change; none are added or removed. */
 export async function saveHomeStats(rows: HomeStat[]): Promise<ActionResult> {
   const admin = await requireUser('admin');
+  // The home page numbers are fixed now (the owner's choice, 2026-12-24): the Numbers tab was removed and nothing changes them.
+  if (process.env.HOME_STATS_EDITABLE !== '1') return { ok: false, error: 'The home page numbers are fixed.' };
   if (!Array.isArray(rows) || rows.length > 10) return { ok: false, error: 'Nothing to save.' };
   const known = new Set((await query<{ key: string }>('SELECT key FROM home_stats')).map((r) => r.key));
   const clean: HomeStat[] = [];
