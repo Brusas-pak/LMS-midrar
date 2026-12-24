@@ -243,6 +243,10 @@ Then run `npm install`.
 ### 56. Change a WhatsApp schedule before creating it (2026-12-24)
 - "Change time, Zoom or name" on the waiting WhatsApp plan opens its rows in the Daily schedule editor (`editWhatsAppPlan`, changes nothing). Confirming there calls `applySchedule(rows, at)`, which first takes the plan off WhatsApp (`takeWaitingPlan`, checks `at`) so a WhatsApp "yes" can never create it twice, then tells the owner on WhatsApp.
 
+### 57. Pull to refresh in the app; access-ended reminder link (2026-12-24)
+- `PullRefresh` (root layout, app mode only): pull down from the top to `router.refresh()`; not on live/exam pages, text boxes, dialogs or scrolled boxes. Chip drawn in CSS (`.pull-refresh`) from one `--pull` variable. No new APK needed.
+- "Course access ended" reminder now links to `/dashboard#expired` (the app's Reminders tab had no #expired on its page, so the tap did nothing).
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

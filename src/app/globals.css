@@ -231,6 +231,20 @@ label:has(> input[aria-invalid='true']) { border-color: #e5484d; box-shadow: 0 0
 html:not([data-app]) .app-only { display: none !important; }
 html[data-app] .site-only { display: none !important; }
 html[data-app] body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
+/* Pull to refresh (app only): a round chip that follows the finger, spins while the page refreshes. */
+.pull-refresh {
+  position: fixed; left: 50%; top: 0; z-index: 60; display: grid; place-items: center;
+  width: 2.5rem; height: 2.5rem; margin-left: -1.25rem; border-radius: 9999px;
+  background: var(--color-surface, #fff); color: var(--color-brand); box-shadow: 0 4px 14px rgb(0 0 0 / 0.18);
+  transform: translateY(calc(var(--pull, 0) * 1px - 3rem)) rotate(calc(var(--pull, 0) * 3deg));
+  opacity: min(1, calc(var(--pull, 0) / 40));
+  pointer-events: none;
+}
+.pull-refresh:not([data-busy]) { transition: transform 0.2s ease, opacity 0.2s ease; }
+.pull-refresh[data-ready] { background: var(--color-brand); color: #fff; }
+.pull-refresh[data-busy] svg { animation: pull-spin 0.8s linear infinite; }
+@keyframes pull-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pull-refresh, .pull-refresh svg { transition: none !important; animation: none !important; } }
 html[data-app] .app-main { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
 /* Sign-in, sign-up and password pages in the app: just the form, no website header or footer. */
 html[data-app] body:has(.auth-shell) .public-chrome { display: none !important; }
