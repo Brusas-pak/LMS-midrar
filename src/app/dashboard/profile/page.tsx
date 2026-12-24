@@ -8,6 +8,7 @@ import { StudentShell } from '@/components/StudentShell';
 import { ProfileForms } from './ProfileForms';
 import { openRequestOf } from '@/lib/pwRequests';
 import { PhotoPicker } from '@/components/PhotoPicker';
+import { PushCard } from '@/components/PushCard';
 
 export const metadata = { title: 'Profile' };
 
@@ -46,7 +47,10 @@ async function Profile() {
         </div>
       </section>
 
-      <ProfileForms name={u.name} phone={u.phone} city={u.city} country={u.country} asked={!!(await openRequestOf(user.id))} />
+      <div className="space-y-6">
+        <PushCard variant="row" />
+        <ProfileForms name={u.name} phone={u.phone} city={u.city} country={u.country} asked={!!(await openRequestOf(user.id))} />
+      </div>
     </div>
   );
 }

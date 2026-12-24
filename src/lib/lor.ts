@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { audit, query, queryOne } from '@/lib/db';
 import { esc, mailConfigured, sendMail } from '@/lib/mail';
 import { siteUrl } from '@/lib/siteUrl';
+import { notify } from '@/lib/push';
 import { emailButton, emailNote, emailPage, emailRows, emailSmall, greeting } from '@/lib/emailLayout';
 import { formatClassTime } from '@/lib/live';
 import { batchResult } from '@/lib/results';
@@ -399,10 +400,9 @@ type MailKind = 'received' | 'viva' | 'viva_cancelled' | 'approved' | 'rejected'
 
 /** Tells the student about each step. A failed email never undoes the change; the dashboard shows it too. */
 async function mailStudent(id: number, kind: MailKind) {
-  if (!mailConfigured()) return;
   try {
-    const r = await queryOne<{ ref: string; full_name: string; email: string; course: string; viva_at: Date | null; viva_min: number | null; student_note: string; reply: string | null }>(
-      `SELECT r.ref, r.full_name, u.email, c.title AS course, r.viva_at, r.viva_min, r.student_note, d.reply
+    const r = await queryOne<{ user_id: string; ref: string; full_name: string; email: string; course: string; viva_at: Date | null; viva_min: number | null; student_note: string; reply: string | null }>(
+      `SELECT r.user_id, r.ref, r.full_name, u.email, c.title AS course, r.viva_at, r.viva_min, r.student_note, d.reply
          FROM lor_requests r JOIN users u ON u.id = r.user_id JOIN batches b ON b.id = r.batch_id JOIN courses c ON c.id = b.course_id
          LEFT JOIN lor_disputes d ON d.request_id = r.id WHERE r.id = $1`,
       [id]
@@ -419,6 +419,18 @@ async function mailStudent(id: number, kind: MailKind) {
       dispute_declined: ['Answer to your LoR dispute', `We checked again and the decision stays the same.${r.reply ? ` ${r.reply}` : ''}`],
     };
     const [title, body] = copy[kind];
+    // Phone notification first (short; the reason for a refusal stays on the LoR page, not on the lock screen).
+    const short: Record<MailKind, string> = {
+      received: `Your request for ${r.course} has reached us.`,
+      viva: `Viva on ${when} (Pakistan time). Open your LoR page to join.`,
+      viva_cancelled: `The viva for ${r.course} was cancelled. A new time will come.`,
+      approved: `Your letter for ${r.course} is approved.`,
+      rejected: `There is an answer to your LoR request for ${r.course}.`,
+      dispute_accepted: `We are checking your LoR request again.`,
+      dispute_declined: `There is an answer to your request to check again.`,
+    };
+    await notify([Number(r.user_id)], { title, body: short[kind], url: '/dashboard/lor', tag: `lor-${id}` });
+    if (!mailConfigured()) return;
     const base = await siteUrl();
     const link = `${base}/dashboard/lor`;
     const tone = kind === 'approved' ? 'good' : kind === 'rejected' || kind === 'dispute_declined' ? 'bad' : kind === 'viva_cancelled' ? 'warn' : 'info';

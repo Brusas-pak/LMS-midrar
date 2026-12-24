@@ -93,6 +93,7 @@ export function PublicFooter() {
             <Link href="/#verify" className="block hover:text-white">Verify a number</Link>
             <Link href="/verify" className="block hover:text-white">Check a certificate</Link>
             <Link href="/signup" className="block hover:text-white">Join LMS</Link>
+            <Link href="/download" className="block hover:text-white">Get the app</Link>
           </div>
           <div className="space-y-2.5 text-sm text-white/70">
             <p className={footHead}>Courses</p>

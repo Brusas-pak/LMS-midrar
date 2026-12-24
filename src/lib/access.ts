@@ -13,12 +13,16 @@ const ENDED_FOR_STUDENT = `(b.end_date IS NOT NULL AND b.end_date < CURRENT_DATE
  * SQL condition: this student may open this batch right now. Uses $1 = user id, b = batches alias.
  * Published and not ended; or ended (and so private) but this student was given time past the end.
  */
-const OPEN_ENROLLMENT = `
-  EXISTS (SELECT 1 FROM enrollments e
-           WHERE e.user_id = $1 AND e.batch_id = b.id AND e.status = 'allowed'
+/** SQL (enrollment e, batch b): this enrollment may open this batch now. The one rule, used everywhere. */
+export const OPEN_ROW = `e.status = 'allowed'
              AND (e.expires_at IS NULL OR e.expires_at >= CURRENT_DATE)
              AND NOT ${ENDED_FOR_STUDENT}
-             AND (b.status = 'published' OR (b.status = 'private' AND b.end_date IS NOT NULL AND b.end_date < CURRENT_DATE)))
+             AND NOT b.archived
+             AND (b.status = 'published' OR (b.status = 'private' AND b.end_date IS NOT NULL AND b.end_date < CURRENT_DATE))`;
+
+const OPEN_ENROLLMENT = `
+  EXISTS (SELECT 1 FROM enrollments e
+           WHERE e.user_id = $1 AND e.batch_id = b.id AND ${OPEN_ROW})
   AND NOT b.archived`;
 
 /**

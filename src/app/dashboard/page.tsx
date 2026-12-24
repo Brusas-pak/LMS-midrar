@@ -10,6 +10,7 @@ import { requireUser } from '@/lib/auth';
 import { myBatches, type MyBatch } from '@/lib/access';
 import { closeEndedBatches } from '@/lib/batchClose';
 import { InstallAppCard } from '@/components/AppInstall';
+import { PushCard } from '@/components/PushCard';
 import { StudentShell } from '@/components/StudentShell';
 import { BatchCover } from '@/components/BatchCover';
 import { query } from '@/lib/db';
@@ -244,8 +245,9 @@ async function Courses() {
 
       <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_270px] lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0">
-      <div className="mt-6">
+      <div className="mt-6 space-y-3 empty:hidden">
         <InstallAppCard />
+        <PushCard />
       </div>
       <h2 className="mt-8 mb-3 text-sm font-bold tracking-tight">My courses</h2>
       {current.length === 0 ? (

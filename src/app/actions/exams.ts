@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { notify } from '@/lib/push';
 import { audit, query, queryOne } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { openableActivity } from '@/lib/access';
@@ -433,6 +434,7 @@ export async function markWrittenAnswers(attemptId: number, marks: Record<string
   const r = await markAttempt(staff.id, attemptId, marks);
   if (!r.ok) return { ok: false, error: r.error };
   await audit(staff.id, 'mark', 'exam_attempt', attemptId, { exam: r.activityId, marks });
+  if (!r.waiting) await notify([r.userId], { title: 'Your written answers are marked', body: 'Open the exam to see your marks.', url: `/learn/${batch}/exam/${r.activityId}`, tag: `mark-${attemptId}` });
   revalidatePath(`/admin/exams/${r.activityId}/marking`);
   revalidatePath(`/learn/${batch}/exam/${r.activityId}`);
   revalidatePath(`/admin/batches/${batch}/results`);

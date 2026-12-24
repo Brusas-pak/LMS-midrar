@@ -1,6 +1,7 @@
 'use server';
 
 import { normalizePhone, PHONE_ERROR } from '@/lib/phone';
+import { notify } from '@/lib/push';
 import crypto from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { requireUser } from '@/lib/auth';
@@ -97,6 +98,7 @@ export async function issueCertificates(
     [batchId, ids]
   );
   let issued = 0;
+  const got: number[] = [];
   for (const s of students) {
     for (let tries = 0; tries < 3; tries++) {
       try {
@@ -107,6 +109,7 @@ export async function issueCertificates(
           [templateId, s.id, batchId, s.name.trim(), course, issuedOn, newCode(), admin.id]
         );
         issued += r.length;
+        if (r.length) got.push(Number(s.id));
         break;
       } catch (e) {
         // A code clash is the only expected error (1 in a trillion): try a new code.
@@ -115,6 +118,7 @@ export async function issueCertificates(
     }
   }
   await audit(admin.id, 'issue', 'certificate', templateId, { batchId, issued, asked: ids.length });
+  await notify(got, { title: 'Your certificate is ready', body: 'Open My certificates to download it.', url: '/dashboard/certificates', tag: `cert-${templateId}` });
   refreshAdmin(templateId);
   revalidatePath('/dashboard/certificates');
   return { ok: true, issued, skipped: ids.length - issued };
@@ -205,11 +209,12 @@ export async function setRequestStatus(requestId: number, status: 'pending' | 'p
   const admin = await requireUser('admin');
   if (!['pending', 'printed', 'posted', 'cancelled'].includes(status)) return { ok: false, error: 'Unknown status.' };
   try {
-    const r = await query(
-      'UPDATE certificate_requests SET status = $2, note = $3, updated_at = now() WHERE id = $1 RETURNING id',
+    const r = await query<{ user_id: string }>(
+      'UPDATE certificate_requests SET status = $2, note = $3, updated_at = now() WHERE id = $1 RETURNING user_id',
       [requestId, status, String(note || '').trim().slice(0, 300)]
     );
     if (!r.length) return { ok: false, error: 'Request not found.' };
+    if (status === 'posted') await notify([Number(r[0].user_id)], { title: 'Printed copy posted', body: 'Your certificate is on its way. See the tracking number.', url: '/dashboard/certificates', tag: `post-${requestId}` });
   } catch {
     return { ok: false, error: 'Another open request for this certificate exists.' };
   }

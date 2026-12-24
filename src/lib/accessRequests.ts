@@ -1,5 +1,6 @@
 import 'server-only';
 import { audit, query, queryOne } from '@/lib/db';
+import { notify } from '@/lib/push';
 
 /**
  * More time on an expired batch. The student asks (only for a batch whose access really ended, one open ask
@@ -58,6 +59,9 @@ export async function decideAccessRequest(adminId: number, id: number, approve: 
   if (approve) {
     await query(`UPDATE enrollments SET expires_at = $3::date WHERE user_id = $1 AND batch_id = $2`, [r.user_id, r.batch_id, until]);
   }
+  await notify([Number(r.user_id)], approve
+    ? { title: 'More time given', body: 'Your course is open again. Keep learning!', url: `/learn/${r.batch_id}`, tag: `time-${id}` }
+    : { title: 'About your request for more time', body: 'Open your courses to see the answer.', url: '/dashboard', tag: `time-${id}` });
   await audit(adminId, approve ? 'approve' : 'decline', 'access_request', id, { user: Number(r.user_id), batch: Number(r.batch_id), until: approve ? until : null });
   return { ok: true };
 }

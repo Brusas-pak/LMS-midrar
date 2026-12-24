@@ -7,6 +7,7 @@ import { audit, query } from '@/lib/db';
 import { batchResult, ordinal, type BatchResult, type ResultRow } from '@/lib/results';
 import { siteUrl } from '@/lib/siteUrl';
 import { esc, mailConfigured, sendMail } from '@/lib/mail';
+import { notifyOnce } from '@/lib/push';
 import { emailButton, emailPage, emailSmall, greeting } from '@/lib/emailLayout';
 import { hit, waitText } from '@/lib/rateLimit';
 import type { ActionResult } from './courses';
@@ -50,6 +51,11 @@ export async function setPublished(batchId: number, published: boolean): Promise
     [batchId, published, admin.id]
   );
   await audit(admin.id, published ? 'publish' : 'unpublish', 'batch_result', batchId);
+  if (published) {
+    // Once per batch release: students enrolled in this batch hear that their result card is out.
+    const ids = await query<{ user_id: string }>("SELECT user_id FROM enrollments WHERE batch_id = $1 AND status = 'allowed'", [batchId]);
+    await notifyOnce(ids.map((r) => Number(r.user_id)), `result-${batchId}`, { title: 'Your result is out', body: 'Open your result card to see your marks.', url: `/learn/${batchId}/result` });
+  }
   refresh(batchId);
   return { ok: true };
 }
