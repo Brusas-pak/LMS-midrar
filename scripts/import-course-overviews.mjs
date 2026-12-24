@@ -27,7 +27,9 @@ const pack = (c) => ({
   about: (Array.isArray(c.about) ? c.about : []).join('\n').split('\n')
     .map((l) => (/^\s+\S/.test(l) ? '• ' : '') + str(l, 600)).filter((l) => l && l !== '• ').slice(0, 60),
   learn: list(c.learnPoints), audience: list(c.audience), materials: list(c.materials), features: list(c.features),
-  requirements: list(c.requirements), curriculum: list(c.curriculum, 20), quote: str(c.closingQuote, 400),
+  requirements: list(c.requirements), curriculum: (Array.isArray(c.curriculum) ? c.curriculum : []).slice(0, 20).map((x) =>
+    typeof x === 'string' ? { title: str(x, 200), units: [] } : { title: str(x?.title, 200), summary: str(x?.summary, 600), units: list(x?.units, 60) }
+  ).filter((x) => x.title), quote: str(c.closingQuote, 400),
   facts: { duration: str(c.durationText, 80), structure: str(c.structureText, 80), format: str(c.formatText, 80), language: str(c.languageText, 80), level: str(c.levelText, 80) },
   source: str(c.url, 300),
 });

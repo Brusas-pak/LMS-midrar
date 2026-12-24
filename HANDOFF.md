@@ -210,7 +210,7 @@ Then run `npm install`.
 
 ### 49. Course pages like almidrar.com, Android app built (2026-12-24)
 - `courses.overview` (jsonb, default `{}`): about, what you will learn, who it is for, materials, features, requirements, outline, level, language. Filled from the institute's own public almidrar.com course pages by `scripts/import-course-overviews.mjs` (source JSON in gitignored `.data/import/`). It only fills empty overviews; `--redo` refills only rows it wrote itself (source almidrar.com). 15 site courses matched; webinars are skipped.
-- `/courses/[id]`: About (intro, then modules under See more), ticks lists, outline; sidebar has the facts, a 3-step enrol panel (details, payment method, confirmation) and features/requirements.
+- `/courses/[id]`: About (intro, then modules under See more), ticks lists, Course content = that course's own sections and lessons from almidrar.com (programme parts listed only for real diplomas/programmes, never for groups like Individual Courses); sidebar has the facts, a 3-step enrol panel (details, payment method, confirmation) and features/requirements.
 - Enrol panel (`EnrolPanel.tsx`) saves nothing on our server: the last step opens WhatsApp to the office with name, number and chosen payment method. No public write endpoint, so no spam or PII stored. A saved leads list can come later.
 - Course covers no longer show the big letters (Z3, AQ...).
 - Android TWA built outside git in `F:\lms-android\app` (`app-release-signed.apk`, `app-release-bundle.aab`, package `com.almidrar.lms`, upload key in `F:\lms-android\keys`, back it up). Vercel has `ANDROID_APP_PACKAGE` and `ANDROID_APP_SHA256` for `/.well-known/assetlinks.json`. The app opens the demo host; rebuild it for the company domain.

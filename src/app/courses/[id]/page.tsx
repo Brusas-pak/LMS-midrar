@@ -17,7 +17,7 @@ export const metadata = { title: 'Course' };
 /** Course overview copied from the institute's own almidrar.com course page (courses.overview). */
 type Overview = {
   tagline?: string; short?: string; about?: string[]; learn?: string[]; audience?: string[]; materials?: string[];
-  features?: string[]; requirements?: string[]; curriculum?: string[]; quote?: string;
+  features?: string[]; requirements?: string[]; curriculum?: (string | { title?: string; summary?: string; units?: string[] })[]; quote?: string;
   facts?: { duration?: string; structure?: string; format?: string; language?: string; level?: string };
 };
 const arr = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.trim() !== '') : []);
@@ -103,7 +103,8 @@ async function Content({ params }: PageProps<'/courses/[id]'>) {
        FROM courses c WHERE c.qualification_id = $1 AND NOT c.archived ORDER BY c.sort, c.id`,
     [b.qualification_id]
   );
-  const programme = parts.length > 1;
+  // Only a real programme (diploma in semesters) lists its other parts; groups like 'Individual Courses' never do.
+  const programme = parts.length > 1 && /diploma|programme|program|alim/i.test(b.qualification);
   const instructors = await publicInstructors(Number(b.course_id));
   const teachers = await query<{ name: string }>(
     `SELECT u.name FROM batch_trainers t JOIN users u ON u.id = t.user_id WHERE t.batch_id = $1 AND t.active AND u.active ORDER BY u.name`,
@@ -111,7 +112,9 @@ async function Content({ params }: PageProps<'/courses/[id]'>) {
   );
   const ov: Overview = b.overview && typeof b.overview === 'object' ? b.overview : {};
   const about = arr(ov.about);
-  const curriculum = arr(ov.curriculum);
+  const curriculum = (Array.isArray(ov.curriculum) ? ov.curriculum : [])
+    .map((c) => (typeof c === 'string' ? { title: c, summary: '', units: [] as string[] } : { title: c?.title ?? '', summary: c?.summary ?? '', units: arr(c?.units) }))
+    .filter((c) => c.title.trim() !== '');
   const intro = (ov.short || '').trim() || b.short_desc;
   const facts = [
     b.duration && [Clock, 'Duration', b.duration],
@@ -147,23 +150,45 @@ async function Content({ params }: PageProps<'/courses/[id]'>) {
           <Ticks title="What you will learn" items={arr(ov.learn)} />
           <Ticks title="Who this course is for" items={arr(ov.audience)} />
           <Ticks title="Materials included" items={arr(ov.materials)} />
-          {curriculum.length > 0 && !programme && (
+
+          {curriculum.length > 0 && (
             <section className="mt-8">
-              <h2 className="mb-3 text-xl font-bold tracking-tight">Course outline</h2>
-              <ol className="space-y-2">
-                {curriculum.map((c, i) => (
-                  <li key={i} className="card flex items-center gap-3 px-4 py-3 text-sm font-semibold">
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand-soft text-sm font-bold text-brand-dark">{i + 1}</span>
-                    {c}
-                  </li>
+              <h2 className="mb-3 text-xl font-bold tracking-tight">Course content</h2>
+              {ov.facts && (ov.facts.duration || ov.facts.structure || ov.facts.format || ov.facts.level) && (
+                <dl className="card mb-3 flex flex-wrap gap-x-6 gap-y-1 px-4 py-3 text-sm">
+                  {([['Duration', ov.facts.duration], ['Structure', ov.facts.structure], ['Format', ov.facts.format], ['Level', ov.facts.level]] as const)
+                    .filter(([, v]) => v)
+                    .map(([k, v]) => (
+                      <div key={k} className="flex gap-1.5"><dt className="font-semibold">{k}:</dt><dd className="text-muted">{v}</dd></div>
+                    ))}
+                </dl>
+              )}
+              <div className="space-y-2">
+                {curriculum.map((c, n) => (
+                  <details key={n} open={n === 0} className="card group overflow-hidden open:border-l-4 open:border-l-brand">
+                    <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 text-sm font-bold uppercase tracking-wide [&::-webkit-details-marker]:hidden">
+                      <span className="flex-1">{c.title}</span>
+                      {c.units.length > 0 && <span className="text-xs font-normal normal-case tracking-normal text-muted">{c.units.length} {c.units.length === 1 ? 'lesson' : 'lessons'}</span>}
+                    </summary>
+                    {c.summary && <p className="border-t border-line px-4 py-2.5 text-sm text-muted">{c.summary}</p>}
+                    {c.units.length > 0 && (
+                      <ol className="divide-y divide-line border-t border-line">
+                        {c.units.map((u, i) => (
+                          <li key={i} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+                            <PlayCircle size={15} className="shrink-0 text-brand" /> {u}
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </details>
                 ))}
-              </ol>
+              </div>
             </section>
           )}
 
           {programme ? (
             <section className="mt-8">
-              <h2 className="text-xl font-bold tracking-tight">Course content</h2>
+              <h2 className="text-xl font-bold tracking-tight">Programme parts</h2>
               <p className="mb-3 text-sm text-muted">
                 {b.qualification} has {parts.length} parts. You are looking at {b.course}.
               </p>
@@ -195,7 +220,7 @@ async function Content({ params }: PageProps<'/courses/[id]'>) {
                 })}
               </div>
             </section>
-          ) : subjects.length > 0 && (
+          ) : subjects.length > 0 && curriculum.length === 0 && (
             <section className="mt-8">
               <h2 className="mb-3 text-xl font-bold tracking-tight">{subjects.length === 1 ? 'What you will study' : `What you will study · ${subjects.length} subjects`}</h2>
               <ol className="grid gap-2 sm:grid-cols-2">
