@@ -60,7 +60,8 @@ export function Admissions({ items }: { items: ScheduleItem[] }) {
   const shown = items.filter((i) => tab === 'all' || (tab === 'upcoming') === i.upcoming);
   const [picked, setPicked] = useState<number | null>(null);
   const [hold, setHold] = useState(false);
-  const skip = useRef(0); // ticks to wait after a visitor picks a row
+  const skip = useRef(0); // ticks to wait after a visitor picks a row or scrolls the list
+  const list = useRef<HTMLUListElement>(null);
   const cur = shown.find((i) => i.id === picked) ?? shown.find((i) => i.upcoming && future(i)) ?? shown[0];
 
   useEffect(() => {
@@ -70,10 +71,13 @@ export function Admissions({ items }: { items: ScheduleItem[] }) {
         skip.current -= 1;
         return;
       }
-      setPicked((p) => {
-        const at = Math.max(0, shown.findIndex((i) => i.id === (p ?? cur?.id)));
-        return shown[(at + 1) % shown.length].id;
-      });
+      const at = Math.max(0, shown.findIndex((i) => i.id === cur?.id));
+      const next = (at + 1) % shown.length;
+      setPicked(shown[next].id);
+      // Keep the chosen row in view inside the list; the page itself does not move.
+      const ul = list.current;
+      const li = ul?.children[next] as HTMLElement | undefined;
+      if (ul && li) ul.scrollTo({ top: li.offsetTop - ul.offsetTop - ul.clientHeight / 3, behavior: 'smooth' });
     }, 5000);
     return () => clearInterval(t);
   }, [hold, shown, cur?.id]);
@@ -84,7 +88,7 @@ export function Admissions({ items }: { items: ScheduleItem[] }) {
   };
   const countdown = cur ? cur.upcoming && future(cur) : false;
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]" onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)}>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]" onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)}>
       {cur ? (
         <div key={cur.id} className="rise relative flex flex-col overflow-hidden rounded-3xl bg-night text-white">
           <div className="relative aspect-[16/8] w-full overflow-hidden bg-black/40">
@@ -126,7 +130,12 @@ export function Admissions({ items }: { items: ScheduleItem[] }) {
                 Enroll now <ArrowRight size={16} />
               </Link>
             </div>
-            {shown.length > 1 && (
+            {shown.length > 12 && (
+              <p className="relative mt-5 text-xs font-semibold tabular-nums text-white/60" aria-hidden>
+                {shown.findIndex((i) => i.id === cur.id) + 1} of {shown.length}
+              </p>
+            )}
+            {shown.length > 1 && shown.length <= 12 && (
               <div className="relative mt-5 flex gap-1.5" aria-hidden>
                 {shown.map((i) => (
                   <span key={i.id} className={`h-1.5 rounded-full transition-all ${i.id === cur.id ? 'w-6 bg-brand' : 'w-1.5 bg-white/30'}`} />
@@ -151,7 +160,7 @@ export function Admissions({ items }: { items: ScheduleItem[] }) {
           </div>
         </div>
         {/* About six rows show; the rest scroll inside, so the course card beside it never looks empty. */}
-        <ul className="mt-4 max-h-[26rem] divide-y divide-line overflow-y-auto overscroll-contain pr-1 lg:max-h-[31rem]">
+        <ul ref={list} onWheel={() => (skip.current = 2)} onTouchMove={() => (skip.current = 2)} className="mt-4 max-h-[26rem] divide-y divide-line overflow-y-auto overscroll-contain pr-1 lg:max-h-[31rem]">
           {shown.map((i) => {
             const d = i.start ? i.start.slice(0, 10).split('-').map(Number) : null; // [y, m, d] as the office set it
             const soon = i.upcoming && !future(i);
@@ -173,7 +182,7 @@ export function Admissions({ items }: { items: ScheduleItem[] }) {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className={`block truncate font-semibold ${cur?.id === i.id ? 'text-brand-dark' : 'group-hover:text-brand-dark'}`}>{i.course}</span>
-                    <span className="block truncate text-xs text-muted">{i.facts || i.batch}</span>
+                    <span className="block truncate text-xs text-muted">{[i.batch, i.facts].filter(Boolean).join(' · ')}</span>
                   </span>
                   <span className="shrink-0 text-right">
                     {i.price && <span className="block font-bold">{i.price}</span>}

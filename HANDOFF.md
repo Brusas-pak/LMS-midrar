@@ -283,6 +283,8 @@ Then run `npm install`.
 - Access date: "Change" / "Give more time" on the user page and in the batch's Students list (`AccessDate.tsx`, `setAccessDate`). Admins only, old date in the audit log, the student is told.
 - A released result card stays open to its own student after access ends (`ownResultBatch`). Unknown or closed addresses show `app/not-found.tsx`.
 
+63. **2026-12-25.** Home page "Upcoming & ongoing courses" lists every published and coming-soon batch (it stopped at the 12 oldest before): coming soon first with the countdown, then the newest running ones. Rows show the batch name. A batch leaves the list when it is made Private or archived.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.
