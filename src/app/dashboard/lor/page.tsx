@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, ChevronLeft, FileSignature } from 'lucide-react';
@@ -172,7 +173,7 @@ async function Content({ searchParams }: { searchParams: Promise<{ batch?: strin
 export default function LorPage({ searchParams }: PageProps<'/dashboard/lor'>) {
   return (
     <StudentShell>
-      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+      <Suspense fallback={<Skeleton />}>
         <Content searchParams={searchParams} />
       </Suspense>
     </StudentShell>

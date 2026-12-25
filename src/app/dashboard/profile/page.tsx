@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import { AppMenu } from '@/components/AppMenu';
 import QRCode from 'qrcode';
@@ -60,7 +61,7 @@ async function Profile() {
 export default function ProfilePage() {
   return (
     <StudentShell>
-      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+      <Suspense fallback={<Skeleton />}>
         <Profile />
       </Suspense>
     </StudentShell>

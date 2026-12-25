@@ -29,13 +29,13 @@ export function SidebarToggle({ place }: { place: 'sidebar' | 'header' }) {
     <button
       type="button"
       onClick={toggle}
-      aria-controls="staff-nav"
+      aria-controls="side-nav"
       aria-expanded={!closed}
       aria-label={closed ? 'Show menu' : 'Hide menu'}
       title={closed ? 'Show menu' : 'Hide menu'}
       className={
         place === 'sidebar'
-          ? 'grid h-7 w-7 shrink-0 place-items-center rounded-md text-white/50 transition hover:bg-white/10 hover:text-white'
+          ? 'hidden h-8 w-8 shrink-0 md:grid place-items-center rounded-md text-white/50 transition hover:bg-white/10 hover:text-white'
           : 'hidden h-9 w-9 place-items-center rounded-lg text-muted transition hover:bg-line/50 hover:text-ink md:[html[data-nav=closed]_&]:grid'
       }
     >

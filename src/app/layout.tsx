@@ -3,6 +3,7 @@ import { Amiri, DM_Sans, Great_Vibes } from 'next/font/google';
 import { VersionWatch } from '@/components/VersionWatch';
 import { AppServiceWorker } from '@/components/AppInstall';
 import { PullRefresh } from '@/components/PullRefresh';
+import { ClassDock } from '@/components/ClassDock';
 import './globals.css';
 
 // UI font: DM Sans, the free look-alike of Circular Std used by the institute's current LMS.
@@ -42,6 +43,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
       <body className="min-h-full">
         <PullRefresh />
         {children}
+        <ClassDock />
         <VersionWatch />
         <AppServiceWorker />
       </body>

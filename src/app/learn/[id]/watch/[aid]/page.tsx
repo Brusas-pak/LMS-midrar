@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -51,7 +52,7 @@ async function Watch({ params }: PageProps<'/learn/[id]/watch/[aid]'>) {
 export default function WatchPage(props: PageProps<'/learn/[id]/watch/[aid]'>) {
   return (
     <StudentShell>
-      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+      <Suspense fallback={<Skeleton />}>
         <Watch {...props} />
       </Suspense>
     </StudentShell>

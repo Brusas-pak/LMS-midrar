@@ -1,10 +1,9 @@
-import { StartsIn } from '@/components/StartsIn';
+import { Skeleton } from '@/components/Skeleton';
 import { Notices } from '@/components/Notices';
-import { LIVE_TODAY } from '@/lib/liveToday';
 import { Greeting } from '@/components/Greeting';
 import { Suspense } from 'react';
 import Link from 'next/link';
-import { Award, CalendarDays, ClipboardCheck, Layers, Trophy, ChevronRight, Clock, FileSignature, HeartHandshake, Lock, PlayCircle, Sparkles, Star, Video } from 'lucide-react';
+import { CalendarDays, ChevronRight, HeartHandshake, Lock, PlayCircle, Sparkles, Star, Video } from 'lucide-react';
 import { Slider } from '@/components/Slider';
 import { requireUser } from '@/lib/auth';
 import { myBatches, type MyBatch } from '@/lib/access';
@@ -14,10 +13,10 @@ import { PushCard } from '@/components/PushCard';
 import { StudentShell } from '@/components/StudentShell';
 import { BatchCover } from '@/components/BatchCover';
 import { query } from '@/lib/db';
-import { classStatus, formatClassTime } from '@/lib/live';
+import { formatClassTime } from '@/lib/live';
 import { MoreTime } from './MoreTime';
-import { examsToTake, lorNotes, markedExams, newResults, pkTime } from '@/lib/studentNotes';
-import { cardsToReview } from '@/lib/flashcards';
+import { studentReminders, waitingCount } from '@/lib/reminders';
+import { Reminders } from '@/components/Reminders';
 
 export const metadata = { title: 'My Courses' };
 
@@ -25,11 +24,6 @@ const day = (d: string | Date | null) =>
   d ? new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
 
 type Progress = { done: number; total: number };
-
-/** A day in Pakistan time as YYYY-MM-DD, `days` from today. */
-function pkDay(days: number) {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date(Date.now() + days * 86400000));
-}
 
 function BatchCard({ b, progress, index }: { b: MyBatch; progress?: Progress; index: number }) {
   // 'private' here only means the batch ended and this student was given more time (myBatches).
@@ -60,7 +54,7 @@ function BatchCard({ b, progress, index }: { b: MyBatch; progress?: Progress; in
               </span>
             </div>
             <div className="h-1.5 overflow-hidden rounded-full bg-paper">
-              <div className="h-full rounded-full bg-brand transition-all duration-700" style={{ width: `${pct}%` }} />
+              <div className="h-full progress-fill rounded-full bg-brand" style={{ '--w': `${pct}%` } as React.CSSProperties} />
             </div>
           </div>
         )}
@@ -101,64 +95,8 @@ async function Courses({ reminders = false }: { reminders?: boolean }) {
   const expired = all.filter((b) => b.enrollment === 'expired');
   const openIds = all.filter((b) => b.enrollment === 'open' && b.status !== 'coming_soon').map((b) => Number(b.id));
 
-  // Notes for this student: a new certificate, a course ending (LoR), a course whose access ended.
-  const certs = await query<{ id: string; title: string }>(
-    `SELECT c.id, t.title FROM certificates c JOIN certificate_templates t ON t.id = c.template_id
-      WHERE c.user_id = $1 AND NOT c.revoked AND c.issued_on >= CURRENT_DATE - 30 ORDER BY c.id DESC LIMIT 3`,
-    [user.id]
-  );
-  const posted = await query<{ id: string; title: string }>(
-    `SELECT r.id, t.title FROM certificate_requests r JOIN certificates c ON c.id = r.certificate_id JOIN certificate_templates t ON t.id = c.template_id
-      WHERE r.user_id = $1 AND r.status = 'posted' AND r.updated_at > now() - interval '30 days' ORDER BY r.id DESC LIMIT 2`,
-    [user.id]
-  );
-  const today = pkDay(0);
-  const shift = pkDay;
-  // Ending within 2 weeks, or ended in the last 60 days (by the batch's end date or the student's access).
-  const ending = all.filter((b) => {
-    const end = b.end_date ?? (b.expires_at ? new Intl.DateTimeFormat('en-CA').format(new Date(b.expires_at)) : null);
-    return b.enrollment !== 'blocked' && end !== null && end >= shift(-60) && end <= shift(14);
-  });
-  const exams = await examsToTake(user.id, openIds);
-  const results = await newResults(user.id);
-  const marked = await markedExams(user.id);
-  const lor = await lorNotes(user.id);
-  const decks = await cardsToReview(user.id, openIds);
-  const notes: Note[] = [
-    ...lor.notes.map((n): Note => ({ key: n.key, icon: 'lor', title: n.title, text: n.text, href: '/dashboard/lor', cta: n.cta })),
-    ...exams.map((e): Note => ({
-      key: `e${e.id}`, icon: 'exam', title: e.open ? `Exam open · closes ${pkTime(e.closesAt)}` : `Exam opens ${pkTime(e.opensAt)}`,
-      text: `${e.title} · ${e.subject}`, href: `/learn/${e.batchId}/exam/${e.id}`, cta: e.open ? 'Start the exam' : 'See details',
-    })),
-    ...decks.map((d): Note => ({ key: `f${d.subjectId}`, icon: 'cards', title: `${d.count} flashcard${d.count === 1 ? '' : 's'} to review`, text: d.subject, href: `/learn/${d.batchId}/cards?subject=${d.subjectId}`, cta: 'Study now' })),
-    ...marked.map((m): Note => ({ key: `m${m.activity_id}`, icon: 'exam', title: 'Your written answers are marked', text: `${m.title} · ${m.score}/${m.total}`, href: `/learn/${m.batch_id}/exam/${m.activity_id}`, cta: 'See your marks' })),
-    ...results.map((r): Note => ({ key: `r${r.batch_id}`, icon: 'result', title: 'Your result is out', text: `${r.course} · ${r.batch}`, href: `/learn/${r.batch_id}/result`, cta: 'See your result card' })),
-    ...certs.map((c): Note => ({ key: `c${c.id}`, icon: 'cert', title: 'Your certificate is ready', text: c.title, href: '/dashboard/certificates', cta: 'Get your certificate' })),
-    ...posted.map((r): Note => ({ key: `p${r.id}`, icon: 'cert', title: 'Printed copy posted', text: r.title, href: '/dashboard/certificates', cta: 'See the tracking number' })),
-    ...expired.filter((b) => b.ask !== 'pending').map((b): Note => ({ key: `x${b.id}`, icon: 'time', title: 'Course access ended', text: `${b.course} · ${b.title}`, href: '/dashboard#expired', cta: 'Ask for more time' })),
-    ...ending.filter((b) => !lor.batches.includes(Number(b.id))).slice(0, 2).map((b): Note => ({
-      key: `l${b.id}`, icon: 'lor', title: (b.end_date ?? '') >= today ? 'Your course is finishing' : 'Course finished',
-      text: `Need a Letter of Recommendation for ${b.course}? Ask for it here.`, href: `/dashboard/lor?batch=${b.id}`, cta: 'Ask for an LoR',
-    })),
-  ];
-
-  // Live classes in open courses, today only (Pakistan time).
-  const classes = openIds.length
-    ? await query<{
-        id: string; title: string; batch_id: string; batch: string; start_at: Date | string; duration_min: number; zoom_meeting_id: string; zoom_account_id: string | null;
-      }>(
-        `SELECT a.id, a.title, s.batch_id, b.title AS batch, l.start_at, l.duration_min, l.zoom_meeting_id, l.zoom_account_id
-           FROM live_classes l
-           JOIN activities a ON a.id = l.activity_id AND NOT a.archived AND a.visible
-           JOIN sections x ON x.id = a.section_id AND NOT x.archived
-           JOIN subjects s ON s.id = x.subject_id AND NOT s.archived
-           JOIN batches b ON b.id = s.batch_id
-          WHERE s.batch_id = ANY($1::bigint[])
-            AND ${LIVE_TODAY}
-          ORDER BY l.start_at LIMIT 30`,
-        [openIds]
-      )
-    : [];
+  const reminder = await studentReminders(user.id);
+  const { live: liveNow, upcoming } = reminder;
 
   // Recordings watched per course.
   const progressRows = openIds.length
@@ -175,9 +113,6 @@ async function Courses({ reminders = false }: { reminders?: boolean }) {
     : [];
   const progress = new Map(progressRows.map((r) => [String(r.batch_id), { done: Number(r.done), total: Number(r.total) }]));
 
-  const withStatus = await Promise.all(
-    classes.map(async (c) => ({ ...c, status: await classStatus(c.start_at, c.duration_min, c.zoom_meeting_id, c.zoom_account_id === null ? null : Number(c.zoom_account_id)) }))
-  );
   // Coming soon: every upcoming batch the student is not already in (for cross-selling, as in the prototype).
   const comingSoon = await query<{ id: string; title: string; course: string; start_date: Date | string | null; short_desc: string; cover_key: string | null }>(
     `SELECT b.id, b.title, c.title AS course, b.start_date, b.short_desc, b.cover_key
@@ -191,15 +126,18 @@ async function Courses({ reminders = false }: { reminders?: boolean }) {
     `SELECT id, title, summary, image_key FROM initiatives WHERE visible AND NOT archived ORDER BY sort, id LIMIT 12`
   );
 
-  const liveNow = withStatus.filter((c) => c.status === 'live' || c.status === 'waiting');
-  const upcoming = withStatus.filter((c) => c.status === 'upcoming');
-  const past = withStatus.filter((c) => c.status === 'ended').reverse().slice(0, 5);
-
-  // Phone app's Reminders tab: the reminders panel alone, full width.
+  // The Reminders page (a tab in the phone app): everything, with filters.
   if (reminders) {
+    const n = waitingCount(reminder);
     return (
-      <div className="mx-auto max-w-2xl">
-        <Reminders live={liveNow} upcoming={upcoming} past={past} notes={notes} />
+      <div className="mx-auto max-w-3xl">
+        <div className="site-only mb-5">
+          <h1 className="text-xl font-bold tracking-tight">Reminders</h1>
+          <p className="text-sm text-muted">{n ? `${n} for you now` : 'Nothing waiting for you'}</p>
+        </div>
+        <Notices batchIds={openIds} />
+        <Reminders r={reminder} wide />
+        <ReviewCard />
       </div>
     );
   }
@@ -252,7 +190,7 @@ async function Courses({ reminders = false }: { reminders?: boolean }) {
         </Link>
       ))}
 
-      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_270px] lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_310px]">
         <div className="min-w-0">
       <div className="site-only mt-6 space-y-3 empty:hidden">
         <InstallAppCard />
@@ -337,102 +275,26 @@ async function Courses({ reminders = false }: { reminders?: boolean }) {
         </div>
         {/* In the phone app this panel is its own tab. */}
         <div className="site-only">
-          <Reminders live={liveNow} upcoming={upcoming} past={past} notes={notes} />
+          <div className="lg:sticky lg:top-20 lg:mt-6 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto [scrollbar-width:none]">
+            <Reminders r={reminder} />
+            <ReviewCard />
+          </div>
         </div>
       </div>
     </>
   );
 }
 
-type Ev = { id: string; title: string; batch_id: string; batch: string; start_at: Date | string; duration_min: number; status: string };
-
-function Group({ label, items, empty, kind }: { label: string; items: Ev[]; empty: string; kind: 'now' | 'next' | 'past' }) {
+function ReviewCard() {
   return (
-    <div className="border-t border-line px-4 py-3 first:border-t-0">
-      <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">{label}</p>
-      {items.length === 0 ? (
-        <p className="py-2 text-center text-xs text-muted">{empty}</p>
-      ) : (
-        <ul className="space-y-2">
-          {items.map((c) => (
-            <li key={c.id} className={`rounded-xl border p-3 ${kind === 'now' ? 'border-red-200 bg-red-50/50' : 'border-line'}`}>
-              <p className="flex items-center gap-1.5 text-[11px] font-semibold text-muted">
-                {kind === 'now' && c.status === 'live' && <span className="live-dot" />}
-                <Video size={12} /> Live class · {formatClassTime(c.start_at)}
-              </p>
-              <p className="mt-0.5 truncate text-sm font-semibold">{c.title}</p>
-              <p className="truncate text-xs text-muted">{c.batch}</p>
-              {kind === 'next' && <StartsIn at={new Date(c.start_at).toISOString()} />}
-              {kind === 'now' && (
-                <Link href={`/learn/${c.batch_id}/live/${c.id}`} className="mt-2 flex justify-center rounded-lg bg-emerald-600 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700">
-                  Join now
-                </Link>
-              )}
-              {kind === 'past' && (
-                <Link href={`/learn/${c.batch_id}?tab=recordings`} className="mt-1 inline-block text-xs font-semibold text-brand-dark hover:underline">
-                  Recordings
-                </Link>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-type Note = { key: string; icon: 'cert' | 'time' | 'lor' | 'exam' | 'result' | 'cards'; title: string; text: string; href: string; cta: string };
-const NOTE_ICON = { cert: Award, time: Clock, lor: FileSignature, exam: ClipboardCheck, result: Trophy, cards: Layers } as const;
-
-/** Things to act on (certificate ready, course ended, LoR), above the classes. */
-function Notes({ notes }: { notes: Note[] }) {
-  if (notes.length === 0) return null;
-  return (
-    <div className="px-4 py-3">
-      <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">For you</p>
-      <ul className="space-y-2">
-        {notes.map((n) => {
-          const Icon = NOTE_ICON[n.icon];
-          return (
-            <li key={n.key} className="rounded-xl border border-brand/30 bg-brand-soft/40 p-3">
-              <p className="flex items-center gap-1.5 text-[11px] font-semibold text-brand-dark">
-                <Icon size={12} /> {n.title}
-              </p>
-              <p className="mt-0.5 text-sm font-semibold leading-snug">{n.text}</p>
-              <Link href={n.href} className="mt-1 inline-flex items-center gap-0.5 text-xs font-semibold text-brand-dark hover:underline">
-                {n.cta} <ChevronRight size={13} />
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-}
-
-/** Docked reminders panel (as in the prototype): notes to act on, then now, upcoming and recent classes. */
-function Reminders({ live, upcoming, past, notes }: { live: Ev[]; upcoming: Ev[]; past: Ev[]; notes: Note[] }) {
-  return (
-    <aside className="rise h-fit md:sticky md:top-20 md:mt-8" style={{ animationDelay: '150ms' }}>
-      <div className="card overflow-hidden">
-        <p className="flex items-center gap-2 border-b border-line px-4 py-3 text-sm font-bold tracking-tight">
-          <CalendarDays size={16} className="text-brand" /> Reminders
-          {live.length > 0 && <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1 text-[11px] text-white">{live.length}</span>}
-        </p>
-        <Notes notes={notes} />
-        <Group label="Current" items={live} empty="No class right now" kind="now" />
-        <Group label="Upcoming" items={upcoming} empty="Nothing more today" kind="next" />
-        <Group label="Past" items={past} empty="No recent classes" kind="past" />
-      </div>
-      <Link href="/dashboard/review" className="card mt-4 flex items-center gap-3 p-4 transition hover:border-brand">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand/10 text-brand"><Star size={18} /></span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-bold tracking-tight">Share your experience</span>
-          <span className="block text-xs text-muted">A few words or a short video about your course.</span>
-        </span>
-        <ChevronRight size={16} className="text-muted" />
-      </Link>
-    </aside>
+    <Link href="/dashboard/review" className="card mt-4 flex items-center gap-3 p-4 hover:border-brand">
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand/10 text-brand"><Star size={18} /></span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-bold tracking-tight">Share your experience</span>
+        <span className="block text-xs text-muted">A few words or a short video about your course.</span>
+      </span>
+      <ChevronRight size={16} className="text-muted" />
+    </Link>
   );
 }
 
@@ -444,7 +306,7 @@ async function View({ searchParams }: { searchParams: PageProps<'/dashboard'>['s
 export default function Dashboard(props: PageProps<'/dashboard'>) {
   return (
     <StudentShell>
-      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+      <Suspense fallback={<Skeleton />}>
         <View searchParams={props.searchParams} />
       </Suspense>
     </StudentShell>

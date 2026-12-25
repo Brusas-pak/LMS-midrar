@@ -43,6 +43,48 @@ export async function pendingAccessRequests(): Promise<AccessRequest[]> {
   }));
 }
 
+/**
+ * An admin changes one enrolled student's last day, any time (null = no limit of their own). A day after the
+ * batch's end gives this student more time than the batch. The old day stays in the audit log, an open ask
+ * for more time is answered by it, and the student hears when the course opens again.
+ */
+export async function setAccessDate(adminId: number, enrollmentId: number, until: string | null): Promise<{ ok: true; batchId: number; userId: number } | { ok: false; error: string }> {
+  if (!Number.isSafeInteger(enrollmentId) || enrollmentId <= 0) return { ok: false, error: 'Not found.' };
+  if (until !== null) {
+    const d = /^20\d{2}-\d{2}-\d{2}$/.test(until) ? new Date(`${until}T00:00:00Z`) : null;
+    if (!d || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== until) return { ok: false, error: 'Choose a valid day.' };
+  }
+  const b = await queryOne<{ end: string | null; ended: boolean; soon: boolean }>(
+    `SELECT to_char(b.end_date, 'YYYY-MM-DD') AS end, COALESCE(b.end_date < CURRENT_DATE, false) AS ended,
+            ($2::date IS NULL OR $2::date <= CURRENT_DATE + interval '5 years') AS soon
+       FROM enrollments e JOIN batches b ON b.id = e.batch_id WHERE e.id = $1 AND e.status = 'allowed' AND NOT b.archived`,
+    [enrollmentId, until]
+  );
+  if (!b) return { ok: false, error: 'This student is not enrolled any more. Press Enroll again first.' };
+  if (!b.soon) return { ok: false, error: 'Choose a day within the next 5 years.' };
+  // The batch itself is over: only a day past its end opens the course for this student.
+  if (b.ended && until === null) return { ok: false, error: `This batch ended on ${b.end}. Choose a last day for this student.` };
+  const r = await queryOne<{ batch_id: string; user_id: string; was: string | null; open: boolean; was_open: boolean }>(
+    `WITH t AS (SELECT id, expires_at FROM enrollments WHERE id = $1 AND status = 'allowed' FOR UPDATE)
+     UPDATE enrollments e SET expires_at = $2::date FROM t WHERE e.id = t.id
+     RETURNING e.batch_id, e.user_id, to_char(t.expires_at, 'YYYY-MM-DD') AS was,
+               COALESCE($2::date >= CURRENT_DATE, true) AS open,
+               COALESCE(t.expires_at >= CURRENT_DATE, true) AND NOT ($3::boolean AND NOT COALESCE(t.expires_at > $4::date, false)) AS was_open`,
+    [enrollmentId, until, b.ended, b.end]
+  );
+  if (!r) return { ok: false, error: 'This student is not enrolled any more. Press Enroll again first.' };
+  const batchId = Number(r.batch_id), userId = Number(r.user_id);
+  if (r.open) {
+    await query(
+      `UPDATE access_requests SET status = 'approved', until = $3::date, decided_by = $4, decided_at = now() WHERE user_id = $1 AND batch_id = $2 AND status = 'pending'`,
+      [userId, batchId, until, adminId]
+    );
+    if (!r.was_open) await notify([userId], { title: 'More time given', body: 'Your course is open again. Keep learning!', url: `/learn/${batchId}`, tag: `access-${enrollmentId}` });
+  }
+  await audit(adminId, 'extend-access', 'enrollment', enrollmentId, { was: r.was, to: until });
+  return { ok: true, batchId, userId };
+}
+
 /** Approve with a new last day (today or later, at most 3 years ahead) or decline. */
 export async function decideAccessRequest(adminId: number, id: number, approve: boolean, until: string): Promise<{ ok: boolean; error?: string }> {
   if (approve) {

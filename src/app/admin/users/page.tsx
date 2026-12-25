@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { query } from '@/lib/db';
@@ -162,7 +163,7 @@ async function Content({ searchParams }: PageProps<'/admin/users'>) {
 
 export default function UsersPage(props: PageProps<'/admin/users'>) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted">Loading users…</p>}>
+    <Suspense fallback={<Skeleton label="Loading users…" />}>
       <Content {...props} />
     </Suspense>
   );

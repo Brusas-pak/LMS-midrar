@@ -272,6 +272,17 @@ Then run `npm install`.
 - User > Enroll in courses shows batches the student is already in ("Already enrolled", or "Access ended, tick to give it again") instead of hiding them.
 - Design mockup of every page (sample data, not in git): `.data/mockups/lms-all-pages.html`. Waiting for the owner's OK; the pages before sign-in stay as they are.
 
+62. **2026-12-25.** New dashboard design everywhere after sign-in, class window that stays open, sorted reminders, full content report, access date per student.
+- Design: `.dash` on the staff and student frames; every rule sits in `globals.css` under "Dashboards", so the pages before sign-in are unchanged. Menu `components/SideNav.tsx` (slides over on phones), next class card `NextClass.tsx`, page slide `PageMotion.tsx`, side panel `Drawer.tsx`, charts `DashCharts.tsx`, numbers from 0 `CountUp.tsx`, loading shape `Skeleton.tsx`. Movement is CSS and off for people who ask for less motion.
+- Overview: `lib/overview.ts`. Trainers get only the batches they teach. Classes load on their own (Zoom is slow to answer).
+- Live class: `components/ClassDock.tsx` + `lib/classDock.ts` in the root layout hold one frame of `/zoom/meeting.html`, full on the class page and small elsewhere; it is never unmounted while moving around. The portal and the frame talk by postMessage (same origin and exact window checked). Opening screen: `learn/[id]/live/[aid]/Stage.tsx`. Staff choose "here" or Zoom Workplace; Workplace no longer opens by itself.
+- Android 1.2.0 (code 4): `ClassService` keeps sound and microphone behind the home screen (foreground service, only while in a class). Not tested on a real phone yet. Google Play asks to declare the two foreground service types (media playback, microphone).
+- Attendance counts at most 75 s per ping (was 45), because phones slow a hidden page to about one ping a minute.
+- Reminders: `lib/reminders.ts` (one source, own rows only) and `components/Reminders.tsx`, by category, on the dashboard, the Reminders page and beside each course. New kinds: new lessons (3 days, not opened), unpaid invoices, an answer from the office.
+- Report: "All content" tab (`lib/contentReport.ts`, `ContentGrid.tsx`) and Excel in the old LMS's layout. Notes and links are counted in `file_views` from 25 December 2026; links open through `/api/open/[id]`, which checks access. Trainers see no contact details.
+- Access date: "Change" / "Give more time" on the user page and in the batch's Students list (`AccessDate.tsx`, `setAccessDate`). Admins only, old date in the audit log, the student is told.
+- A released result card stays open to its own student after access ends (`ownResultBatch`). Unknown or closed addresses show `app/not-found.tsx`.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

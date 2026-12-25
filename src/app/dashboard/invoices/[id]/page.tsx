@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, MessageCircle } from 'lucide-react';
@@ -40,7 +41,7 @@ export default function MyInvoicePage(props: PageProps<'/dashboard/invoices/[id]
       <Link href="/dashboard/invoices" className="no-print mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> My invoices
       </Link>
-      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+      <Suspense fallback={<Skeleton />}>
         <Content params={props.params} />
       </Suspense>
     </StudentShell>

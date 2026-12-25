@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -100,7 +101,7 @@ export default function FindPage({ searchParams }: { searchParams: Promise<{ q?:
         <h1 className="text-xl font-bold tracking-tight">Find by ID</h1>
         <p className="text-sm text-muted">Every item has an ID: C- content, SE- section, S- subject, B- batch, CR- course. Click an ID chip to copy it.</p>
       </div>
-      <Suspense fallback={<p className="text-sm text-muted">Looking…</p>}>
+      <Suspense fallback={<Skeleton label="Looking…" />}>
         <Body searchParams={searchParams} />
       </Suspense>
     </div>

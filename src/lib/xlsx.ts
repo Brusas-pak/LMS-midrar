@@ -5,9 +5,13 @@
  */
 import { strToU8, zipSync } from 'fflate';
 
-export type Cell = string | number | null | undefined;
+/** `s`: a look for one cell (see LOOK). */
+export type Look = 'bold' | 'head' | 'yes' | 'no' | 'mid';
+export type Cell = string | number | null | undefined | { v: string | number; s: Look };
 export type Picture = { png: Uint8Array; row: number; col: number; width: number; height: number }; // px
-export type Sheet = { name: string; rows: Cell[][]; bold?: number[]; widths?: number[]; pictures?: Picture[]; freeze?: boolean };
+export type Sheet = { name: string; rows: Cell[][]; bold?: number[]; widths?: number[]; pictures?: Picture[]; freeze?: boolean; /** Rows and columns that stay while scrolling. */ freezeAt?: { rows: number; cols: number }; merges?: string[] };
+
+const LOOK: Record<Look, number> = { bold: 1, head: 2, yes: 3, no: 4, mid: 5 };
 
 const MAIN = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -22,7 +26,7 @@ const esc = (s: string) =>
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 
-function colName(i: number) {
+export function colName(i: number) {
   let s = '';
   for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
   return s;
@@ -41,10 +45,13 @@ function sheetXml(s: Sheet, hasDrawing: boolean) {
   const rows = s.rows
     .map((row, r) => {
       const cells = row
-        .map((v, c) => {
+        .map((raw, c) => {
+          const look = raw !== null && typeof raw === 'object' ? LOOK[raw.s] : 0;
+          const v = raw !== null && typeof raw === 'object' ? raw.v : raw;
+          if (look && v === '') return `<c r="${colName(c)}${r + 1}" s="${look}"/>`;
           if (v === null || v === undefined || v === '') return '';
           const ref = `${colName(c)}${r + 1}`;
-          const st = bold.has(r) ? ' s="1"' : '';
+          const st = look ? ` s="${look}"` : bold.has(r) ? ' s="1"' : '';
           if (typeof v === 'number' && Number.isFinite(v)) return `<c r="${ref}"${st}><v>${v}</v></c>`;
           return `<c r="${ref}" t="inlineStr"${st}><is><t xml:space="preserve">${esc(String(v).slice(0, 32000))}</t></is></c>`;
         })
@@ -55,10 +62,13 @@ function sheetXml(s: Sheet, hasDrawing: boolean) {
   const cols = s.widths?.length
     ? `<cols>${s.widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>`
     : '';
-  const freeze = s.freeze
+  const at = s.freezeAt;
+  const freeze = at
+    ? `<sheetViews><sheetView workbookViewId="0"><pane xSplit="${at.cols}" ySplit="${at.rows}" topLeftCell="${colName(at.cols)}${at.rows + 1}" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>`
+    : s.freeze
     ? '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
     : '';
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="${MAIN}" xmlns:r="${REL}">${freeze}${cols}<sheetData>${rows}</sheetData>${hasDrawing ? '<drawing r:id="rId1"/>' : ''}</worksheet>`;
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="${MAIN}" xmlns:r="${REL}">${freeze}${cols}<sheetData>${rows}</sheetData>${s.merges?.length ? `<mergeCells count="${s.merges.length}">${s.merges.map((m) => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : ''}${hasDrawing ? '<drawing r:id="rId1"/>' : ''}</worksheet>`;
 }
 
 function drawingXml(pics: Picture[]) {
@@ -76,7 +86,7 @@ function drawingXml(pics: Picture[]) {
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="${REL}">${anchors}</xdr:wsDr>`;
 }
 
-const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="${MAIN}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="${MAIN}"><fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><sz val="11"/><color rgb="FF008000"/><name val="Calibri"/></font><font><sz val="11"/><color rgb="FFC00000"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9D9D9"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center"/></xf><xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="center"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
 
 /** Builds the .xlsx file. */
 export function makeXlsx(sheets: Sheet[]): Uint8Array {

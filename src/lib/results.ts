@@ -107,3 +107,15 @@ export async function batchResult(batchId: number): Promise<BatchResult | null> 
     rows,
   };
 }
+
+/** The batch, when its result is released and this student was enrolled in it (blocked students get nothing). */
+export async function ownResultBatch(userId: number, batchId: number) {
+  if (!Number.isInteger(batchId)) return null;
+  return queryOne<{ title: string }>(
+    `SELECT b.title FROM batches b
+       JOIN batch_results r ON r.batch_id = b.id AND r.published
+       JOIN enrollments e ON e.batch_id = b.id AND e.user_id = $1 AND e.status = 'allowed'
+      WHERE b.id = $2`,
+    [userId, batchId]
+  );
+}

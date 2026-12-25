@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -7,11 +8,13 @@ import { staffCanSeeBatch } from '@/lib/access';
 import { queryOne } from '@/lib/db';
 import { loadActivity } from '@/lib/activityReport';
 import { IdChip } from '@/components/IdChip';
+import { loadContent } from '@/lib/contentReport';
+import { ContentGrid } from './ContentGrid';
 import { ReportView } from './ReportView';
 
 export const metadata = { title: 'Activity report' };
 
-async function Content({ params }: { params: Promise<{ id: string }> }) {
+async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]/report'>) {
   const user = await requireUser('admin', 'trainer');
   const id = Number((await params).id);
   if (!Number.isInteger(id) || !(await staffCanSeeBatch(user, id))) notFound();
@@ -20,10 +23,12 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
     [id]
   );
   if (!batch) notFound();
-  const loaded = await loadActivity(id);
-  const { sessions } = loaded;
+  const live = (await searchParams).view === 'live';
   // Trainers see names only, never students' contact details (same rule as the rest of the staff panel).
-  const students = user.role === 'admin' ? loaded.students : loaded.students.map((st) => ({ ...st, email: '', phone: '' }));
+  const isAdmin = user.role === 'admin';
+  const hide = <T extends { email: string; phone: string }>(list: T[]) => (isAdmin ? list : list.map((st) => ({ ...st, email: '', phone: '' })));
+  const report = live ? await loadActivity(id) : null;
+  const all = live ? null : await loadContent(id);
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date());
   return (
     <>
@@ -34,21 +39,40 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
         <div>
           <h1 className="text-xl font-bold tracking-tight">Activity report</h1>
           <p className="text-sm text-muted">
-            {batch.course} · {batch.title}: who came live, who watched the recording, who did neither.
+            {batch.course} · {batch.title}
           </p>
         </div>
         <IdChip code={`B-${id}`} className="ml-auto" />
       </div>
-      <ReportView batch={{ id, title: batch.title, course: batch.course }} students={students} sessions={sessions} today={today} />
+      <nav className="no-print mb-4 inline-flex gap-1 rounded-full border border-line bg-surface p-1" aria-label="Report">
+        {[
+          { on: !live, href: `/admin/batches/${id}/report`, label: 'All content' },
+          { on: live, href: `/admin/batches/${id}/report?view=live`, label: 'Live classes and charts' },
+        ].map((t) => (
+          <Link key={t.label} href={t.href} aria-current={t.on ? 'page' : undefined} className={`rounded-full px-4 py-2 text-sm font-semibold transition ${t.on ? 'bg-night text-white dark:bg-line' : 'text-muted hover:text-ink'}`}>
+            {t.label}
+          </Link>
+        ))}
+      </nav>
+      {report && <ReportView batch={{ id, title: batch.title, course: batch.course }} students={hide(report.students)} sessions={report.sessions} today={today} />}
+      {all && (
+        <ContentGrid
+          batch={{ id, title: batch.title, course: batch.course }}
+          students={hide(all.students).map((s) => (isAdmin ? s : { ...s, enrolled: '', until: '' }))}
+          items={all.items}
+          cells={all.cells}
+          staff={isAdmin ? 'admin' : 'trainer'}
+        />
+      )}
     </>
   );
 }
 
-export default function ReportPage(props: { params: Promise<{ id: string }> }) {
+export default function ReportPage(props: PageProps<'/admin/batches/[id]/report'>) {
   return (
-    <div className="mx-auto max-w-[1400px]">
-      <Suspense fallback={<p className="text-sm text-muted">Loading the report…</p>}>
-        <Content params={props.params} />
+    <div className="mx-auto max-w-[1680px]">
+      <Suspense fallback={<Skeleton label="Loading the report…" />}>
+        <Content {...props} />
       </Suspense>
     </div>
   );

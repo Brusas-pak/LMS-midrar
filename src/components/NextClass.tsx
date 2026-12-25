@@ -1,0 +1,37 @@
+import Link from 'next/link';
+import type { CurrentUser } from '@/lib/auth';
+import { myBatches } from '@/lib/access';
+import { query } from '@/lib/db';
+import { formatClassTime } from '@/lib/live';
+import { LIVE_TODAY } from '@/lib/liveToday';
+
+/** The next class of this person (admins: of the institute), at the bottom of the menu. Nothing when none is coming in a week. */
+export async function NextClass({ user }: { user: CurrentUser }) {
+  const student = user.role === 'student';
+  const mine = student ? (await myBatches(user.id)).filter((b) => b.enrollment === 'open' && b.status !== 'coming_soon').map((b) => Number(b.id)) : null;
+  if (mine && !mine.length) return null;
+  const [c] = await query<{ id: string; batch_id: string; title: string; batch: string; start_at: Date | string; now: boolean; today: boolean }>(
+    `SELECT a.id, s.batch_id, a.title, b.title AS batch, l.start_at, (l.start_at <= now()) AS now, (${LIVE_TODAY}) AS today
+       FROM live_classes l JOIN activities a ON a.id = l.activity_id AND NOT a.archived AND ($3::boolean IS FALSE OR a.visible)
+       JOIN sections x ON x.id = a.section_id AND NOT x.archived
+       JOIN subjects s ON s.id = x.subject_id AND NOT s.archived
+       JOIN batches b ON b.id = s.batch_id AND NOT b.archived
+      WHERE l.start_at + l.duration_min * interval '1 minute' > now() AND l.start_at < now() + interval '7 days'
+        AND ($1::bigint[] IS NULL OR b.id = ANY($1::bigint[]))
+        AND ($2::bigint IS NULL OR EXISTS (SELECT 1 FROM batch_trainers t WHERE t.batch_id = b.id AND t.user_id = $2 AND t.active))
+      ORDER BY l.start_at, a.id LIMIT 1`,
+    [mine, user.role === 'trainer' ? user.id : null, student]
+  );
+  if (!c) return null;
+  return (
+    <div className="rounded-2xl bg-white/[0.07] p-4 text-white">
+      <p className="text-xs text-white/65">{c.now ? 'Class time now' : 'Next class'}</p>
+      <p className="mt-0.5 truncate text-sm font-semibold" dir="auto">{c.title}</p>
+      <p className="truncate text-xs text-white/65">{c.batch}</p>
+      <p className="text-xs text-white/65">{formatClassTime(c.start_at)}</p>
+      <Link href={student ? (c.today ? `/learn/${c.batch_id}/live/${c.id}` : `/learn/${c.batch_id}?tab=live`) : `/admin/batches/${c.batch_id}/live/${c.id}`} className="btn-primary mt-3 w-full">
+        {c.today ? 'Open class' : 'See class'}
+      </Link>
+    </div>
+  );
+}

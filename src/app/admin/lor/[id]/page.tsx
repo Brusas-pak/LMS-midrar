@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -139,7 +140,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
 
 export default function LorRequestPage(props: { params: Promise<{ id: string }> }) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+    <Suspense fallback={<Skeleton />}>
       <Content {...props} />
     </Suspense>
   );

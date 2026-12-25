@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -49,7 +50,7 @@ async function Initiative({ params }: PageProps<'/dashboard/initiatives/[id]'>) 
 export default function InitiativePage(props: PageProps<'/dashboard/initiatives/[id]'>) {
   return (
     <StudentShell>
-      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+      <Suspense fallback={<Skeleton />}>
         <Initiative {...props} />
       </Suspense>
     </StudentShell>

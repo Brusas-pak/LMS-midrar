@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { FileSignature } from 'lucide-react';
@@ -81,7 +82,7 @@ async function Content({ searchParams }: { searchParams: Promise<{ show?: string
 
 export default function AdminLorPage(props: { searchParams: Promise<{ show?: string }> }) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+    <Suspense fallback={<Skeleton />}>
       <Content {...props} />
     </Suspense>
   );

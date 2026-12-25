@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import { requireUser } from '@/lib/auth';
 import { PhotoPicker } from '@/components/PhotoPicker';
@@ -24,7 +25,7 @@ export default function AdminProfile() {
   return (
     <div className="mx-auto max-w-5xl">
       <h1 className="mb-5 text-xl font-bold tracking-tight">My profile</h1>
-      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+      <Suspense fallback={<Skeleton />}>
         <Me />
       </Suspense>
     </div>

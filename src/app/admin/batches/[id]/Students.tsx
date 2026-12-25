@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { AccessDate } from '@/components/AccessDate';
 import { ReopenExpired } from './ReopenExpired';
 
 export type Enrolled = {
@@ -16,7 +17,7 @@ export type Enrolled = {
  * Who is enrolled in this batch: a list to look at. Enrolling and unenrolling happen on the student's
  * profile (Users → student), in one place, like the old LMS.
  */
-export function Students({ rows, isAdmin, reopen }: { rows: Enrolled[]; isAdmin: boolean; reopen?: { batchId: number; until: string } }) {
+export function Students({ rows, isAdmin, reopen, batchEnd }: { rows: Enrolled[]; isAdmin: boolean; batchEnd: string; reopen?: { batchId: number; until: string } }) {
   const expired = rows.filter((r) => r.expired && r.status === 'allowed').length;
   return (
     <div>
@@ -41,9 +42,11 @@ export function Students({ rows, isAdmin, reopen }: { rows: Enrolled[]; isAdmin:
               {isAdmin && (
                 <p className="truncate text-xs text-muted">
                   {r.email}
-                  {r.expires && ` · until ${r.expires}`}
                   {` · ${r.watched} video${r.watched === 1 ? '' : 's'} done`}
                 </p>
+              )}
+              {isAdmin && r.status === 'allowed' && (
+                <div className="mt-1 text-xs text-muted">Until <AccessDate id={r.id} name={r.name} until={r.expires || null} batchEnd={batchEnd || null} expired={r.expired} /></div>
               )}
             </div>
             {!isAdmin ? null : r.status === 'blocked' ? (

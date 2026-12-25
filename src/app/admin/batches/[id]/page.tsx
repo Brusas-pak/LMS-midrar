@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -105,7 +106,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
   const enrolled = (
     await query<{ id: string; user_id: string; name: string; email: string; status: string; expires_at: string | Date | null; expired: boolean; watched: string }>(
       `SELECT e.id, u.id AS user_id, u.name, u.email, e.status, e.expires_at,
-              (e.expires_at IS NOT NULL AND e.expires_at < CURRENT_DATE) AS expired,
+              COALESCE((e.expires_at < CURRENT_DATE OR EXISTS (SELECT 1 FROM batches b WHERE b.id = e.batch_id AND b.end_date < CURRENT_DATE AND NOT COALESCE(e.expires_at > b.end_date, false))), false) AS expired,
               (SELECT count(*) FROM watch_progress w
                  JOIN activities a ON a.id = w.activity_id
                  JOIN sections x ON x.id = a.section_id JOIN subjects s ON s.id = x.subject_id
@@ -314,7 +315,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
               <ChevronDown size={17} className="text-muted transition group-open/st:rotate-180" />
             </summary>
             <div className="px-4 pb-4">
-              <Students rows={enrolled} isAdmin={canEdit} reopen={batchEnded ? undefined : { batchId: id, until: day(batch.end_date) }} />
+              <Students rows={enrolled} isAdmin={canEdit} batchEnd={day(batch.end_date)} reopen={batchEnded ? undefined : { batchId: id, until: day(batch.end_date) }} />
             </div>
           </details>
         </div>
@@ -325,7 +326,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
 
 export default function BatchPage(props: PageProps<'/admin/batches/[id]'>) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted">Loading batch…</p>}>
+    <Suspense fallback={<Skeleton label="Loading batch…" />}>
       <Content {...props} />
     </Suspense>
   );

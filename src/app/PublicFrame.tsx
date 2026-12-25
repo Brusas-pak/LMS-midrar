@@ -159,7 +159,7 @@ const pill = 'inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-
 function GuestButtons() {
   return (
     <>
-      <Link href="/login" className={`${pill} hidden border-2 border-ink text-ink hover:border-brand hover:text-brand sm:inline-flex`}>
+      <Link href="/login" className={`${pill} border-2 border-ink text-ink hover:border-brand hover:text-brand max-sm:hidden`}>
         <CircleUser size={16} /> Login
       </Link>
       <Link

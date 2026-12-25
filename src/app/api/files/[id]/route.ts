@@ -3,6 +3,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { hit, tooMany } from '@/lib/rateLimit';
 import { openableActivity } from '@/lib/access';
 import { serveFile } from '@/lib/serveFile';
+import { noteFileView } from '@/lib/fileViews';
 
 /**
  * Serves an uploaded file only to people allowed to see it.
@@ -23,5 +24,8 @@ export async function GET(request: NextRequest, ctx: RouteContext<'/api/files/[i
   if (wantsDownload && user.role === 'student' && !item.allow_download) {
     return new Response('Download is off for this item.', { status: 403 });
   }
+  // Recordings are counted by the player; notes and pictures count when they are opened (not for each part of it).
+  const range = request.headers.get('range');
+  if (user.role === 'student' && item.kind !== 'video' && item.kind !== 'audio' && (!range || range.startsWith('bytes=0-'))) await noteFileView(user.id, Number(item.id));
   return serveFile(request, { ...item, file_key: item.file_key }, wantsDownload);
 }

@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import { query } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
@@ -56,7 +57,7 @@ async function Content() {
 
 export default function CoursesPage() {
   return (
-    <Suspense fallback={<p className="text-sm text-muted">Loading courses…</p>}>
+    <Suspense fallback={<Skeleton label="Loading courses…" />}>
       <Content />
     </Suspense>
   );

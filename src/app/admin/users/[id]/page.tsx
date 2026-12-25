@@ -1,3 +1,5 @@
+import { Skeleton } from '@/components/Skeleton';
+import { AccessDate } from '@/components/AccessDate';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -102,11 +104,11 @@ async function Content({ params, searchParams }: PageProps<'/admin/users/[id]'>)
 
 async function Courses({ id, active }: { id: number; active: boolean }) {
   const rows = await query<{
-    id: string; batch_id: string; batch: string; course: string; status: string; expires_at: string | null; expired: boolean;
+    id: string; batch_id: string; batch: string; course: string; status: string; expires_at: string | null; expired: boolean; batch_end: string | null;
     created_at: Date | string; by: string | null; watched: string; videos: string; lives: string; attended: string; exams: string; taken: string;
   }>(
     `SELECT e.id, b.id AS batch_id, b.title AS batch, c.title AS course, e.status, to_char(e.expires_at, 'YYYY-MM-DD') AS expires_at,
-            (e.expires_at IS NOT NULL AND e.expires_at < CURRENT_DATE) AS expired, e.created_at, eb.name AS by,
+            COALESCE((e.expires_at < CURRENT_DATE OR (b.end_date < CURRENT_DATE AND NOT COALESCE(e.expires_at > b.end_date, false))), false) AS expired, to_char(b.end_date, 'YYYY-MM-DD') AS batch_end, e.created_at, eb.name AS by,
             p.watched, p.videos, p.lives, p.attended, p.exams, p.taken
        FROM enrollments e JOIN batches b ON b.id = e.batch_id JOIN courses c ON c.id = b.course_id
        LEFT JOIN users eb ON eb.id = e.enrolled_by
@@ -193,7 +195,9 @@ async function Courses({ id, active }: { id: number; active: boolean }) {
                       {parts.length ? parts.map((x) => `${Math.min(x.done, x.total)}/${x.total} ${x.label}`).join(' · ') : 'Nothing to count yet'}
                     </p>
                   </td>
-                  <td className="px-4 py-3 text-muted">{r.expires_at ? dateText(r.expires_at) : 'No limit'}</td>
+                  <td className="px-4 py-3 text-muted">
+                    {blocked ? (r.expires_at ? dateText(r.expires_at) : 'No limit') : <AccessDate id={Number(r.id)} name={r.batch} until={r.expires_at} batchEnd={r.batch_end} expired={r.expired} />}
+                  </td>
                   <td className="px-4 py-3">
                     <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${blocked ? 'bg-red-50 text-red-700' : r.expired ? 'bg-amber-50 text-amber-700' : 'bg-green-50 text-green-700'}`}>
                       {blocked ? 'Unenrolled' : r.expired ? 'Expired' : 'Enrolled'}
@@ -323,7 +327,7 @@ async function Activity({ id }: { id: number }) {
 
 export default function UserProfilePage(props: PageProps<'/admin/users/[id]'>) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted">Loading profile…</p>}>
+    <Suspense fallback={<Skeleton label="Loading profile…" />}>
       <Content {...props} />
     </Suspense>
   );

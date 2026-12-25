@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
@@ -39,7 +40,7 @@ async function Content({ params, searchParams }: { params: Promise<{ id: string 
 export default function CardsPage(props: { params: Promise<{ id: string }>; searchParams: Promise<{ subject?: string }> }) {
   return (
     <StudentShell>
-      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+      <Suspense fallback={<Skeleton />}>
         <Content {...props} />
       </Suspense>
     </StudentShell>

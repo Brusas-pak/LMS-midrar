@@ -11,7 +11,8 @@ import { isStaffKey } from '@/lib/zoom';
 /**
  * Live attendance from our own page (works on a free Zoom account; Zoom's own report comes later).
  * { op: 'join' } → a new row, returns its id.  { op: 'ping' | 'leave', att } every 10 s and on leaving.
- * Each ping adds the real time since the last one, at most 45 seconds, so a closed tab stops counting.
+ * Each ping adds the real time since the last one, at most 75 seconds (a phone slows
+ * pages behind the home screen to about one ping a minute), so a closed tab stops counting.
  */
 export async function POST(request: Request, ctx: RouteContext<'/api/live/[id]/attend'>) {
   const user = await getCurrentUser();
@@ -59,7 +60,7 @@ export async function POST(request: Request, ctx: RouteContext<'/api/live/[id]/a
   const att = Number(body.att);
   const row = await queryOne(
     `UPDATE live_attendance
-        SET seconds   = seconds + LEAST(45, GREATEST(0, CEIL(EXTRACT(EPOCH FROM now() - last_seen))::int)),
+        SET seconds   = seconds + LEAST(75, GREATEST(0, CEIL(EXTRACT(EPOCH FROM now() - last_seen))::int)),
             last_seen = now(),
             left_at   = CASE WHEN $4 THEN now() ELSE left_at END
       WHERE id = $1 AND user_id = $2 AND activity_id = $3 AND left_at IS NULL

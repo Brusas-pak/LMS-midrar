@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import { query, queryOne } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
@@ -75,7 +76,7 @@ export default function SettingsPage() {
   return (
     <div className="mx-auto max-w-5xl">
       <h1 className="mb-5 text-xl font-bold tracking-tight">System settings</h1>
-      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+      <Suspense fallback={<Skeleton />}>
         <Body />
       </Suspense>
     </div>

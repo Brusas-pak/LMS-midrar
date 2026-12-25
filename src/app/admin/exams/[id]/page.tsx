@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -86,7 +87,7 @@ async function Content({ params }: PageProps<'/admin/exams/[id]'>) {
 export default function ExamPage(props: PageProps<'/admin/exams/[id]'>) {
   return (
     <div className="mx-auto max-w-[1680px]">
-      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+      <Suspense fallback={<Skeleton />}>
         <Content {...props} />
       </Suspense>
     </div>

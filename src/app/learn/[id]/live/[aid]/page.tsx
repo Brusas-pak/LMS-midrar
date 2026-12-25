@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
@@ -17,7 +18,7 @@ async function Live({ params }: PageProps<'/learn/[id]/live/[aid]'>) {
 export default function LivePage(props: PageProps<'/learn/[id]/live/[aid]'>) {
   return (
     <StudentShell>
-      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+      <Suspense fallback={<Skeleton />}>
         <Live {...props} />
       </Suspense>
     </StudentShell>

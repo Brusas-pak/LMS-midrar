@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
@@ -16,7 +17,7 @@ async function Live({ params }: PageProps<'/admin/batches/[id]/live/[aid]'>) {
 export default function StaffLivePage(props: PageProps<'/admin/batches/[id]/live/[aid]'>) {
   return (
     <div className="mx-auto max-w-6xl">
-      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+      <Suspense fallback={<Skeleton />}>
         <Live {...props} />
       </Suspense>
     </div>

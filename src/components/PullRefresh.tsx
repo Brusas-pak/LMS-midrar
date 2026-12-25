@@ -25,6 +25,7 @@ export function PullRefresh() {
       if (!document.documentElement.dataset.app) return true;
       if (/^\/learn\/[^/]+\/(live|exam)\//.test(location.pathname)) return true;
       const el = t instanceof Element ? t : null;
+      if (el?.closest('.class-dock')) return true;
       if (!el || el.closest('input, textarea, select, [contenteditable="true"], [role="dialog"], dialog, [data-no-pull]')) return true;
       // A box of its own that is scrolled down: that box scrolls, the page does not refresh.
       for (let n: Element | null = el; n && n !== document.body; n = n.parentElement) if (n.scrollTop > 0) return true;

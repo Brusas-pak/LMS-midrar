@@ -7,7 +7,7 @@
   <title>Live class</title>
   <link rel="icon" href="/zoom/class-icon.svg" type="image/svg+xml" />
   <style>
-    html, body { margin: 0; height: 100%; background: #1f1f1f; font-family: system-ui, sans-serif; }
+    html, body { margin: 0; height: 100%; background: #0e1116; font-family: system-ui, sans-serif; }
     #msg { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #eee;
            text-align: center; padding: 24px; font-size: 15px; line-height: 1.5; z-index: 1; }
     #msg.hide { display: none; }
@@ -17,6 +17,9 @@
     body.student [aria-label*="participants" i], body.student [aria-label*="Participants Settings" i],
     body.student .participants-section-container, body.student #wc-container-right .participants-wrapper__inner,
     body.student [aria-label*="annotat" i], body.student [class*="annotation-tool" i] { display: none !important; }
+    #msg .ring { width: 64px; height: 64px; margin: 0 auto 18px; border-radius: 50%; border: 3px solid rgba(244,138,51,.25); border-top-color: #f48a33; animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(1turn); } }
+    @media (prefers-reduced-motion: reduce) { #msg .ring { animation-duration: 6s; } }
     #wm { position: fixed; z-index: 2147483647; pointer-events: none; color: rgba(255,255,255,.28);
           font-size: 13px; font-weight: 600; transition: top 1s, left 1s; display: none; }
   </style>
@@ -30,7 +33,7 @@
   <script src="https://source.zoom.us/zoom-meeting-6.10.5.min.js"></script>
 </head>
 <body>
-  <div id="msg">Opening the class…</div>
+  <div id="msg"><div><div class="ring"></div>Opening the class…</div></div>
   <div id="wm"></div>
   <script>
   (function () {
@@ -306,6 +309,14 @@
         });
     }
 
+    // The portal's own Leave button (this page runs in a frame there).
+    window.addEventListener('message', function (e) {
+      if (tabMode || e.source !== parent || e.origin !== location.origin || !e.data || e.data.source !== 'lms-dock' || e.data.op !== 'leave' || quitting) return;
+      quitting = true;
+      leave();
+      try { ZoomMtg.leaveMeeting({}); } catch (x) {}
+      setTimeout(function () { location.replace(leftUrl); }, 1200);
+    });
     if (chan) chan.onmessage = function (e) { if (e.data === 'take') quit('tab'); };
     onlyTab(start);
 

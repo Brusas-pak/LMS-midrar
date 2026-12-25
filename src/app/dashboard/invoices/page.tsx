@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import { requireUser } from '@/lib/auth';
 import { listInvoices, money } from '@/lib/invoices';
@@ -29,7 +30,7 @@ export default function MyInvoicesPage() {
     <StudentShell>
       <h1 className="text-2xl font-bold tracking-tight">My invoices</h1>
       <p className="mb-5 mt-1 text-sm text-muted">Your fees and the payments Al Midrar has received.</p>
-      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+      <Suspense fallback={<Skeleton />}>
         <List />
       </Suspense>
     </StudentShell>

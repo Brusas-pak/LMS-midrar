@@ -2,24 +2,34 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Hourglass, Video } from 'lucide-react';
+import { Video } from 'lucide-react';
+import { openClass, useClassDock } from '@/lib/classDock';
+import { Stage, type StageInfo } from './Stage';
 
 /**
- * A student's way into a live class: wait here until the teacher starts, then the class opens in this same
- * tab (or app screen), full size. Never the Zoom Workplace app and never a second tab, so one student is in
- * a class once. This page is replaced in the history, so Back leads to the course and not in again.
+ * A student's way into a live class: the opening screen waits until the teacher starts, then the class opens over
+ * this page (see ClassDock) and stays open while the student looks at other pages. Never the Zoom Workplace app
+ * and never a second tab, so one student is in a class once.
  */
-export function StudentLive({ activityId, batchId, mustWait }: { activityId: number; batchId: string; mustWait: boolean }) {
+export function StudentLive({ activityId, batchId, info }: { activityId: number; batchId: string; info: StageInfo }) {
   const router = useRouter();
-  const [waiting, setWaiting] = useState(mustWait);
-  const url = `/zoom/meeting.html?a=${activityId}&b=${encodeURIComponent(batchId)}`;
+  const { open, left } = useClassDock();
+  const [waiting, setWaiting] = useState(info.state !== 'live');
+  const mine = open?.id === activityId;
+  const other = open && !mine ? open : null;
+  const wasIn = left === activityId;
+  const join = () => openClass({ id: activityId, title: info.title, href: `/learn/${batchId}/live/${activityId}`, back: `/learn/${batchId}`, staff: false });
 
+  // The class is on: go in by itself, unless the student has just left it.
   useEffect(() => {
-    if (!waiting) {
-      const t = setTimeout(() => window.location.replace(url), 300);
-      return () => clearTimeout(t);
-    }
-    // Zoom emails the teacher for every early join, so nobody enters Zoom before the class starts.
+    if (waiting || mine || other || wasIn) return;
+    const t = setTimeout(() => openClass({ id: activityId, title: info.title, href: `/learn/${batchId}/live/${activityId}`, back: `/learn/${batchId}`, staff: false }), 700);
+    return () => clearTimeout(t);
+  }, [waiting, mine, other, wasIn, activityId, batchId, info.title]);
+
+  // Zoom emails the teacher for every early join, so nobody enters Zoom before the class starts.
+  useEffect(() => {
+    if (!waiting) return;
     let stop = false;
     const check = async () => {
       try {
@@ -40,22 +50,28 @@ export function StudentLive({ activityId, batchId, mustWait }: { activityId: num
       clearInterval(t);
       document.removeEventListener('visibilitychange', onShow);
     };
-  }, [waiting, activityId, router, url]);
+  }, [waiting, activityId, router]);
 
   return (
-    <div className="card flex flex-col items-center gap-3 px-6 py-14 text-center" role="status">
-      <span className={`grid h-14 w-14 place-items-center rounded-full ${waiting ? 'bg-amber-50 text-amber-600' : 'bg-brand/10 text-brand-dark'}`}>
-        {waiting ? <Hourglass size={26} className="animate-pulse" /> : <Video size={26} />}
-      </span>
-      <p className="font-semibold">{waiting ? 'Waiting for the teacher to start the class' : 'Opening the class…'}</p>
-      <p className="max-w-sm text-sm text-muted">
-        {waiting ? 'Keep this page open. You will join automatically as soon as the class starts.' : 'It opens here, full screen. When asked, allow the microphone so you can hear and speak.'}
-      </p>
-      {!waiting && (
-        <a href={url} className="btn-primary">
-          <Video size={16} /> Join the class
-        </a>
-      )}
-    </div>
+    <Stage info={{ ...info, state: waiting ? info.state : 'live' }}>
+      <div role="status" className="flex flex-col items-center gap-3">
+        {waiting ? (
+          <>
+            <p className="font-semibold">Waiting for the teacher to start</p>
+            <p className="max-w-sm text-sm text-white/70">Keep this page open. You join by yourself as soon as the class starts.</p>
+          </>
+        ) : other ? (
+          <p className="max-w-sm text-sm text-white/80">You are in another class now: {other.title}. Leave it first to join this one.</p>
+        ) : (
+          <>
+            {wasIn && <p className="text-sm text-white/80">You left the class.</p>}
+            <button type="button" onClick={join} className="btn-primary px-7 py-3 text-base">
+              <Video size={18} /> {wasIn ? 'Join again' : 'Join the class'}
+            </button>
+            {!wasIn && <p className="max-w-sm text-sm text-white/70">Opening the class… When asked, allow the microphone so you can speak.</p>}
+          </>
+        )}
+      </div>
+    </Stage>
   );
 }

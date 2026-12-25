@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { audit, query, queryOne } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import type { ActionResult } from './courses';
+import { setAccessDate } from '@/lib/accessRequests';
 import { changeLive, createLive, removeActivity } from '@/lib/liveCore';
 
 async function batchOfActivity(id: number) {
@@ -122,6 +123,17 @@ export async function setEnrollmentStatus(id: number, status: 'allowed' | 'block
   await audit(admin.id, status === 'blocked' ? 'block' : 'allow', 'enrollment', id);
   revalidatePath(`/admin/batches/${row.batch_id}`);
   revalidatePath(`/admin/users/${row.user_id}`);
+  revalidatePath('/dashboard');
+  return { ok: true };
+}
+
+/** Changes one student's last day in a batch (null = no limit). Rules in lib/accessRequests. */
+export async function setEnrollmentAccess(id: number, until: string | null): Promise<ActionResult> {
+  const admin = await requireUser('admin');
+  const r = await setAccessDate(admin.id, id, until);
+  if (!r.ok) return r;
+  revalidatePath(`/admin/batches/${r.batchId}`);
+  revalidatePath(`/admin/users/${r.userId}`);
   revalidatePath('/dashboard');
   return { ok: true };
 }

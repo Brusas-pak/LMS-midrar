@@ -1083,6 +1083,18 @@ CREATE TABLE IF NOT EXISTS push_sent (
 );
 CREATE OR REPLACE TRIGGER push_sent_no_delete BEFORE DELETE ON push_sent FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 
+-- Notes, pictures and links a student opened (first and last time, how often), for the activity report.
+CREATE TABLE IF NOT EXISTS file_views (
+  user_id     bigint      NOT NULL REFERENCES users(id),
+  activity_id bigint      NOT NULL REFERENCES activities(id),
+  first_at    timestamptz NOT NULL DEFAULT now(),
+  last_at     timestamptz NOT NULL DEFAULT now(),
+  times       integer     NOT NULL DEFAULT 1,
+  PRIMARY KEY (user_id, activity_id)
+);
+CREATE INDEX IF NOT EXISTS file_views_activity_idx ON file_views(activity_id);
+CREATE OR REPLACE TRIGGER file_views_no_delete BEFORE DELETE ON file_views FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+
 -- ── Organizations (ready for more than one institute) ──────────────────────
 -- Every row belongs to an institute. Today there is one: Al Midrar (id 1), and every row, old and new, is
 -- Al Midrar's by default. Nothing reads org_id yet; when a second institute joins, queries and access rules

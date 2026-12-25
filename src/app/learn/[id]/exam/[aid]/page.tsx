@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { RichText, SIZE_CLASS, cleanStyle } from '@/components/RichText';
@@ -181,8 +182,8 @@ async function Exam({ params }: PageProps<'/learn/[id]/exam/[aid]'>) {
 
 export default function ExamPage(props: PageProps<'/learn/[id]/exam/[aid]'>) {
   return (
-    <StudentShell>
-      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+    <StudentShell focus>
+      <Suspense fallback={<Skeleton />}>
         <Exam {...props} />
       </Suspense>
     </StudentShell>

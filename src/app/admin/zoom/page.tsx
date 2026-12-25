@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { LockKeyhole, ShieldAlert } from 'lucide-react';
@@ -60,7 +61,7 @@ export default function ZoomPage() {
     <div className="mx-auto max-w-2xl">
       <h1 className="text-xl font-bold tracking-tight">Zoom accounts</h1>
       <p className="mb-5 mt-1 text-sm text-muted">Super admin only, behind its own password.</p>
-      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+      <Suspense fallback={<Skeleton />}>
         <Body />
       </Suspense>
     </div>

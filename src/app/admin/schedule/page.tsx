@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { query } from '@/lib/db';
@@ -105,7 +106,7 @@ export default function SchedulePage() {
       <p className="mb-5 mt-1 text-sm text-muted">
         Paste the office&apos;s WhatsApp schedule as it is. Nothing changes until you check the list and press Confirm.
       </p>
-      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+      <Suspense fallback={<Skeleton />}>
         <Body />
       </Suspense>
     </div>

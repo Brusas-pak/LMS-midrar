@@ -1,13 +1,16 @@
+import { Skeleton } from '@/components/Skeleton';
 import { Notices } from '@/components/Notices';
 import { LIVE_TODAY } from '@/lib/liveToday';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { Activity, Award, CheckCircle2, ChevronLeft, ClipboardCheck, Download, ExternalLink, FileSignature, FileText, Layers, Lock, PlayCircle, Video } from 'lucide-react';
+import { Activity, Award, BellRing, CheckCircle2, ChevronDown, ChevronLeft, ClipboardCheck, Download, ExternalLink, FileSignature, FileText, Layers, Lock, PlayCircle, Video } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
 import { openableBatch, waitsForEarlier } from '@/lib/access';
 import { examsToTake, lorNotes, pkTime } from '@/lib/studentNotes';
 import { cardsToReview, deckSizes } from '@/lib/flashcards';
+import { forBatch, studentReminders, waitingCount } from '@/lib/reminders';
+import { Reminders } from '@/components/Reminders';
 import { query, queryOne } from '@/lib/db';
 import { StudentShell } from '@/components/StudentShell';
 import { BatchCover } from '@/components/BatchCover';
@@ -65,6 +68,8 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
   // Exams in any subject of this course, so a student on another subject tab still sees them.
   const upcomingExams = user.role === 'student' ? await examsToTake(user.id, [Number(id)]) : [];
   const lorHere = user.role === 'student' ? (await lorNotes(user.id)).notes.filter((n) => n.batchId === Number(id)) : [];
+  const mine = user.role === 'student' ? forBatch(await studentReminders(user.id), Number(id)) : null;
+  const wait = mine ? waitingCount(mine) : 0;
   const current = subjects.find((s) => Number(s.id) === Number(sp.subject)) ?? subjects[0];
   const deckSize = current ? ((await deckSizes(id)).get(Number(current.id)) ?? 0) : 0;
   const toReview = deckSize ? ((await cardsToReview(user.id, [id])).find((d) => d.subjectId === Number(current!.id))?.count ?? 0) : 0;
@@ -127,6 +132,8 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
       </Link>
       <Notices batchIds={[Number(batch.id)]} />
 
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_310px]">
+      <div className="min-w-0">
       <section className="rise relative overflow-hidden rounded-3xl text-white">
         <BatchCover id={batch.id} title={batch.course} coverKey={batch.cover_key} initials={false} className="absolute inset-0 h-full w-full" />
         <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/40 to-transparent" />
@@ -145,6 +152,18 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
           )}
         </div>
       </section>
+
+      {/* Phones and tablets: this course's reminders fold open here; on a computer they stay at the side. */}
+      {mine && (
+        <details className="mt-4 lg:hidden">
+          <summary className="card flex cursor-pointer list-none items-center gap-3 px-4 py-3 text-sm font-bold tracking-tight [&::-webkit-details-marker]:hidden">
+            <BellRing size={17} className="text-brand" /> Reminders for this course
+            {wait > 0 && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-brand px-1.5 text-xs font-bold text-night">{wait}</span>}
+            <ChevronDown size={17} className="ml-auto text-muted" />
+          </summary>
+          <div className="mt-2"><Reminders r={mine} here /></div>
+        </details>
+      )}
 
       {(upcomingExams.length > 0 || resultOut || lorHere.length > 0 || deckSize > 0) && (
         <div className="rise mt-4 grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))]">
@@ -168,7 +187,7 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
             </Link>
           )}
           {lorHere.map((n) => (
-            <Link key={n.key} href="/dashboard/lor" className="card flex items-center gap-3 border-brand/40 p-4 transition hover:border-brand">
+            <Link key={n.key} href="/dashboard/lor" className="card flex items-center gap-3 border-brand/40 p-4 transition hover:border-brand lg:hidden">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand"><FileSignature size={18} /></span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-bold tracking-tight">{n.title}</span>
@@ -178,7 +197,7 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
             </Link>
           ))}
           {upcomingExams.map((e) => (
-            <Link key={e.id} href={`/learn/${id}/exam/${e.id}`} className="card flex items-center gap-3 border-brand/40 p-4 transition hover:border-brand">
+            <Link key={e.id} href={`/learn/${id}/exam/${e.id}`} className="card flex items-center gap-3 border-brand/40 p-4 transition hover:border-brand lg:hidden">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand"><ClipboardCheck size={18} /></span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-bold tracking-tight">{e.title}</span>
@@ -266,6 +285,14 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
           })
         )}
       </div>
+      </div>
+      {mine && (
+        <div className="sticky top-20 hidden max-h-[calc(100dvh-6rem)] space-y-4 overflow-y-auto [scrollbar-width:none] lg:block">
+          <Reminders r={mine} here />
+          <Link href="/dashboard?view=reminders" className="block px-1 text-sm font-semibold text-brand-dark hover:underline">All my reminders</Link>
+        </div>
+      )}
+      </div>
     </>
   );
 }
@@ -330,7 +357,7 @@ function examLabel(it: Row) {
 function ItemRow({ batchId, it, index }: { batchId: number; it: Row; index: number }) {
   const playable = it.kind === 'video' || it.kind === 'audio';
   const exam = it.kind === 'exam';
-  const href = it.kind === 'link' ? it.url! : playable ? `/learn/${batchId}/watch/${it.id}` : exam ? `/learn/${batchId}/exam/${it.id}` : `/api/files/${it.id}`;
+  const href = it.kind === 'link' ? `/api/open/${it.id}` : playable ? `/learn/${batchId}/watch/${it.id}` : exam ? `/learn/${batchId}/exam/${it.id}` : `/api/files/${it.id}`;
   const newTab = !playable && !exam;
   const examState = exam ? examLabel(it) : '';
   // Watch in order: an earlier recording must be watched (90%) first. The server enforces it as well.
@@ -394,7 +421,7 @@ function ItemRow({ batchId, it, index }: { batchId: number; it: Row; index: numb
       </div>
       {playable && pct !== null && pct > 0 && !it.completed && (
         <div className="absolute inset-x-0 bottom-0 h-0.5 bg-paper">
-          <div className="h-full bg-brand" style={{ width: `${pct}%` }} />
+          <div className="progress-fill h-full bg-brand" style={{ '--w': `${pct}%` } as React.CSSProperties} />
         </div>
       )}
     </li>
@@ -404,7 +431,7 @@ function ItemRow({ batchId, it, index }: { batchId: number; it: Row; index: numb
 export default function LearnPage(props: PageProps<'/learn/[id]'>) {
   return (
     <StudentShell>
-      <Suspense fallback={<p className="text-sm text-muted">Loading course…</p>}>
+      <Suspense fallback={<Skeleton label="Loading course…" />}>
         <Course {...props} />
       </Suspense>
     </StudentShell>
@@ -458,7 +485,7 @@ async function YourActivity({ batchId, userId }: { batchId: number; userId: numb
                 {s.done}<span className="text-base font-semibold text-muted"> / {s.of}</span>
                 {s.extra && <span className="ml-2 text-xs font-medium text-muted">{s.extra}</span>}
               </p>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-paper"><div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} /></div>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-paper"><div className="progress-fill h-full rounded-full bg-brand" style={{ '--w': `${pct}%` } as React.CSSProperties} /></div>
             </div>
           );
         })}
