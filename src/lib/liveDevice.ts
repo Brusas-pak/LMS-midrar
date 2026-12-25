@@ -6,7 +6,7 @@ export const cleanDevice = (v: unknown) => (typeof v === 'string' && /^[A-Za-z0-
 
 const MAX_SWITCHES = 3;
 
-export type Claim = { ok: true } | { ok: false; busy?: boolean; error: string };
+export type Claim = { ok: true; moved?: boolean } | { ok: false; busy?: boolean; error: string };
 
 /**
  * A student may be in a class on one device only. The first device holds it; another device is refused
@@ -35,7 +35,7 @@ export async function claimDevice(userId: number, activityId: number, device: st
             updated_at = now()`,
     [userId, activityId, device, via, Boolean(other && row.held)]
   );
-  return { ok: true };
+  return { ok: true, moved: Boolean(other && row.held) };
 }
 
 /** A ping from the page: false when another device has taken the class over. */

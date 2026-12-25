@@ -16,7 +16,7 @@ import { fcmConfigured, FCM_TOKEN, sendFcm } from '@/lib/fcm';
 export function pushConfigured() {
   return Boolean(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim() && process.env.VAPID_PRIVATE_KEY?.trim());
 }
-const anyPush = () => pushConfigured() || fcmConfigured();
+export const anyPush = () => pushConfigured() || fcmConfigured();
 
 let ready = false;
 function setup() {

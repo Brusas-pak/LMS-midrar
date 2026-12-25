@@ -38,7 +38,7 @@ export const RULES = {
   // Live classes. Pages poll every 15–30 s; these allow several tabs.
   liveJoin: { limit: 20, windowSec: 60 },
   liveStatus: { limit: 30, windowSec: 60 },
-  liveAttend: { limit: 20, windowSec: 60 },
+  liveAttend: { limit: 40, windowSec: 60 },
   videoProgress: { limit: 30, windowSec: 60 },
   accessRequest: { limit: 5, windowSec: 3600 }, // asking for more time on an ended course
   lorApply: { limit: 8, windowSec: 3600 }, // LoR requests, withdrawals and disputes, per student

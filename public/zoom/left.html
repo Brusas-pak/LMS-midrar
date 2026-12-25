@@ -7,17 +7,28 @@
 #acts{display:none;gap:10px;justify-content:center;margin-top:14px}
 button{padding:9px 18px;border:0;border-radius:10px;font:inherit;font-weight:600;cursor:pointer;background:#f08a24;color:#fff}
 button.ghost{background:#3a3a3a}</style>
-</head><body><div><p>You left the class.</p>
+</head><body><div><p id="why">You left the class.</p>
 <div id="acts"><button type="button" class="ghost" id="again">Join again</button><button type="button" id="close">Close this tab</button></div></div>
 <script>
 (function(){
-  if (window.top !== window) { try{parent.postMessage({source:'lms-zoom',type:'left'},location.origin)}catch(e){} return; }
-  // In its own tab: join again, or close the tab and go back to the portal tab.
-  var id = Number(new URLSearchParams(location.search).get('a'));
+  var qs = new URLSearchParams(location.search);
+  var id = Number(qs.get('a'));
+  var b = /^\d{1,12}$/.test(qs.get('b') || '') ? qs.get('b') : '';
+  // Why the class closed here, when it was moved to another device or tab (set by meeting.html).
+  var moved = '';
+  try { moved = sessionStorage.getItem('lms.moved.' + id) || ''; sessionStorage.removeItem('lms.moved.' + id); } catch (e) {}
+  if (window.top !== window) { try{parent.postMessage({source:'lms-zoom',type:moved === 'device' ? 'kicked' : 'left'},location.origin)}catch(e){} return; }
+  // On its own page: join again, or go back (students: to their course; staff: close this tab).
   var acts = document.getElementById('acts');
   acts.style.display = 'flex';
-  document.getElementById('again').onclick = function(){ if (id) location.replace('/zoom/meeting.html?a=' + id); };
-  document.getElementById('close').onclick = function(){ window.close(); setTimeout(function(){ location.replace('/dashboard'); }, 300); };
+  var again = document.getElementById('again'), close = document.getElementById('close');
+  if (moved) {
+    document.getElementById('why').textContent = moved === 'tab' ? 'This class is now open in another tab of this browser.' : 'This class was opened on another device. You can be in a class on one device only.';
+    again.textContent = moved === 'tab' ? 'Use this tab' : 'Use this device';
+  }
+  again.onclick = function(){ if (id) location.replace('/zoom/meeting.html?a=' + id + (b ? '&b=' + b : '') + (moved === 'device' ? '&t=1' : '')); };
+  if (b) close.textContent = 'Back to course';
+  close.onclick = function(){ if (b) return location.replace('/learn/' + b); window.close(); setTimeout(function(){ location.replace('/dashboard'); }, 300); };
 })();
 </script>
 </body></html>

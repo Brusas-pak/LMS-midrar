@@ -11,6 +11,7 @@
     #msg { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #eee;
            text-align: center; padding: 24px; font-size: 15px; line-height: 1.5; z-index: 1; }
     #msg.hide { display: none; }
+    #msg button.ghost { background: #3a3a3a; margin-left: 8px; }
     #msg button { margin-top: 14px; padding: 9px 18px; border: 0; border-radius: 10px; background: #f08a24; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
     /* Students: no participant list (button, side panel or window) and no annotate tools. */
     body.student [aria-label*="participants" i], body.student [aria-label*="Participants Settings" i],
@@ -36,6 +37,14 @@
     var qs = new URLSearchParams(location.search);
     var id = Number(qs.get('a'));
     var takeover = qs.get('t') === '1';
+    // Students come here in the same tab (or app screen) with their batch id: leaving brings them back to the course.
+    var batch = /^\d{1,12}$/.test(qs.get('b') || '') ? qs.get('b') : '';
+    var course = batch ? '/learn/' + batch : '';
+    var here = '/zoom/meeting.html?a=' + id + (batch ? '&b=' + batch : '');
+    // Pressing Back after leaving must not put the student into the class again.
+    var nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+    if (course && nav && nav.type === 'back_forward') { location.replace(course); return; }
+    window.addEventListener('pageshow', function (e) { if (e.persisted) location.replace(course || here); });
     // Opened in its own browser tab (not inside the portal page): it shows its own messages.
     var tabMode = window.top === window;
     // This browser's own random id: a student may be in a class on one device only.
@@ -61,11 +70,19 @@
         b.onclick = onClick;
         box.appendChild(b);
       }
+      if (course) {
+        var k = document.createElement('button');
+        k.type = 'button';
+        k.className = 'ghost';
+        k.textContent = 'Back to course';
+        k.onclick = function () { location.replace(course); };
+        box.appendChild(k);
+      }
       msg.appendChild(box);
       msg.className = '';
     }
     // Move the class to this device: open this page again asking to take it over.
-    function takeHere() { location.replace('/zoom/meeting.html?a=' + id + '&t=1'); }
+    function takeHere() { location.replace(here + '&t=1'); }
     function tell(type) {
       if (tabMode) {
         if (type === 'busy') say('This class is already open on another device. You can be in a class on one device only.', 'Use this device', takeHere);
@@ -82,25 +99,69 @@
         .then(function (r) { return r.json(); })
         .then(function (r) {
           // Another device took this class over: leave here.
-          if (r && r.kicked) {
-            if (timer) clearInterval(timer);
-            timer = null; att = null;
-            try { ZoomMtg.leaveMeeting({}); } catch (e) {}
-            tell('kicked');
-          }
+          if (r && r.kicked) quit('device');
           return r;
         });
     }
+    // Leave Zoom from here because the class moved: 'device' = another device, 'tab' = another tab of this browser.
+    var quitting = false;
+    function quit(why) {
+      if (quitting) return;
+      quitting = true;
+      if (timer) clearInterval(timer);
+      timer = null; att = null;
+      // Zoom goes to left.html by itself after leaving; this note tells that page why.
+      try { sessionStorage.setItem('lms.moved.' + id, why); } catch (e) {}
+      try { ZoomMtg.leaveMeeting({}); } catch (e) {}
+      setTimeout(function () { location.replace(leftUrl); }, 1200);
+    }
+    var leftUrl = '/zoom/left.html?a=' + id + (batch ? '&b=' + batch : '');
+    // Every 10 seconds: count the time, and hear quickly when another device takes the class over.
+    // Without a row yet (the first try failed), try to make it again, so this device never drops out of sight.
+    var beating = false;
+    function beat() {
+      if (beating || quitting) return;
+      beating = true;
+      attend(att ? 'ping' : 'join').then(function (r) {
+        if (!r || r.kicked) return;
+        if (!att && r.ok && r.att) att = r.att;
+        else if (att && r.gone) att = null;
+      }).catch(function () {}).then(function () { beating = false; });
+    }
+    // Keep the phone's screen on during the class (where the browser can).
+    function awake() {
+      try { if (navigator.wakeLock && document.visibilityState === 'visible') navigator.wakeLock.request('screen').catch(function () {}); } catch (e) {}
+    }
+    // Two tabs of one browser share the device id, so one of them must hold the class: a browser lock, freed by itself when the tab closes.
+    // Given back by hand on leaving: a browser may keep a left page (and its lock) in memory for Back.
+    var free = function () {};
+    var chan = null;
+    try { chan = new BroadcastChannel('lms-class-' + id); } catch (e) {}
+    function onlyTab(go) {
+      if (!navigator.locks) return go();
+      var hold = function () { go(); return new Promise(function (done) { free = done; }); };
+      navigator.locks.request('lms-class-' + id, { ifAvailable: true }, function (lock) {
+        if (lock) return hold();
+        say('This class is already open in another tab of this browser.', 'Use this tab', function () {
+          say('Moving the class here…');
+          if (chan) chan.postMessage('take');
+          navigator.locks.request('lms-class-' + id, hold);
+        });
+      }).catch(function () { go(); });
+    }
+
     function leave() {
       if (timer) clearInterval(timer);
       timer = null;
-      if (att) attend('leave', true);
+      if (inside && !isHost) attend('leave', true);
       if (isHost) attend('hostleave', true);
       att = null;
     }
     if (!id) return say('Class not found.');
     if (typeof ZoomMtg === 'undefined') return say('Zoom could not load. Check the internet and reload the page.');
 
+    var inside = false;
+    function start() {
     fetch('/api/live/' + id + '/join', {
       method: 'POST', credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
@@ -109,20 +170,84 @@
       .then(function (r) { return r.json(); })
       .then(function (c) {
         if (!c.ok) {
+          // Not started yet (or the teacher is reconnecting): wait here and try again by itself.
+          if (c.status === 'waiting') {
+            say('Waiting for the teacher to start the class. You will join by yourself as soon as it starts.');
+            return setTimeout(start, 15000);
+          }
           if (!c.busy) return say(c.error || 'You cannot join this class.');
           if (!tabMode) say(c.error);
           return tell('busy');
         }
         isHost = !!c.host;
+        inside = true;
+        // Moved here from another device: that one leaves within about 10 seconds. Enter after it, so the
+        // teacher never sees the same student twice.
+        if (c.moved) {
+          say('Closing the class on your other device…');
+          return setTimeout(function () { enter(c); }, 13000);
+        }
+        enter(c);
+      })
+      .catch(function () { say('Connection problem.', 'Try again', function () { location.replace(here); }); });
+    }
+
+    // Whoever starts the class (teacher or admin) is its host. The host's page makes staff who come later co-host by
+    // itself. Zoom allows co-hosts only on a paid account with "Co-host" on; on a free one nothing is tried.
+    var asked = {}, coOn = null;
+    function staffCheck(mine) {
+      try {
+        ZoomMtg.getAttendeeslist({ success: function (x) {
+          var all = (x && x.result && x.result.attendeesList) || [];
+          var me = all.filter(function (u) { return u.self; })[0];
+          if (!me) return;
+          // Only the real host's leaving means the class may be over.
+          isHost = !!me.isHost;
+          if (!isHost) return;
+          if (coOn === null) {
+            return ZoomMtg.getCurrentMeetingInfo({ success: function (i) { coOn = !!(i && i.result && i.result.isCOHostEnabled); }, error: function () {} });
+          }
+          if (!coOn) return;
+          all.forEach(function (u) {
+            var k = u.customerKey;
+            // Each mark counts once and for one person only, so a copied mark is worth nothing.
+            if (u.self || u.isHost || u.isCoHost || !k || k === mine || asked[k]) return;
+            if (all.filter(function (o) { return o.customerKey === k; }).length > 1) { asked[k] = 1; return; }
+            asked[k] = 1;
+            fetch('/api/live/' + id + '/attend', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'staffkey', key: k }) })
+              .then(function (r) { return r.json(); })
+              .then(function (r) { if (r && r.ok) ZoomMtg.makeCoHost({ userId: u.userId, success: function () {}, error: function (e) { console.error(e); } }); })
+              .catch(function () { delete asked[k]; });
+          });
+        }, error: function () {} });
+      } catch (e) {}
+    }
+
+    // The teacher's camera starts by itself, so students see the teacher (Zoom enables its button a few seconds
+    // after joining, and has no call for this). Once only: a camera the teacher turns off stays off.
+    function cameraOn() {
+      var tries = 0;
+      var t = setInterval(function () {
+        var b = document.querySelector('button[aria-label="start my video" i]');
+        if (++tries > 40 || document.querySelector('button[aria-label="stop my video" i]')) return clearInterval(t);
+        if (!b || b.disabled || b.getAttribute('aria-disabled') === 'true' || /disabled/.test(b.className)) return;
+        b.click();
+      }, 1000);
+    }
+
+    function enter(c) {
         if (c.title) document.title = c.title;
         if (!c.host) document.body.classList.add('student');
         ZoomMtg.preLoadWasm();
         ZoomMtg.prepareWebSDK();
         ZoomMtg.i18n.load('en-US');
         ZoomMtg.init({
-          leaveUrl: '/zoom/left.html?a=' + id,
+          leaveUrl: leftUrl,
           patchJsMedia: true,
           disableCORP: !window.crossOriginIsolated,
+          // Zoom's own "preview" page asked everyone to press Join a second time, and teachers entered with
+          // the camera off because it starts off there. Without it the class opens directly.
+          disablePreview: true,
           disableInvite: true,
           disableRecord: !c.host,
           // Students: chat stays (to host / co-host only, set in the Zoom account), no screen share, no Q&A.
@@ -143,8 +268,10 @@
               userName: c.userName,
               userEmail: c.userEmail,
               zak: c.zak || undefined,
+              customerKey: c.customerKey || undefined,
               success: function () {
                 tell('joined');
+                if (c.host) { cameraOn(); setInterval(function () { staffCheck(c.customerKey); }, 8000); }
                 wm.textContent = c.userEmail;
                 wm.style.display = 'block';
                 var move = function () {
@@ -154,25 +281,35 @@
                 move();
                 setInterval(move, 8000);
                 if (c.track) {
-                  attend('join').then(function (r) {
-                    if (!r || !r.ok) return;
-                    att = r.att;
-                    timer = setInterval(function () { attend('ping'); }, 30000);
+                  beat();
+                  timer = setInterval(beat, 10000);
+                }
+                awake();
+                document.addEventListener('visibilitychange', function () { awake(); if (timer && document.visibilityState === 'visible') beat(); });
+                // The phone's Back button asks first instead of dropping the student out of the class.
+                if (course) {
+                  history.pushState({ lms: 1 }, '');
+                  window.addEventListener('popstate', function () {
+                    if (quitting) return;
+                    if (confirm('Leave the class?')) location.replace(course);
+                    else history.pushState({ lms: 1 }, '');
                   });
                 }
               },
               error: function (e) {
                 console.error(e);
-                say('Could not join: ' + ((e && (e.errorMessage || e.reason)) || 'unknown error') + '. If the teacher has not started yet, wait and reload.');
+                say('Could not join: ' + ((e && (e.errorMessage || e.reason)) || 'unknown error') + '. If the teacher has not started yet, wait a little.', 'Try again', function () { location.replace(here); });
               }
             });
           },
-          error: function (e) { console.error(e); say('Zoom could not start in this browser.'); }
+          error: function (e) { console.error(e); say('Zoom could not start in this browser.', 'Try again', function () { location.replace(here); }); }
         });
-      })
-      .catch(function () { say('Connection problem. Reload the page.'); });
+    }
 
-    window.addEventListener('pagehide', leave);
+    if (chan) chan.onmessage = function (e) { if (e.data === 'take') quit('tab'); };
+    onlyTab(start);
+
+    window.addEventListener('pagehide', function () { leave(); free(); });
   })();
   </script>
 </body>

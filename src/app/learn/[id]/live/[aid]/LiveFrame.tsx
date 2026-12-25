@@ -19,6 +19,7 @@ function deviceId() {
 }
 
 /**
+ * Staff only (students: StudentLive.tsx).
  * The Zoom client runs in its own frame (/zoom/meeting.html): it needs React 18 and its own page styles,
  * so it is kept apart from the site. The frame tells us when the student leaves.
  */

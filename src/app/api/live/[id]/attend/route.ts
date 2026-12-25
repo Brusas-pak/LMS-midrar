@@ -6,10 +6,11 @@ import { openableActivity } from '@/lib/access';
 import { queryOne } from '@/lib/db';
 import { canJoin, classStatus, getLiveClass, markHost } from '@/lib/live';
 import { cleanDevice, keepDevice, releaseDevice } from '@/lib/liveDevice';
+import { isStaffKey } from '@/lib/zoom';
 
 /**
  * Live attendance from our own page (works on a free Zoom account; Zoom's own report comes later).
- * { op: 'join' } → a new row, returns its id.  { op: 'ping' | 'leave', att } every 30 s and on leaving.
+ * { op: 'join' } → a new row, returns its id.  { op: 'ping' | 'leave', att } every 10 s and on leaving.
  * Each ping adds the real time since the last one, at most 45 seconds, so a closed tab stops counting.
  */
 export async function POST(request: Request, ctx: RouteContext<'/api/live/[id]/attend'>) {
@@ -20,13 +21,15 @@ export async function POST(request: Request, ctx: RouteContext<'/api/live/[id]/a
     if (!v.ok) return tooMany(v.retryAfter);
   }
   const id = Number((await ctx.params).id);
-  let body: { op?: unknown; att?: unknown; device?: unknown };
+  let body: { op?: unknown; att?: unknown; device?: unknown; key?: unknown };
   try {
     body = JSON.parse(await request.text());
   } catch {
     return Response.json({ ok: false }, { status: 400 });
   }
   if (user.role !== 'student') {
+    // The host's page asks whether a person who just joined is really staff, before making them co-host.
+    if (body.op === 'staffkey') return Response.json({ ok: Boolean(await openableActivity(user, id)) && isStaffKey(id, body.key) });
     // The teacher left the class from the portal: it no longer shows as live (unless Zoom says so).
     if (body.op === 'hostleave' && (await openableActivity(user, id))) await markHost(id, false);
     return Response.json({ ok: true });
@@ -63,5 +66,6 @@ export async function POST(request: Request, ctx: RouteContext<'/api/live/[id]/a
       RETURNING 1`,
     [att, user.id, id, body.op === 'leave']
   );
-  return Response.json({ ok: Boolean(row) });
+  // gone: that row was closed (e.g. the phone slept); the page starts a new one.
+  return Response.json({ ok: Boolean(row), gone: !row });
 }

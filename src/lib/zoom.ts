@@ -160,6 +160,20 @@ export async function hostZak(account: ZoomAccount = null) {
 
 const b64url = (v: string | Buffer) => Buffer.from(v).toString('base64url');
 
+/**
+ * A one-time mark that a person in the meeting is staff (Zoom shows it to the host's page as customerKey, max 36
+ * letters). The host's page checks it with us before making anyone co-host, so a student cannot claim to be staff.
+ */
+const staffMac = (activityId: number, nonce: string) => crypto.createHmac('sha256', env('ZOOM_SDK_CLIENT_SECRET')).update(`staff:${activityId}:${nonce}`).digest('hex').slice(0, 22);
+export function staffKey(activityId: number) {
+  const nonce = crypto.randomBytes(6).toString('hex');
+  return `s${nonce}${staffMac(activityId, nonce)}`;
+}
+export function isStaffKey(activityId: number, key: unknown) {
+  if (typeof key !== 'string' || !/^s[0-9a-f]{34}$/.test(key) || !env('ZOOM_SDK_CLIENT_SECRET')) return false;
+  return crypto.timingSafeEqual(Buffer.from(staffMac(activityId, key.slice(1, 13))), Buffer.from(key.slice(13)));
+}
+
 /** Meeting SDK join signature (HS256 JWT). role 0 = participant. Valid two hours. */
 export function sdkSignature(meetingNumber: string, role: 0 | 1 = 0) {
   const iat = Math.floor(Date.now() / 1000) - 30;

@@ -92,7 +92,7 @@ Then run `npm install`.
    - Profile photo for everyone (`src/components/PhotoPicker.tsx`): cut to a 320 px JPEG in the browser (drops GPS/EXIF), `/api/avatar`. Students can see their own and staff photos, never other students'. Logout sits in the avatar menu (staff too: `StaffAccountMenu`).
 10. **QR attendance** (`/admin/attendance`, `src/app/actions/qrAttendance.ts`): admin or trainer picks a batch and scans the student card (Profile page; QR plus the printed code) with the camera (jsQR) or types the code. Once a day per student per batch; wrong batch and fake codes are refused. Table `qr_attendance`.
 11. **Zoom, more** (`src/lib/zoom.ts`, `src/app/actions/zoomAdmin.ts`, `/admin/settings`):
-    - Classes open in the Zoom Workplace app first (`/api/live/[id]/app`), with "Join in the browser" as the fallback.
+    - Staff classes open in the Zoom Workplace app first (`/api/live/[id]/app`), with "Join in the browser" as the fallback. Students: see 60.
     - Extra Zoom accounts in System settings: keys checked with Zoom, secret stored encrypted with `DATA_KEY` (`src/lib/secretBox.ts`), never shown again. The class form lets you pick the account.
     - "Record in Zoom cloud" per class (needs a paid Zoom plan); with "Add recordings by themselves" on, finished recordings are added to the section as links. The setting is per site (demo and real site each have their own).
     - Deleting a live class archives it and deletes the meeting in Zoom. The S2S app "LMS Server" now has the scope `meeting:delete:meeting:admin` (added 2026-12-19) and already had `cloud_recording:read:list_recording_files:admin`.
@@ -256,6 +256,14 @@ Then run `npm install`.
 ### 59. App notifications while the app is open; test button (2026-12-24)
 - Android does not show an FCM notification while the app is in front: app 1.1.1 (versionCode 3) sets `plugins.PushNotifications.presentationOptions` so it shows then too. Demo DB showed the token saved and FCM accepting the welcome push, so the server side works.
 - App Profile menu: "Send a test notification" (`testAppPush`, own devices only, rate limited).
+
+60. **2026-12-25.** Live classes, checked with a real throwaway Zoom meeting (teacher, admin and student in separate Chromes with fake cameras).
+- Students join only inside the LMS, in the same tab or app screen (`StudentLive.tsx` -> `/zoom/meeting.html?a=..&b=<batch>`). `/api/live/[id]/app` (Zoom Workplace) is staff only now: a Zoom app cannot be closed from here, so one student could sit in a class twice. `LiveFrame.tsx` is for staff.
+- One place per student: another device is refused, or takes over ("Use this device"; the page there waits 13 s so the old one has left). The page pings every 10 s, retries a failed first attendance row, and frees the class on closing. Two tabs of one browser: a browser lock (`navigator.locks`), "Use this tab" moves it. Not started yet = waits and tries again by itself; Back asks before leaving; `left.html` leads back to the course.
+- Zoom's preview page is off (`disablePreview`): it asked for a second Join, and teachers entered with the camera off there, which is why students did not see the teacher. The teacher's camera now starts by itself once.
+- Host: whoever starts first stays host; staff who come later join beside them and get Zoom's "Reclaim Host". Automatic co-host is written (`staffCheck` in meeting.html; one-time signed marks `staffKey`/`isStaffKey` in `lib/zoom.ts`, checked by the server so a student cannot claim it), but Zoom allows co-hosts only on a paid account with "Co-host" on; today's account is Basic (`isCOHostEnabled` false), so the co-host step itself is not tested. It runs from the host's LMS page, not from Zoom Workplace.
+- A Basic account runs one meeting at a time, and a meeting left without "End" can stay open for 10+ minutes and block the next one: press End > End meeting for all.
+- Phone notifications for every dashboard reminder (`sendDashboardReminders` in `lib/pushReminders.ts`): class notices (new, moved, cancelled, recorded only, note), live now, exam coming, viva now / missed, flashcards (once a day from 4 pm), access ended, course finishing. Each once (`push_sent`), quiet from 10 pm to 8 am except new notices, live classes, exams opening and a viva; more than 3 at once = two and a summary.
 
 ## Next steps (in order)
 

@@ -5,6 +5,7 @@ import type { CurrentUser } from '@/lib/auth';
 import { openableActivity } from '@/lib/access';
 import { canJoin, classStatus, formatClassTime, getLiveClass, opensAt } from '@/lib/live';
 import { LiveFrame } from './LiveFrame';
+import { StudentLive } from './StudentLive';
 
 /** One live class, for the student page and the staff page (each passes its own way back). */
 export async function LiveView({ user, batchId, activityId, backHref, backLabel }: { user: CurrentUser; batchId: string; activityId: number; backHref: string; backLabel: string }) {
@@ -32,8 +33,10 @@ export async function LiveView({ user, batchId, activityId, backHref, backLabel 
           <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">Waiting for the teacher to start</span>
         )}
       </p>
-      {joinable ? (
-        <LiveFrame activityId={Number(item.id)} backHref={backHref} mustWait={user.role === 'student' && state !== 'live'} />
+      {joinable && user.role === 'student' ? (
+        <StudentLive activityId={Number(item.id)} batchId={batchId} mustWait={state !== 'live'} />
+      ) : joinable ? (
+        <LiveFrame activityId={Number(item.id)} backHref={backHref} mustWait={false} />
       ) : (
         <div className="card p-6 text-sm text-muted">
           {state === 'upcoming'

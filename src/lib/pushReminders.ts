@@ -1,10 +1,13 @@
 import 'server-only';
 import { query } from '@/lib/db';
-import { OPEN_ROW } from '@/lib/access';
-import { formatClassTime } from '@/lib/live';
-import { notifyOnce, pushConfigured } from '@/lib/push';
+import { myBatches, OPEN_ROW } from '@/lib/access';
+import { cardsToReview } from '@/lib/flashcards';
+import { classStatus, formatClassTime } from '@/lib/live';
+import { KIND_LABEL, type NoticeKind } from '@/lib/noticeText';
+import { anyPush, notify, notifyOnce, type PushMessage } from '@/lib/push';
+import { examsToTake, lorNotes, pkTime } from '@/lib/studentNotes';
 
-const g = globalThis as unknown as { __pushRemindAt?: number };
+const g = globalThis as unknown as { __pushRemindAt?: number; __pushNotesAt?: number };
 
 /** Who may open this batch now and would get the reminder (students only). */
 const STUDENTS_OF = `SELECT e.user_id FROM enrollments e JOIN batches b ON b.id = e.batch_id
@@ -14,11 +17,13 @@ const STUDENTS_OF = `SELECT e.user_id FROM enrollments e JOIN batches b ON b.id 
 /**
  * Timed phone reminders, each sent once per student (push_sent):
  * - a live class starts within 15 minutes;
- * - an exam has just opened (in the last 30 minutes, and still open).
+ * - the teacher has started the class (live now);
+ * - an exam has just opened (in the last 30 minutes, and still open);
+ * - every other reminder on the student's dashboard (sendDashboardReminders below).
  * Called every minute by the background tick (demo: the cron tick; company server: its own loop).
  */
 export async function sendDueReminders() {
-  if (!pushConfigured()) return;
+  if (!anyPush()) return;
   const now = Date.now();
   if (g.__pushRemindAt && now - g.__pushRemindAt < 50_000) return;
   g.__pushRemindAt = now;
@@ -38,6 +43,20 @@ export async function sendDueReminders() {
         url: `/learn/${c.batch_id}/live/${c.activity_id}`,
       });
     }
+    // Live now: only classes not announced yet, so Zoom is asked about a class only until it starts.
+    const waiting = await query<{ activity_id: string; title: string; batch_id: string; start_at: Date; duration_min: number; zoom_meeting_id: string; zoom_account_id: string | null }>(
+      `SELECT l.activity_id, a.title, s.batch_id, l.start_at, l.duration_min, l.zoom_meeting_id, l.zoom_account_id FROM live_classes l
+         JOIN activities a ON a.id = l.activity_id AND a.visible AND NOT a.archived
+         JOIN sections x ON x.id = a.section_id AND NOT x.archived JOIN subjects s ON s.id = x.subject_id AND NOT s.archived
+        WHERE now() BETWEEN l.start_at - make_interval(mins => l.lead_min) AND l.start_at + interval '45 minutes'
+          AND NOT EXISTS (SELECT 1 FROM push_sent p WHERE p.key = 'live-' || l.activity_id)
+        LIMIT 20`
+    );
+    for (const c of waiting) {
+      if ((await classStatus(c.start_at, c.duration_min, c.zoom_meeting_id, c.zoom_account_id === null ? null : Number(c.zoom_account_id))) !== 'live') continue;
+      const ids = (await query<{ user_id: string }>(STUDENTS_OF, [c.batch_id])).map((r) => Number(r.user_id));
+      await notifyOnce(ids, `live-${c.activity_id}`, { title: 'Your class is live now', body: `${c.title}. Tap to join.`, url: `/learn/${c.batch_id}/live/${c.activity_id}` });
+    }
     const exams = await query<{ activity_id: string; title: string; batch_id: string; closes_at: Date }>(
       `SELECT t.activity_id, a.title, s.batch_id, t.closes_at FROM exams t
          JOIN activities a ON a.id = t.activity_id AND a.visible AND NOT a.archived
@@ -55,5 +74,110 @@ export async function sendDueReminders() {
     }
   } catch (e) {
     console.error('sendDueReminders', e);
+  }
+  await sendDashboardReminders();
+}
+
+/** Pakistan hour (0-23) and date now. */
+const pkNow = () => {
+  const d = new Date(Date.now() + 5 * 3600_000);
+  return { hour: d.getUTCHours(), date: d.toISOString().slice(0, 10) };
+};
+
+type Due = PushMessage & { key: string };
+
+/**
+ * What this student's dashboard shows and no action has pushed already. Results, certificates, marked
+ * answers and LoR decisions are pushed the moment they happen, so they are not repeated here.
+ */
+async function dueFor(userId: number, hour: number, date: string): Promise<Due[]> {
+  const all = await myBatches(userId);
+  const open = all.filter((b) => b.enrollment === 'open' && b.status !== 'coming_soon').map((b) => Number(b.id));
+  const day = hour >= 8 && hour < 22;
+  const due: Due[] = [];
+  // Class notices (new, time changed, cancelled, recorded only, a note): on their own day, as on the dashboard.
+  // At once when just written; one kept for a later day goes out at 8 in the morning, not at midnight.
+  const notices = open.length
+    ? await query<{ id: string; body: string; kind: NoticeKind; course: string; batch_id: string }>(
+        `SELECT n.id, n.body, n.kind, n.batch_id, c.title AS course
+           FROM notices n JOIN batches b ON b.id = n.batch_id JOIN courses c ON c.id = b.course_id
+          WHERE n.batch_id = ANY($1::bigint[]) AND NOT n.archived AND n.until > now()
+            AND (COALESCE(n.at, n.created_at) AT TIME ZONE 'Asia/Karachi')::date = (now() AT TIME ZONE 'Asia/Karachi')::date
+            AND ($2 OR n.created_at > now() - interval '20 minutes')
+          ORDER BY n.created_at LIMIT 10`,
+        [open, day]
+      )
+    : [];
+  for (const n of notices) due.push({ key: `notice-${n.id}`, title: `${KIND_LABEL[n.kind]} · ${n.course}`, body: n.body, url: '/dashboard?view=reminders' });
+  const lor = await lorNotes(userId);
+  for (const n of lor.notes) {
+    if (n.title === 'Your LoR viva is now' || (day && n.title === 'Missed your LoR viva?')) {
+      due.push({ key: `${n.key}-${n.title === 'Your LoR viva is now' ? 'now' : 'missed'}-${date}`, title: n.title, body: n.text, url: '/dashboard/lor' });
+    }
+  }
+  if (!day) return due;
+  for (const e of await examsToTake(userId, open)) {
+    if (!e.open) due.push({ key: `examsoon-${e.id}`, title: `Exam opens ${pkTime(e.opensAt)}`, body: `${e.title} · ${e.subject}`, url: `/learn/${e.batchId}/exam/${e.id}` });
+  }
+  // Flashcards: once a day, in the afternoon.
+  if (hour >= 16) {
+    const decks = await cardsToReview(userId, open);
+    const count = decks.reduce((n, d) => n + Number(d.count), 0);
+    if (count) due.push({ key: `cards-${date}`, title: `${count} flashcard${count === 1 ? '' : 's'} to review`, body: decks.map((d) => d.subject).join(', '), url: '/dashboard?view=reminders' });
+  }
+  for (const b of all) {
+    if (b.enrollment === 'expired' && b.ask !== 'pending') {
+      due.push({ key: `ended-${b.id}`, title: 'Course access ended', body: `${b.course} · ${b.title}. You can ask for more time.`, url: '/dashboard#expired' });
+    } else if (b.enrollment === 'open' && b.end_date && b.end_date >= date && b.end_date <= new Date(Date.now() + 5 * 3600_000 + 14 * 86400_000).toISOString().slice(0, 10) && !lor.batches.includes(Number(b.id))) {
+      due.push({ key: `finish-${b.id}`, title: 'Your course is finishing', body: `Need a Letter of Recommendation for ${b.course}? Ask for it in the app.`, url: `/dashboard/lor?batch=${b.id}` });
+    }
+  }
+  return due;
+}
+
+/**
+ * Sends each student's dashboard reminders to their phone, each once. Only students with a device that has
+ * notifications on; every 2 minutes; at most about 8 seconds a round (the rest next round).
+ */
+async function sendDashboardReminders() {
+  const started = Date.now();
+  if (g.__pushNotesAt && started - g.__pushNotesAt < 110_000) return;
+  g.__pushNotesAt = started;
+  try {
+    const { hour, date } = pkNow();
+    const users = (
+      await query<{ user_id: string }>(
+        `SELECT p.user_id FROM push_subscriptions p JOIN users u ON u.id = p.user_id AND u.role = 'student' AND u.active
+          WHERE NOT p.disabled AND p.device_id <> '' GROUP BY p.user_id ORDER BY random() LIMIT 2000`
+      )
+    ).map((r) => Number(r.user_id));
+    for (let i = 0; i < users.length && Date.now() - started < 8000; i += 5) {
+      await Promise.all(
+        users.slice(i, i + 5).map(async (id) => {
+          try {
+            const due = await dueFor(id, hour, date);
+            if (!due.length) return;
+            const fresh = new Set(
+              (
+                await query<{ key: string }>(
+                  'INSERT INTO push_sent (user_id, key) SELECT $1, k FROM unnest($2::text[]) AS k ON CONFLICT DO NOTHING RETURNING key',
+                  [id, due.map((d) => d.key)]
+                )
+              ).map((r) => r.key)
+            );
+            const send = due.filter((d) => fresh.has(d.key));
+            // Many at once (a new phone): the first two, then one line for the rest, not a flood.
+            const each = send.length > 3 ? send.slice(0, 2) : send;
+            for (const d of each) await notify([id], { ...d, tag: d.key });
+            const more = send.length - each.length;
+            if (more > 0) await notify([id], { title: `${more} more reminders`, body: 'Open the app to see them all.', url: '/dashboard?view=reminders', tag: 'more' });
+          } catch (e) {
+            console.error('dashboard reminders', e);
+          }
+        })
+      );
+    }
+  } catch (e) {
+    console.error('sendDashboardReminders', e);
   }
 }
