@@ -31,8 +31,9 @@ export async function POST(request: Request, ctx: RouteContext<'/api/live/[id]/a
   if (user.role !== 'student') {
     // The host's page asks whether a person who just joined is really staff, before making them co-host.
     if (body.op === 'staffkey') return Response.json({ ok: Boolean(await openableActivity(user, id)) && isStaffKey(id, body.key) });
-    // The teacher left the class from the portal: it no longer shows as live (unless Zoom says so).
-    if (body.op === 'hostleave' && (await openableActivity(user, id))) await markHost(id, false);
+    // A host is inside the meeting in the portal (on entering, then every 25 seconds), or has left it: then the class
+    // no longer shows as live, unless Zoom says it is still on.
+    if ((body.op === 'host' || body.op === 'hostleave') && (await openableActivity(user, id))?.kind === 'live') await markHost(id, body.op === 'host');
     return Response.json({ ok: true });
   }
   const device = cleanDevice(body.device);

@@ -141,6 +141,9 @@
         else if (att && r.gone) att = null;
       }).catch(function () {}).then(function () { beating = false; });
     }
+    // The host is inside: students see LIVE NOW only while this keeps coming (or Zoom says the class is on).
+    var hostTimer = null;
+    function hostIn() { if (!quitting) attend('host').catch(function () {}); }
     // Keep the phone's screen on during the class (where the browser can).
     function awake() {
       try { if (navigator.wakeLock && document.visibilityState === 'visible') navigator.wakeLock.request('screen').catch(function () {}); } catch (e) {}
@@ -167,7 +170,7 @@
       if (timer) clearInterval(timer);
       timer = null;
       if (inside && !isHost) attend('leave', true);
-      if (isHost) attend('hostleave', true);
+      if (hostTimer) { clearInterval(hostTimer); hostTimer = null; attend('hostleave', true); }
       att = null;
     }
     if (!id) return say('Class not found.');
@@ -285,7 +288,7 @@
               customerKey: c.customerKey || undefined,
               success: function () {
                 tell('joined');
-                if (c.host) { cameraOn(); setInterval(function () { staffCheck(c.customerKey); }, 8000); }
+                if (c.host) { cameraOn(); setInterval(function () { staffCheck(c.customerKey); }, 8000); hostIn(); hostTimer = setInterval(hostIn, 25000); }
                 wm.textContent = c.userEmail;
                 wm.style.display = 'block';
                 var move = function () {

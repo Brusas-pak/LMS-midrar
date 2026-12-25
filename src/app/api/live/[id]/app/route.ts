@@ -1,7 +1,7 @@
 import { getCurrentUser } from '@/lib/auth';
 import { hit, tooMany } from '@/lib/rateLimit';
 import { openableActivity } from '@/lib/access';
-import { getLiveClass, markHost } from '@/lib/live';
+import { getLiveClass } from '@/lib/live';
 import { getMeeting, isMissingMeeting } from '@/lib/zoom';
 
 /**
@@ -25,7 +25,6 @@ export async function POST(request: Request, ctx: RouteContext<'/api/live/[id]/a
   // Zoom's own start link (fresh each time); Zoom opens it in the app as host.
   try {
     const m = await getMeeting(live.zoom_meeting_id, live.zoom_account);
-    await markHost(id, true);
     return Response.json({ ok: true, url: m.start_url }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (e) {
     console.error(e);

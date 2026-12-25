@@ -24,12 +24,12 @@ function time12(hhmm: string) {
 }
 /** Every 5 minutes of the day, shown in 12-hour time. */
 const TIMES = Array.from({ length: 288 }, (_, i) => `${String(Math.floor(i / 12)).padStart(2, '0')}:${String((i % 12) * 5).padStart(2, '0')}`);
-/** The Zoom link opens 15 minutes before the class time. */
-function zoomOpens(when: string) {
+/** When the Zoom link (and Join for students) opens: `lead` minutes before the class time. */
+function zoomOpens(when: string, lead: number) {
   const [d, t] = when.split('T');
   if (!d || !t) return '';
   const [h, m] = t.split(':').map(Number);
-  const mins = (h * 60 + m - 15 + 1440) % 1440;
+  const mins = (h * 60 + m - lead + 1440) % 1440;
   return time12(`${Math.floor(mins / 60)}:${mins % 60}`);
 }
 function dayLabel(d: string) {
@@ -140,7 +140,7 @@ export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: 
         rs?.map((r) =>
           r.key !== key
             ? r
-            : { ...r, batchId, subjectId: null, existingId: null, existingLabel: '', action: r.action === 'update' ? 'create' : r.action === 'cancel' ? 'notice' : r.action }
+            : { ...r, batchId, subjectId: null, existingId: null, existingLabel: '', lead: undefined, action: r.action === 'update' ? 'create' : r.action === 'cancel' ? 'notice' : r.action }
         ) ?? rs
       );
       if (batchId && !subjects[String(batchId)]) {
@@ -262,7 +262,13 @@ export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: 
                           <p className="text-xs text-muted">
                             {dayLabel(d)} · {time12(t)} · {r.minutes} min{r.action === 'create' ? ` · ${accLabel}` : ''}
                           </p>
-                          {t && <p className="mt-0.5 text-xs text-muted">Zoom link opens at {zoomOpens(r.when)} (15 minutes before the class).</p>}
+                          {t && (
+                            <p className="mt-0.5 text-xs text-muted">
+                              {r.lead
+                                ? `Zoom link and Join open at ${zoomOpens(r.when, r.lead)} (${r.lead} minutes before${r.lead === 30 ? ", as the batch's first class" : ''}).`
+                                : "Zoom link and Join open 15 minutes before (30 for a batch's first class)."}
+                            </p>
+                          )}
                         </div>
                         <div className="flex flex-wrap gap-2">
                           {r.action === 'create' && chip('zoom', Video, 'Change Zoom account')}
@@ -301,7 +307,7 @@ export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: 
                             <label className="flex items-center gap-1">
                               <input type="number" className={`${input} w-20`} min={15} max={600} value={r.minutes} disabled={locked} onChange={(e) => set(r.key, { minutes: Number(e.target.value) })} aria-label="Minutes" /> min
                             </label>
-                            <span className="text-muted">Class time, Pakistan. Zoom opens 15 minutes before by itself.</span>
+                            <span className="text-muted">Class time, Pakistan. The Zoom link opens before it by itself.</span>
                           </div>
                         )}
                         {part === 'name' && (

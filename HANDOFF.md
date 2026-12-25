@@ -293,7 +293,9 @@ Then run `npm install`.
 
 67. **2026-12-25.** No leftover name in Zoom after a refresh: the class page tells Zoom it leaves when it closes (`leaveOnPageUnload`, moved from beforeunload to pagehide in `public/zoom/meeting.html`); "Open in Zoom Workplace" first closes the class in this browser (`leaveInBrowser`); the "new version" bar never shows during a class.
 
-68. **2026-12-25.** Join opens 15 minutes before every class (the 30 minutes for a batch's first class is gone, replaces item 26a). Class reminders on the phone: when the teacher has already started, only "live now" is sent; "starting soon" never follows it, and a student who has joined gets neither.
+68. **2026-12-25.** Join opens exactly when the class's Zoom link starts: 15 minutes before, 30 for a batch's first class (item 26a stands). Daily schedule shows that time for each class. Class reminders on the phone: when the teacher has already started, only "live now" is sent; "starting soon" never follows it, and a student who has joined gets neither.
+
+69. **2026-12-25.** LIVE NOW no longer sticks. Pressing "Open in Zoom Workplace" (or only opening the portal join page) used to mark the class live until its end. Now Zoom's own status decides, plus a host who is inside the meeting in the portal: `meeting.html` sends `{op:"host"}` on entering and every 25 s (`live_classes.host_seen_at`, counts 90 s). If Zoom does not answer, its last answer is kept up to 5 minutes.
 
 ## Next steps (in order)
 

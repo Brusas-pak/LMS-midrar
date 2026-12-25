@@ -34,6 +34,7 @@ export type PlanRow = {
   notify: boolean; // tell the batch's students with a short reminder
   notice: string; // the admin's own words for that reminder ('' = the short automatic text)
   note: string; // why this row looks like this
+  lead?: number; // for show: how many minutes before the class the Zoom link (and Join) opens
 };
 
 export type Preview =
@@ -245,6 +246,28 @@ async function orders(text: string): Promise<PlanRow[] | null> {
   return [...out.values()];
 }
 
+/** Fills in when each class's link opens: its own lead, or for a new class 15 minutes, 30 when it is the batch's first (as createLive does). */
+async function withLeads(rows: PlanRow[]): Promise<PlanRow[]> {
+  const live = rows.filter((r) => r.action === 'create' || r.action === 'update');
+  if (!live.length) return rows;
+  const [own, old] = await Promise.all([
+    query<{ activity_id: string; lead_min: number }>('SELECT activity_id, lead_min FROM live_classes WHERE activity_id = ANY($1::bigint[])', [live.flatMap((r) => (r.existingId ? [r.existingId] : []))]),
+    query<{ batch_id: string }>(
+      `SELECT DISTINCT s.batch_id FROM live_classes l JOIN activities a ON a.id = l.activity_id AND NOT a.archived
+         JOIN sections x ON x.id = a.section_id JOIN subjects s ON s.id = x.subject_id WHERE s.batch_id = ANY($1::bigint[])`,
+      [live.flatMap((r) => (r.batchId ? [r.batchId] : []))]
+    ),
+  ]);
+  const started = new Set(old.map((r) => Number(r.batch_id)));
+  return rows.map((r) => {
+    if (r.action === 'update') return { ...r, lead: Number(own.find((o) => Number(o.activity_id) === r.existingId)?.lead_min ?? 15) };
+    if (r.action !== 'create' || !r.batchId) return { ...r, lead: undefined };
+    const first = !started.has(r.batchId);
+    if (r.on) started.add(r.batchId);
+    return { ...r, lead: first ? 30 : 15 };
+  });
+}
+
 /** The pickers (batches, their subjects, Zoom accounts) for rows made earlier, e.g. a WhatsApp proposal opened for changes. */
 export async function pickersFor(rows: PlanRow[]): Promise<Preview> {
   const batches = await allBatches();
@@ -255,7 +278,7 @@ export async function pickersFor(rows: PlanRow[]): Promise<Preview> {
   ]);
   return {
     ok: true,
-    rows,
+    rows: await withLeads(rows),
     batches: batches.map((b) => ({ id: Number(b.id), label: b.label })),
     subjects,
     accounts: accounts.map((a) => ({ id: Number(a.id), label: a.label })),
@@ -364,7 +387,7 @@ export async function buildPlan(text: string, typed = false): Promise<Preview> {
   const accounts = await query<{ id: string; label: string }>('SELECT id, label FROM zoom_accounts WHERE active ORDER BY id');
   return {
     ok: true,
-    rows,
+    rows: await withLeads(rows),
     batches: batches.map((b) => ({ id: Number(b.id), label: b.label })),
     // Orders can name a class of a batch the text itself was not matched to.
     subjects: { ...subjects, ...(await subjectsOfBatches(rows.flatMap((r) => (r.batchId && !subjects[String(r.batchId)] ? [r.batchId] : [])))) },

@@ -1,7 +1,7 @@
 import { getCurrentUser } from '@/lib/auth';
 import { hit, tooMany } from '@/lib/rateLimit';
 import { openableActivity } from '@/lib/access';
-import { classStatus, getLiveClass, markHost } from '@/lib/live';
+import { classStatus, formatClassTime, getLiveClass, opensAt } from '@/lib/live';
 import { claimDevice, cleanDevice } from '@/lib/liveDevice';
 import { hostZak, sdkSignature, staffKey, zoomConfigured } from '@/lib/zoom';
 
@@ -25,7 +25,7 @@ export async function POST(request: Request, ctx: RouteContext<'/api/live/[id]/j
   if (user.role === 'student' && state !== 'live') {
     const error =
       state === 'waiting' ? 'The teacher has not started the class yet.'
-      : state === 'upcoming' ? 'The class has not opened yet. Join opens when its Zoom link starts (15 minutes before the class).'
+      : state === 'upcoming' ? `The class has not opened yet. Join opens at ${formatClassTime(opensAt(live.start_at, live.lead_min))}.`
       : 'This class has ended.';
     return Response.json({ ok: false, error, status: state }, { status: 403 });
   }
@@ -53,7 +53,6 @@ export async function POST(request: Request, ctx: RouteContext<'/api/live/[id]/j
         { status: 502 }
       );
     }
-    await markHost(id, true);
   }
 
   return Response.json(

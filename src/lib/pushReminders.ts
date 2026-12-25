@@ -22,7 +22,7 @@ const toldLive = (activityId: string) => usersOf("SELECT user_id FROM push_sent 
 
 /**
  * Timed phone reminders, each sent once per student (push_sent):
- * - a live class starts within 15 minutes;
+ * - a class's join has just opened (its Zoom link's own start, 15 or 30 minutes before);
  * - the teacher has started the class (live now);
  * - an exam has just opened (in the last 30 minutes, and still open);
  * - every other reminder on the student's dashboard (sendDashboardReminders below).
@@ -57,7 +57,7 @@ export async function sendDueReminders() {
       `SELECT l.activity_id, a.title, s.batch_id, l.start_at FROM live_classes l
          JOIN activities a ON a.id = l.activity_id AND a.visible AND NOT a.archived
          JOIN sections x ON x.id = a.section_id JOIN subjects s ON s.id = x.subject_id
-        WHERE l.start_at BETWEEN now() - interval '5 minutes' AND now() + interval '15 minutes'
+        WHERE l.start_at BETWEEN now() - interval '5 minutes' AND now() + make_interval(mins => l.lead_min)
         LIMIT 50`
     );
     for (const c of classes) {

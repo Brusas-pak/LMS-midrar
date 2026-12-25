@@ -33,20 +33,29 @@ export function forgetStatus(meetingId: string) {
   statusCache.delete(meetingId);
 }
 
-/** Staff opened the class as host from the portal (or the Zoom app via our start link). */
+/** A host inside the meeting in the portal reports every 25 seconds (a page in the background about once a minute). */
+const HOST_SEEN = `interval '90 seconds'`;
+
+/**
+ * on: a host's page says "I am inside the meeting" (on entering, then every 25 seconds). off: that page left.
+ * Opening a start link does not count: the person may never start the class in the Zoom app.
+ */
 export async function markHost(activityId: number, on: boolean) {
-  const r = await queryOne<{ zoom_meeting_id: string }>(
+  const r = await queryOne<{ zoom_meeting_id: string; fresh: boolean }>(
     on
-      ? 'UPDATE live_classes SET host_started_at = now(), host_left_at = NULL WHERE activity_id = $1 RETURNING zoom_meeting_id'
-      : 'UPDATE live_classes SET host_left_at = now() WHERE activity_id = $1 AND host_started_at IS NOT NULL RETURNING zoom_meeting_id',
+      ? `UPDATE live_classes
+            SET host_started_at = CASE WHEN host_left_at IS NULL AND host_seen_at > now() - ${HOST_SEEN} THEN COALESCE(host_started_at, now()) ELSE now() END,
+                host_seen_at = now(), host_left_at = NULL
+          WHERE activity_id = $1 RETURNING zoom_meeting_id, host_started_at = now() AS fresh`
+      : 'UPDATE live_classes SET host_left_at = now() WHERE activity_id = $1 AND host_started_at IS NOT NULL RETURNING zoom_meeting_id, true AS fresh',
     [activityId]
   );
-  if (r) forgetStatus(r.zoom_meeting_id);
+  if (r?.fresh) forgetStatus(r.zoom_meeting_id);
 }
 
 /**
- * Has the teacher started? Zoom's meeting status can lag behind, so our own signal counts too: the
- * teacher started from the portal and has not left from it (until 30 minutes after the planned end).
+ * Is the class really on? Zoom's meeting status decides. It can lag a little, so a host who is inside the
+ * meeting in the portal right now counts too (seen in the last 90 seconds and not left).
  * Cached 20 s per meeting.
  */
 async function zoomStarted(meetingId: string, account: number | null): Promise<boolean> {
@@ -54,9 +63,7 @@ async function zoomStarted(meetingId: string, account: number | null): Promise<b
   if (hit && Date.now() - hit.at < 20_000) return hit.started;
   let started = false;
   const ours = await query<{ on: boolean }>(
-    `SELECT (host_started_at > now() - interval '6 hours'
-             AND (host_left_at IS NULL OR host_left_at < host_started_at)
-             AND now() < start_at + (duration_min + 30) * interval '1 minute') AS on
+    `SELECT COALESCE(host_seen_at > now() - ${HOST_SEEN} AND (host_left_at IS NULL OR host_left_at < host_seen_at), false) AS on
        FROM live_classes WHERE zoom_meeting_id = $1`,
     [meetingId]
   );
@@ -68,6 +75,8 @@ async function zoomStarted(meetingId: string, account: number | null): Promise<b
     // Hand it back to React and do not cache "not started" from a cancelled call.
     if ((e as { digest?: string })?.digest === 'HANGING_PROMISE_REJECTION') throw e;
     console.error(e);
+    // Zoom did not answer: keep its last answer for a few minutes instead of closing a running class.
+    if (hit && Date.now() - hit.at < 5 * 60_000) return hit.started;
   }
   statusCache.set(meetingId, { started, at: Date.now() });
   return started;

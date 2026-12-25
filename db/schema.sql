@@ -602,6 +602,8 @@ ALTER TABLE live_classes ADD COLUMN IF NOT EXISTS auto_add_recording boolean NOT
 -- from the portal, cleared when they leave from the portal.
 ALTER TABLE live_classes ADD COLUMN IF NOT EXISTS host_started_at timestamptz;
 ALTER TABLE live_classes ADD COLUMN IF NOT EXISTS host_left_at timestamptz;
+-- Last sign of life from a host who is inside the meeting in the portal (every 25 seconds).
+ALTER TABLE live_classes ADD COLUMN IF NOT EXISTS host_seen_at timestamptz;
 
 -- One device per student per live class. via 'page' stays held while the page pings (75 s);
 -- via 'app' (Zoom app, cannot be watched) is held for 4 hours. Switching device is limited.
@@ -889,8 +891,8 @@ $$;
 CREATE OR REPLACE TRIGGER security_log_chain BEFORE INSERT ON security_log FOR EACH ROW EXECUTE FUNCTION security_log_chain();
 CREATE OR REPLACE TRIGGER security_log_no_change BEFORE UPDATE OR DELETE ON security_log FOR EACH ROW EXECUTE FUNCTION forbid_change();
 
--- Minutes before the class time that the Zoom meeting starts and students may join: 15 for
--- every class (30 for a batch's first class was dropped on 2026-12-25). The class keeps its own time (start_at) everywhere else.
+-- Minutes before the class time that the Zoom meeting starts and students may join: 15, or 30 for the
+-- first class of a new batch. The class keeps its own time (start_at) everywhere else.
 ALTER TABLE live_classes ADD COLUMN IF NOT EXISTS lead_min integer NOT NULL DEFAULT 15;
 
 -- A student cannot change or reset their own password: they ask, an admin approves, then the reset link is
