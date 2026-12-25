@@ -21,7 +21,8 @@ export async function saveHomeItem(kind: HomeKind, item: HomeItem): Promise<Acti
   const sort = Math.round(Number(item?.sort ?? 0));
 
   if (title.length < 1 || title.length > spec.title.max) return { ok: false, error: `${spec.title.label}: 1 to ${spec.title.max} characters.` };
-  if (spec.body && (body.length < spec.body.min || body.length > spec.body.max)) return { ok: false, error: `${spec.body.label}: ${spec.body.min} to ${spec.body.max} characters.` };
+  const hasVideo = kind === 'review' && Boolean(await queryOne('SELECT 1 FROM home_content WHERE id = $1 AND video_key IS NOT NULL', [Math.trunc(Number(item?.id)) || 0]));
+  if (spec.body && ((body.length < spec.body.min && !hasVideo) || body.length > spec.body.max)) return { ok: false, error: `${spec.body.label}: ${spec.body.min} to ${spec.body.max} characters.` };
   if (kind === 'video') {
     const id = youtubeId(extra);
     if (!id) return { ok: false, error: 'Paste a YouTube link or video id.' };
@@ -29,7 +30,7 @@ export async function saveHomeItem(kind: HomeKind, item: HomeItem): Promise<Acti
   } else if (kind === 'review') {
     if (extra.length > 80) return { ok: false, error: 'Course: at most 80 characters.' };
   } else extra = '';
-  if (!Number.isInteger(rating) || rating < 1 || rating > 5) return { ok: false, error: 'Stars: 1 to 5.' };
+  if (!Number.isInteger(rating) || rating < (kind === 'review' ? 0 : 1) || rating > 5) return { ok: false, error: 'Stars: up to 5.' };
   if (!Number.isFinite(sort) || Math.abs(sort) > 10000) return { ok: false, error: 'Order: a number up to 10000.' };
   const visible = item?.visible !== false;
   const values = [kind, title, spec.body ? body : '', extra, rating, sort, visible];

@@ -89,6 +89,8 @@ export function PublicFooter() {
             <Link href="/#courses" className="block hover:text-white">Courses</Link>
             <Link href="/#teachers" className="block hover:text-white">Instructors</Link>
             <Link href="/counseling" className="block hover:text-white">Counseling</Link>
+            <Link href="/#welfare" className="block hover:text-white">Welfare</Link>
+            <Link href="/blog" className="block hover:text-white">Blogs</Link>
             <Link href="/faqs" className="block hover:text-white">FAQs</Link>
             <Link href="/#verify" className="block hover:text-white">Verify a number</Link>
             <Link href="/verify" className="block hover:text-white">Check a certificate</Link>

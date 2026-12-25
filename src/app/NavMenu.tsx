@@ -9,7 +9,6 @@ export type NavProgramme = { id: number; title: string; courses: { id: number; t
 
 const ABOUT = [
   ['About Al Midrar', 'https://almidrar.com/about-al-midrar-institute/'],
-  ['Blogs', 'https://almidrar.com/blog/'],
   ['almidrar.com', 'https://almidrar.com/'],
 ] as const;
 
@@ -41,6 +40,7 @@ export function NavMenu({ programmes }: { programmes: NavProgramme[] }) {
         <Link href="/counseling" className={item}>Counseling</Link>
         <Link href="/#join" className={item}>How to join</Link>
         <Drop label="About">
+          <Link href="/blog" className="block rounded-lg px-3 py-2 font-medium hover:bg-paper hover:text-brand">Blogs</Link>
           {ABOUT.map(([t, u]) => (
             <a key={u} href={u} target="_blank" rel="noopener noreferrer" className="block rounded-lg px-3 py-2 font-medium hover:bg-paper hover:text-brand">
               {t}
@@ -71,6 +71,7 @@ export function NavMenu({ programmes }: { programmes: NavProgramme[] }) {
               <Link href="/#welfare" className="block rounded-lg px-3 py-2.5 hover:bg-paper">Welfare</Link>
               <Link href="/counseling" className="block rounded-lg px-3 py-2.5 hover:bg-paper">Counseling</Link>
               <Link href="/#join" className="block rounded-lg px-3 py-2.5 hover:bg-paper">How to join</Link>
+              <Link href="/blog" className="block rounded-lg px-3 py-2.5 hover:bg-paper">Blogs</Link>
               {ABOUT.map(([t, u]) => (
                 <a key={u} href={u} target="_blank" rel="noopener noreferrer" className="block rounded-lg px-3 py-2.5 hover:bg-paper">{t}</a>
               ))}

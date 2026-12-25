@@ -83,12 +83,14 @@ function Row({ kind, item, onSaved, onGone }: { kind: HomeKind; item: HomeItem; 
         {kind === 'review' && (
           <span className="flex items-center gap-1" role="radiogroup" aria-label="Stars">
             {[1, 2, 3, 4, 5].map((n) => (
-              <button key={n} type="button" role="radio" aria-checked={v.rating === n} aria-label={`${n} stars`} onClick={() => set({ rating: n })}>
+              <button key={n} type="button" role="radio" aria-checked={v.rating === n} aria-label={`${n} stars`} onClick={() => set({ rating: v.rating === n ? 0 : n })}>
                 <Star size={18} className={n <= v.rating ? 'fill-brand text-brand' : 'text-line'} />
               </button>
             ))}
+            <span className="ml-1 text-xs text-muted">{v.rating ? 'Tap the last star again for none' : 'No stars shown'}</span>
           </span>
         )}
+        {v.video && <span className="rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-semibold text-brand-dark">Has a video</span>}
         <label className="flex items-center gap-2">
           Order
           <input className="input w-20" inputMode="numeric" value={String(v.sort)} onChange={(e) => set({ sort: Number(e.target.value.replace(/[^\d-]/g, '') || 0) })} />

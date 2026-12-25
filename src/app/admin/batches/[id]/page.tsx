@@ -278,6 +278,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
               </aside>
               <aside className="card h-fit p-4">
                 <h2 className="mb-3 text-sm font-bold tracking-tight">Teachers</h2>
+                <p className="mb-2 text-xs text-muted">They can open this batch, and only they show on its page on the website.</p>
                 <Trainers
                   batchId={id}
                   all={trainers.map((t) => ({ id: Number(t.id), name: t.name }))}

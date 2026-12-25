@@ -299,6 +299,11 @@ Then run `npm install`.
 
 70. **2026-12-25.** Website > Instructors: a red Delete button (was a small Archive icon) and a "Deleted instructors" list with Restore. The row is kept (`archived`; the database refuses real deletes); the trainer login is separate and not touched.
 
+71. **2026-12-25.** Course page: "Meet your instructors" lists only the teachers ticked for that batch (Course Management > batch > Edit > Teachers). `instructors.user_id` links a public profile to its trainer login (Website > Instructors > Trainer login, one profile per login); a ticked trainer without a profile shows by name under "Teachers". Nothing is ticked automatically, because a teacher of a batch also gets access to it.
+72. **2026-12-25.** Home page: "Our instructors" moves by itself (`LoopSlider`: arrows, pause, stops on hover, touch, focus and reduced motion). A dark "Find your next course" slider (`CourseSlider`) sits on the home page and as "More courses" under every course, one card per course with length, sessions, fee and teachers.
+73. **2026-12-25.** Brought from almidrar.com: 87 blogs (`blog_posts`, `/blog`, `/blog/[slug]`, Website > Blogs), 20 written and 15 video student voices (`home_content` kind review, with `video_key`), 9 welfare projects (each links to its page on the foundation's site), course fees, lengths and cards (only where a batch had them empty). The two welfare rows with placeholder text were hidden, not deleted.
+    Safety: blog text is stored as plain text with a few marks and drawn by `BlogBody`, never as HTML; `/api/blog` serves only pictures that belong to a visible post and `/api/voice` only visible voices; hidden, deleted and future posts answer as not found; all changes are admin only and in the audit log; visitors see short names only. When the site becomes indexable, decide the canonical address of the blogs, since almidrar.com has the same text.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

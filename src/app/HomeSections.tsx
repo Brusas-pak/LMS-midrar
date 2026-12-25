@@ -393,11 +393,12 @@ export function TestimonialSlider({ children, every = 5000 }: { children: React.
       onFocusCapture={() => setHold(true)}
       onBlurCapture={() => setHold(false)}
     >
-      <ul ref={track} onScroll={measure} className="flex snap-x snap-mandatory gap-5 overflow-x-auto scroll-smooth pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <ul ref={track} onScroll={measure} className="flex snap-x snap-mandatory items-stretch gap-5 overflow-x-auto scroll-smooth pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {children}
       </ul>
-      {pages > 1 && (
-        <div className="mt-6 flex justify-center gap-2.5">
+      {pages > 10 && <p className="mt-5 text-center text-sm font-bold text-white">{page + 1} / {pages}</p>}
+      {pages > 1 && pages <= 10 && (
+        <div className="mt-6 flex flex-wrap justify-center gap-2.5">
           {Array.from({ length: pages }, (_, i) => (
             <button
               key={i}
@@ -411,5 +412,33 @@ export function TestimonialSlider({ children, every = 5000 }: { children: React.
         </div>
       )}
     </div>
+  );
+}
+
+/** A student's short upright video. Nothing is downloaded but its picture until it is tapped. */
+export function VoiceVideo({ id, course, poster }: { id: number; course: string; poster: boolean }) {
+  const [on, setOn] = useState(false);
+  const label = course ? `Student of ${course}` : 'Student';
+  return (
+    <figure className="w-[min(13rem,60vw)] shrink-0 snap-start">
+      <div className="relative aspect-[9/16] overflow-hidden rounded-2xl bg-night shadow-xl shadow-black/15">
+        {on ? (
+          <video src={`/api/voice/${id}`} poster={poster ? `/api/voice/${id}?poster=1` : undefined} controls autoPlay playsInline aria-label={`${label}: video feedback`} className="absolute inset-0 h-full w-full object-contain" />
+        ) : (
+          <button type="button" onClick={() => setOn(true)} aria-label={`Play video feedback. ${label}`} className="group absolute inset-0">
+            {poster && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={`/api/voice/${id}?poster=1`} alt="" loading="lazy" className="h-full w-full object-cover" />
+            )}
+            <span className="absolute inset-0 grid place-items-center bg-black/20">
+              <span className="grid h-14 w-14 place-items-center rounded-full bg-white text-night shadow-lg transition group-hover:bg-brand">
+                <svg viewBox="0 0 24 24" className="ml-1 h-6 w-6 fill-current" aria-hidden><path d="M7 4v16l13-8z" /></svg>
+              </span>
+            </span>
+          </button>
+        )}
+      </div>
+      {course && <figcaption className="mt-2 truncate text-sm font-semibold">{course}</figcaption>}
+    </figure>
   );
 }

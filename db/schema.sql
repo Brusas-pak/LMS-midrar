@@ -1100,6 +1100,41 @@ CREATE TABLE IF NOT EXISTS file_views (
 CREATE INDEX IF NOT EXISTS file_views_activity_idx ON file_views(activity_id);
 CREATE OR REPLACE TRIGGER file_views_no_delete BEFORE DELETE ON file_views FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 
+-- Which trainer login an instructor's profile belongs to: a batch's page shows the profiles of the teachers ticked in that batch.
+ALTER TABLE instructors ADD COLUMN IF NOT EXISTS user_id bigint REFERENCES users(id);
+CREATE INDEX IF NOT EXISTS instructors_user_idx ON instructors(user_id) WHERE user_id IS NOT NULL;
+
+-- Voices of our learners (home_content, kind 'review'): an optional video with its picture, and 0 stars = no stars given.
+ALTER TABLE home_content ADD COLUMN IF NOT EXISTS video_key text;
+ALTER TABLE home_content ADD COLUMN IF NOT EXISTS image_key text;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'home_content_stars' AND conrelid = 'home_content'::regclass) THEN
+    ALTER TABLE home_content DROP CONSTRAINT IF EXISTS home_content_rating_check;
+    ALTER TABLE home_content ADD CONSTRAINT home_content_stars CHECK (rating BETWEEN 0 AND 5);
+  END IF;
+END $$;
+
+-- Blogs. The text is kept in simple marks (## heading, - list, **bold**), never as HTML. Deleted = archived; rows are kept.
+CREATE TABLE IF NOT EXISTS blog_posts (
+  id           bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  slug         text        NOT NULL UNIQUE CHECK (slug ~ '^[a-z0-9-]{1,160}$'),
+  title        text        NOT NULL,
+  category     text        NOT NULL DEFAULT '',
+  author       text        NOT NULL DEFAULT '',
+  excerpt      text        NOT NULL DEFAULT '',
+  body         text        NOT NULL,
+  image_key    text,
+  published_at timestamptz NOT NULL DEFAULT now(),
+  visible      boolean     NOT NULL DEFAULT true,
+  archived     boolean     NOT NULL DEFAULT false,
+  created_by   bigint      REFERENCES users(id),
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  updated_at   timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS blog_posts_public_idx ON blog_posts(published_at DESC, id DESC) WHERE visible AND NOT archived;
+CREATE OR REPLACE TRIGGER blog_posts_no_delete BEFORE DELETE ON blog_posts FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+
 -- ── Organizations (ready for more than one institute) ──────────────────────
 -- Every row belongs to an institute. Today there is one: Al Midrar (id 1), and every row, old and new, is
 -- Al Midrar's by default. Nothing reads org_id yet; when a second institute joins, queries and access rules

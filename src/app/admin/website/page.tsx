@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { CircleHelp, ShieldCheck, Clapperboard, ExternalLink, GraduationCap, HandHeart, HeartHandshake, Images, Megaphone, MessageSquareQuote } from 'lucide-react';
+import { BookOpenText, CircleHelp, ShieldCheck, Clapperboard, ExternalLink, GraduationCap, HandHeart, HeartHandshake, Images, Megaphone, MessageSquareQuote } from 'lucide-react';
 import { query } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { HomeEditor, type Banner } from '../homepage/HomeEditor';
@@ -11,6 +11,8 @@ import { CounselingRequests, type CounselingRow } from './CounselingRequests';
 import type { CounselingStatus } from '@/lib/counseling';
 import { OfficialNumbers, type ReportRow } from './OfficialNumbers';
 import { HomeItems } from './HomeItems';
+import { Blogs, type BlogRow } from './Blogs';
+import { blogDay } from '@/lib/blog';
 import { ReviewModeration, type ModRow } from './ReviewModeration';
 import type { HomeItem, HomeKind } from '@/lib/homeContent';
 
@@ -22,8 +24,9 @@ const TABS = [
   { id: 'reviews', label: 'Reviews', icon: MessageSquareQuote, note: 'Students write reviews from their own account, with stars and an optional short video. Approve the ones to show on the home page.' },
   { id: 'videos', label: 'Videos', icon: Clapperboard, note: 'YouTube videos on the home page. Paste a link; it plays on the page without leaving the site.' },
   { id: 'faqs', label: 'Questions', icon: CircleHelp, note: 'Frequently asked questions. The first six show on the home page, all of them on the FAQs page.' },
+  { id: 'blogs', label: 'Blogs', icon: BookOpenText, note: 'The blog pages of the website. The newest three also show on the home page.' },
   { id: 'verify', label: 'Official numbers', icon: ShieldCheck, note: 'Visitors check here whether a WhatsApp number or caller is really Al Midrar. Switch a number off when it is no longer used.' },
-  { id: 'instructors', label: 'Instructors', icon: GraduationCap, note: 'Shown on the home page and on the page of each course they teach. Tick “counsellor” to offer them on the counseling page.' },
+  { id: 'instructors', label: 'Instructors', icon: GraduationCap, note: 'Shown on the home page. A course page shows only the teachers ticked in that batch (Course Management, open the batch, Teachers). Tick “counsellor” to offer them on the counseling page.' },
   { id: 'welfare', label: 'Welfare initiatives', icon: HeartHandshake, note: 'Shown on the home page and to students on their My Courses page.' },
   { id: 'counseling', label: 'Counseling', icon: HandHeart, note: 'Appointment requests from the counseling page. Only admins see these; reply on WhatsApp and mark each one.' },
 ] as const;
@@ -56,7 +59,15 @@ async function Body({ searchParams }: { searchParams: PageProps<'/admin/website'
       {tab === 'banners' && <Banners />}
       {tab === 'courses' && <Courses />}
       {tab === 'welfare' && <Welfare canEdit={user.role === 'admin'} />}
-      {tab === 'reviews' && <ReviewsTab />}
+      {tab === 'reviews' && (
+        <>
+          <ReviewsTab />
+          <h2 className="mt-10 text-lg font-bold tracking-tight">Voices of our learners</h2>
+          <p className="mb-4 mt-1 text-sm text-muted">Feedback the office adds itself. The website shows only the first name and one letter. For a heading, write it first and leave an empty line.</p>
+          <ItemsTab kind="review" />
+        </>
+      )}
+      {tab === 'blogs' && <BlogsTab />}
       {tab === 'videos' && <ItemsTab kind="video" />}
       {tab === 'faqs' && <ItemsTab kind="faq" />}
       {tab === 'verify' && <VerifyTab />}
@@ -83,9 +94,28 @@ async function ReviewsTab() {
   );
 }
 
+async function BlogsTab() {
+  const [rows, gone, now] = await Promise.all([
+    query<{ id: string; slug: string; title: string; category: string; published_at: Date | string; visible: boolean; waiting: boolean }>(
+      'SELECT id, slug, title, category, published_at, visible, (published_at > now()) AS waiting FROM blog_posts WHERE NOT archived ORDER BY published_at DESC, id DESC LIMIT 1000'
+    ),
+    query<{ id: string; title: string }>('SELECT id, title FROM blog_posts WHERE archived ORDER BY updated_at DESC LIMIT 200'),
+    query<{ today: string }>("SELECT to_char(now() AT TIME ZONE 'Asia/Karachi', 'YYYY-MM-DD') AS today"),
+  ]);
+  const list: BlogRow[] = rows.map((r) => ({ id: Number(r.id), slug: r.slug, title: r.title, category: r.category, date: blogDay(r.published_at), visible: r.visible, waiting: r.waiting }));
+  return (
+    <Blogs
+      rows={list}
+      deleted={gone.map((r) => ({ id: Number(r.id), title: r.title }))}
+      categories={[...new Set(list.map((r) => r.category).filter(Boolean))].sort()}
+      today={now[0].today}
+    />
+  );
+}
+
 async function ItemsTab({ kind }: { kind: HomeKind }) {
-  const rows = await query<{ id: string; title: string; body: string; extra: string; rating: number; sort: number; visible: boolean }>(
-    'SELECT id, title, body, extra, rating, sort, visible FROM home_content WHERE kind = $1 AND NOT archived ORDER BY sort, id',
+  const rows = await query<{ id: string; title: string; body: string; extra: string; rating: number; sort: number; visible: boolean; video: boolean }>(
+    'SELECT id, title, body, extra, rating, sort, visible, (video_key IS NOT NULL) AS video FROM home_content WHERE kind = $1 AND NOT archived ORDER BY sort, id',
     [kind]
   );
   return <HomeItems kind={kind} initial={rows.map<HomeItem>((r) => ({ ...r, id: Number(r.id), rating: Number(r.rating), sort: Number(r.sort) }))} />;
@@ -130,9 +160,9 @@ async function Welfare({ canEdit }: { canEdit: boolean }) {
 }
 
 async function InstructorsTab() {
-  const [rows, links, courses, gone] = await Promise.all([
-    query<{ id: string; name: string; title: string; qualifications: string; bio: string; image_key: string | null; counsellor: boolean; visible: boolean }>(
-      'SELECT id, name, title, qualifications, bio, image_key, counsellor, visible FROM instructors WHERE NOT archived ORDER BY sort, id'
+  const [rows, links, courses, gone, trainers] = await Promise.all([
+    query<{ id: string; name: string; title: string; qualifications: string; bio: string; image_key: string | null; counsellor: boolean; visible: boolean; user_id: string | null }>(
+      'SELECT id, name, title, qualifications, bio, image_key, counsellor, visible, user_id FROM instructors WHERE NOT archived ORDER BY sort, id'
     ),
     query<{ instructor_id: string; course_id: string }>('SELECT instructor_id, course_id FROM instructor_courses WHERE active'),
     query<{ id: string; title: string; grp: string }>(
@@ -140,14 +170,15 @@ async function InstructorsTab() {
         WHERE NOT c.archived AND NOT q.archived ORDER BY q.sort, q.id, c.sort, c.id`
     ),
     query<{ id: string; name: string; title: string }>('SELECT id, name, title FROM instructors WHERE archived ORDER BY name, id'),
+    query<{ id: string; name: string }>("SELECT id, name FROM users WHERE role = 'trainer' AND active ORDER BY name"),
   ]);
   const list: InstructorRow[] = rows.map((r) => ({
     id: Number(r.id), name: r.name, title: r.title, qualifications: r.qualifications, bio: r.bio, imageKey: r.image_key,
-    counsellor: r.counsellor, visible: r.visible,
+    counsellor: r.counsellor, visible: r.visible, userId: r.user_id ? Number(r.user_id) : null,
     courseIds: links.filter((l) => String(l.instructor_id) === String(r.id)).map((l) => Number(l.course_id)),
   }));
   const options: CourseOption[] = courses.map((c) => ({ id: Number(c.id), title: c.title, group: c.grp }));
-  return <Instructors rows={list} deleted={gone.map((r) => ({ ...r, id: Number(r.id) }))} courses={options} />;
+  return <Instructors rows={list} deleted={gone.map((r) => ({ ...r, id: Number(r.id) }))} courses={options} trainers={trainers.map((t) => ({ id: Number(t.id), name: t.name }))} />;
 }
 
 async function CounselingTab() {

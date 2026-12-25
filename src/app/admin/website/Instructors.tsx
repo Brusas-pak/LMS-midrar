@@ -10,9 +10,10 @@ import { IconBtn } from '@/components/tree';
 export type InstructorRow = InstructorInput & { id: number; visible: boolean };
 export type CourseOption = { id: number; title: string; group: string };
 
-const EMPTY: InstructorInput = { name: '', title: '', qualifications: '', bio: '', imageKey: null, counsellor: false, courseIds: [] };
+const EMPTY: InstructorInput = { name: '', title: '', qualifications: '', bio: '', imageKey: null, counsellor: false, courseIds: [], userId: null };
+export type TrainerOption = { id: number; name: string };
 
-export function Instructors({ rows, deleted, courses }: { rows: InstructorRow[]; deleted: { id: number; name: string; title: string }[]; courses: CourseOption[] }) {
+export function Instructors({ rows, deleted, courses, trainers }: { rows: InstructorRow[]; deleted: { id: number; name: string; title: string }[]; courses: CourseOption[]; trainers: TrainerOption[] }) {
   const [editing, setEditing] = useState<number | 'new' | null>(null);
   const [pending, start] = useTransition();
   const [error, setError] = useState('');
@@ -31,7 +32,7 @@ export function Instructors({ rows, deleted, courses }: { rows: InstructorRow[];
           <Plus size={16} /> Add instructor
         </button>
       )}
-      {editing === 'new' && <Editor initial={EMPTY} id={null} courses={courses} onDone={() => setEditing(null)} />}
+      {editing === 'new' && <Editor initial={EMPTY} id={null} courses={courses} trainers={trainers} onDone={() => setEditing(null)} />}
       {error && <p className="text-sm text-red-600">{error}</p>}
 
       {rows.length === 0 && editing !== 'new' && (
@@ -45,7 +46,7 @@ export function Instructors({ rows, deleted, courses }: { rows: InstructorRow[];
         {rows.map((t, i) =>
           editing === t.id ? (
             <li key={t.id} className="sm:col-span-2 lg:col-span-3">
-              <Editor initial={t} id={t.id} courses={courses} onDone={() => setEditing(null)} />
+              <Editor initial={t} id={t.id} courses={courses} trainers={trainers} onDone={() => setEditing(null)} />
             </li>
           ) : (
             <li key={t.id} className={`card p-4 ${t.visible ? '' : 'opacity-60'}`}>
@@ -62,6 +63,7 @@ export function Instructors({ rows, deleted, courses }: { rows: InstructorRow[];
               </p>
               <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-semibold">
                 {t.counsellor && <span className="rounded-full bg-brand-soft px-2 py-0.5 text-brand-dark">Counsellor</span>}
+                {!t.userId && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-700">No trainer login</span>}
                 {!t.visible && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-700">Hidden</span>}
               </div>
               <div className="mt-3 flex items-center gap-0.5">
@@ -126,7 +128,7 @@ function Photo({ imageKey, name }: { imageKey: string | null; name: string }) {
   );
 }
 
-function Editor({ initial, id, courses, onDone }: { initial: InstructorInput; id: number | null; courses: CourseOption[]; onDone: () => void }) {
+function Editor({ initial, id, courses, trainers, onDone }: { initial: InstructorInput; id: number | null; courses: CourseOption[]; trainers: TrainerOption[]; onDone: () => void }) {
   const [v, setV] = useState<InstructorInput>({ ...initial });
   const [find, setFind] = useState('');
   const [pending, start] = useTransition();
@@ -166,6 +168,14 @@ function Editor({ initial, id, courses, onDone }: { initial: InstructorInput; id
         <label className="flex items-center gap-2 text-sm font-medium">
           <input type="checkbox" className="h-4 w-4 accent-[#f48a33]" checked={v.counsellor} onChange={(e) => setV({ ...v, counsellor: e.target.checked })} />
           Also a counsellor (can be chosen on the counseling page)
+        </label>
+        <label className="block">
+          <span className="label">Trainer login</span>
+          <select className="input" value={v.userId ?? ''} onChange={(e) => setV({ ...v, userId: Number(e.target.value) || null })}>
+            <option value="">No login</option>
+            {trainers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </select>
+          <span className="mt-1 block text-xs text-muted">When this trainer is ticked under Teachers in a batch, this profile shows on that batch&rsquo;s page.</span>
         </label>
         <div>
           <span className="label">Teaches ({v.courseIds.length})</span>

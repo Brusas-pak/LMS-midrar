@@ -2,25 +2,39 @@ import Link from 'next/link';
 import { ArrowRight, BadgeCheck, ChevronDown, PlayCircle, Quote, Star } from 'lucide-react';
 import { query } from '@/lib/db';
 import { INSTITUTE } from '@/lib/institute';
-import { approvedReviews } from '@/lib/reviews';
-import { ReviewText, ReviewVideo, TestimonialSlider, VideoCard } from './HomeSections';
+import { approvedReviews, shortName } from '@/lib/reviews';
+import { latestPosts } from '@/lib/blog';
+import { Slider } from '@/components/Slider';
+import { BlogCards } from '@/components/BlogCards';
+import { ReviewText, ReviewVideo, TestimonialSlider, VideoCard, VoiceVideo } from './HomeSections';
 
-type Row = { id: string; kind: 'faq' | 'review' | 'video'; title: string; body: string; extra: string; rating: number };
+type Row = { id: string; kind: 'faq' | 'review' | 'video'; title: string; body: string; extra: string; rating: number; video: boolean; poster: boolean };
 
 async function load() {
   const rows = await query<Row>(
-    `SELECT id, kind, title, body, extra, rating FROM home_content WHERE visible AND NOT archived AND kind <> 'review' ORDER BY sort, id`
+    `SELECT id, kind, title, body, extra, rating, (video_key IS NOT NULL) AS video, (image_key IS NOT NULL) AS poster
+       FROM home_content WHERE visible AND NOT archived ORDER BY sort, id`
   );
   return {
     faqs: rows.filter((r) => r.kind === 'faq'),
     reviews: await approvedReviews(12),
+    // Voices the office added: written ones join the reviews, videos get their own row.
+    voices: rows.filter((r) => r.kind === 'review' && !r.video).slice(0, 30),
+    voiceVideos: rows.filter((r) => r.kind === 'review' && r.video).slice(0, 24),
+    posts: await latestPosts(3),
     videos: rows.filter((r) => r.kind === 'video' && /^[A-Za-z0-9_-]{11}$/.test(r.extra)),
   };
 }
 
+/** A voice may start with a short heading line, then an empty line, then the words. */
+function splitVoice(body: string) {
+  const i = body.indexOf('\n\n');
+  return i > 0 && i <= 80 ? { head: body.slice(0, i).trim(), text: body.slice(i + 2).trim() } : { head: '', text: body };
+}
+
 /** Videos, learner reviews and questions, as on almidrar.com. Each section hides itself while it is empty. */
 export async function HomeExtras() {
-  const { faqs, reviews, videos } = await load();
+  const { faqs, reviews, voices, voiceVideos, posts, videos } = await load();
   return (
     <>
       {videos.length > 0 && (
@@ -45,17 +59,17 @@ export async function HomeExtras() {
         </section>
       )}
 
-      {reviews.length > 0 && (
+      {reviews.length + voices.length + voiceVideos.length > 0 && (
         <section className="relative overflow-hidden bg-[linear-gradient(135deg,#f7a866_0%,#f08b3a_55%,#dc7426_100%)] pb-16 pt-24">
           <svg className="absolute inset-x-0 top-0 h-14 w-full text-paper" viewBox="0 0 1440 80" preserveAspectRatio="none" aria-hidden>
             <path fill="currentColor" d="M0 0h1440v34c-180 30-420 46-720 22S180 6 0 40z" />
           </svg>
           <div className="mx-auto max-w-7xl px-4 sm:px-6">
-            <p className="text-center text-xs font-bold uppercase tracking-[0.25em] text-white/80">Reviews</p>
-            <h2 className="text-center text-3xl font-extrabold tracking-tight text-white sm:text-4xl">Student testimonials</h2>
-            <div className="mt-10">
+            <p className="text-center text-xs font-bold uppercase tracking-[0.25em] text-white">Reviews</p>
+            <h2 className="text-center text-3xl font-extrabold tracking-tight text-white sm:text-4xl">Voices of our learners</h2>
+            {reviews.length + voices.length > 0 && <div className="mt-10">
               <TestimonialSlider>
-                {reviews.map((r) => (
+                {[...reviews.map((r) => (
                   <li key={r.id} className="relative flex w-full shrink-0 snap-start flex-col rounded-2xl bg-night p-6 text-white shadow-xl shadow-black/15 sm:w-[calc(50%-10px)] lg:w-[calc(33.333%-14px)]">
                     <Quote size={34} className="absolute right-5 top-5 text-brand/40" aria-hidden />
                     {r.hasVideo && <ReviewVideo id={r.id} name={r.name} />}
@@ -77,9 +91,53 @@ export async function HomeExtras() {
                       </span>
                     </div>
                   </li>
-                ))}
+                )), ...voices.map((v) => {
+                  const name = shortName(v.title);
+                  const { head, text } = splitVoice(v.body);
+                  return (
+                    <li key={`v${v.id}`} className="relative flex w-full shrink-0 snap-start flex-col rounded-2xl bg-night p-6 text-white shadow-xl shadow-black/15 sm:w-[calc(50%-10px)] lg:w-[calc(33.333%-14px)]">
+                      <Quote size={34} className="absolute right-5 top-5 text-brand/40" aria-hidden />
+                      {v.rating > 0 && (
+                        <span className="mb-3 flex gap-0.5" role="img" aria-label={`${v.rating} out of 5 stars`}>
+                          {[1, 2, 3, 4, 5].map((n) => <Star key={n} size={16} className={n <= v.rating ? 'fill-brand text-brand' : 'text-white/20'} aria-hidden />)}
+                        </span>
+                      )}
+                      {head && <p className="pr-10 font-bold tracking-tight">{head}</p>}
+                      <div className="mt-2 flex-1"><ReviewText text={text} dark /></div>
+                      <div className="mt-5 flex items-center gap-3 border-t border-white/10 pt-4">
+                        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand font-bold text-white">{name[0]?.toUpperCase()}</span>
+                        <span className="min-w-0">
+                          <span className="block truncate font-semibold">{name}</span>
+                          {v.extra && <span className="block truncate text-xs text-white/60">{v.extra}</span>}
+                        </span>
+                      </div>
+                    </li>
+                  );
+                })]}
               </TestimonialSlider>
+            </div>}
+            {voiceVideos.length > 0 && (
+              <div className="text-white [&_button]:text-ink">
+                <Slider title="Hear it from our students" auto={0}>
+                  {voiceVideos.map((v) => <VoiceVideo key={v.id} id={Number(v.id)} course={v.extra} poster={v.poster} />)}
+                </Slider>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {posts.length > 0 && (
+        <section id="blogs" className="border-b border-line bg-surface">
+          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+            <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <h2 className="text-3xl font-extrabold tracking-tight">From our blog</h2>
+                <p className="mt-1 text-muted">Islamic guidance, history and Arabic lessons to read at your own pace.</p>
+              </div>
+              <Link href="/blog" className="inline-flex min-h-11 items-center gap-1.5 font-bold text-brand-dark hover:underline">All blogs <ArrowRight size={16} /></Link>
             </div>
+            <BlogCards posts={posts} />
           </div>
         </section>
       )}

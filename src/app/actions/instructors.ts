@@ -17,6 +17,8 @@ export type InstructorInput = {
   imageKey: string | null;
   counsellor: boolean;
   courseIds: number[];
+  /** The trainer login this profile belongs to (null = none). */
+  userId: number | null;
 };
 
 const line = (v: unknown, max: number) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
@@ -45,19 +47,26 @@ export async function saveInstructor(id: number | null, input: InstructorInput):
     : [];
   if (real.length !== wanted.length) return { ok: false, error: 'Pick courses from the list.' };
 
+  const userId = Number(input.userId) || null;
+  if (userId) {
+    if (!(await queryOne("SELECT 1 FROM users WHERE id = $1 AND role = 'trainer'", [userId]))) return { ok: false, error: 'Pick a trainer login from the list.' };
+    const other = await queryOne<{ name: string }>('SELECT name FROM instructors WHERE user_id = $1 AND NOT archived AND id <> $2', [userId, id ?? 0]);
+    if (other) return { ok: false, error: `This trainer login already belongs to ${other.name}.` };
+  }
+
   let instructorId = id;
   if (id === null) {
     const row = await queryOne<{ id: string }>(
-      `INSERT INTO instructors (name, title, qualifications, bio, image_key, counsellor, created_by, sort)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, COALESCE((SELECT MAX(sort) + 1 FROM instructors), 0)) RETURNING id`,
-      [name, title, qualifications, bio, imageKey, counsellor, admin.id]
+      `INSERT INTO instructors (name, title, qualifications, bio, image_key, counsellor, created_by, user_id, sort)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, COALESCE((SELECT MAX(sort) + 1 FROM instructors), 0)) RETURNING id`,
+      [name, title, qualifications, bio, imageKey, counsellor, admin.id, userId]
     );
     instructorId = Number(row!.id);
   } else {
     const row = await queryOne(
-      `UPDATE instructors SET name = $2, title = $3, qualifications = $4, bio = $5, image_key = $6, counsellor = $7
+      `UPDATE instructors SET name = $2, title = $3, qualifications = $4, bio = $5, image_key = $6, counsellor = $7, user_id = $8
         WHERE id = $1 AND NOT archived RETURNING id`,
-      [id, name, title, qualifications, bio, imageKey, counsellor]
+      [id, name, title, qualifications, bio, imageKey, counsellor, userId]
     );
     if (!row) return { ok: false, error: 'Not found.' };
   }
@@ -68,7 +77,7 @@ export async function saveInstructor(id: number | null, input: InstructorInput):
        ON CONFLICT (instructor_id, course_id) DO UPDATE SET active = true`,
       [instructorId, real]
     );
-  await audit(admin.id, id === null ? 'create' : 'update', 'instructor', instructorId!, { name, courses: real });
+  await audit(admin.id, id === null ? 'create' : 'update', 'instructor', instructorId!, { name, courses: real, trainer: userId });
   refresh();
   return { ok: true, id: instructorId! };
 }

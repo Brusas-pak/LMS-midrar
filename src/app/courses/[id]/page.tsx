@@ -13,6 +13,7 @@ import { initialsOf } from '@/lib/initials';
 import { semesterIn } from '@/lib/scheduleParse';
 import { publicInstructors } from '@/lib/instructors';
 import { InstructorCard } from '@/components/InstructorCard';
+import { CourseSlider } from '@/components/CourseSlider';
 import { PublicFooter, PublicHeader } from '../../PublicFrame';
 
 export const metadata = { title: 'Course' };
@@ -110,9 +111,10 @@ async function Content({ params }: PageProps<'/courses/[id]'>) {
   );
   // Only a real programme (diploma in semesters) lists its other parts; groups like 'Individual Courses' never do.
   const demos = await publicDemos(id);
-  const instructors = await publicInstructors(Number(b.course_id));
+  const instructors = await publicInstructors(id); // this batch's teachers only, never the whole course's
   const teachers = await query<{ name: string }>(
-    `SELECT u.name FROM batch_trainers t JOIN users u ON u.id = t.user_id WHERE t.batch_id = $1 AND t.active AND u.active ORDER BY u.name`,
+    `SELECT u.name FROM batch_trainers t JOIN users u ON u.id = t.user_id WHERE t.batch_id = $1 AND t.active AND u.active
+        AND NOT EXISTS (SELECT 1 FROM instructors i WHERE i.user_id = u.id AND i.visible AND NOT i.archived) ORDER BY u.name`,
     [id]
   );
   const ov: Overview = b.overview && typeof b.overview === 'object' ? b.overview : {};
@@ -143,6 +145,7 @@ async function Content({ params }: PageProps<'/courses/[id]'>) {
   ].filter(Boolean) as [typeof Clock, string, string][];
 
   return (
+    <>
     <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
       <Link href="/#courses" className="mb-5 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> All courses
@@ -252,7 +255,7 @@ async function Content({ params }: PageProps<'/courses/[id]'>) {
             </section>
           )}
 
-          {instructors.length > 0 ? (
+          {instructors.length > 0 && (
             <section className="mt-8">
               <h2 className="mb-3 text-xl font-bold tracking-tight">Meet your instructors</h2>
               <ul className="grid gap-4 sm:grid-cols-2">
@@ -263,9 +266,10 @@ async function Content({ params }: PageProps<'/courses/[id]'>) {
                 ))}
               </ul>
             </section>
-          ) : teachers.length > 0 && (
+          )}
+          {teachers.length > 0 && (
             <section className="mt-8">
-              <h2 className="mb-3 text-xl font-bold tracking-tight">Teachers</h2>
+              <h2 className="mb-3 text-xl font-bold tracking-tight">{instructors.length > 0 ? 'Also teaching' : 'Teachers'}</h2>
               <ul className="flex flex-wrap gap-3">
                 {teachers.map((t) => (
                   <li key={t.name} className="card flex items-center gap-3 py-2 pl-2 pr-4">
@@ -305,6 +309,10 @@ async function Content({ params }: PageProps<'/courses/[id]'>) {
         </aside>
       </div>
     </main>
+    <Suspense fallback={null}>
+      <CourseSlider title="More courses" note="Other courses you can join at Al Midrar." skip={b.course} />
+    </Suspense>
+    </>
   );
 }
 

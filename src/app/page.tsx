@@ -11,6 +11,8 @@ import { HomeCourses, type PublicBatch } from './HomeCourses';
 import { initialsOf } from '@/lib/initials';
 import { publicInstructors } from '@/lib/instructors';
 import { InstructorCard } from '@/components/InstructorCard';
+import { LoopSlider } from '@/components/LoopSlider';
+import { CourseSlider } from '@/components/CourseSlider';
 import { WorldReach } from '@/components/WorldReach';
 import { HomeBanners } from './HomeBanners';
 import { HeroPromo } from './HeroPromo';
@@ -118,6 +120,13 @@ export default function Home() {
         <Suspense fallback={null}>
           <Welfare />
         </Suspense>
+
+        {/* One card per course with its price, always moving */}
+        <div className="mt-16">
+          <Suspense fallback={<div className="h-[36rem] bg-night" />}>
+            <CourseSlider title="Find your next course" note="Every course with its length, teachers and fee." />
+          </Suspense>
+        </div>
 
         {/* How to join */}
         <section id="join" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16 sm:px-6">
@@ -318,13 +327,12 @@ async function Teachers() {
         <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
           <h2 className="text-3xl font-bold tracking-tight text-white">Our instructors</h2>
           <p className="mb-8 mt-1 text-white/80">Qualified scholars who teach every class themselves.</p>
-          <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {profiles.map((t) => (
-              <li key={t.id}>
-                <InstructorCard t={t} />
-              </li>
-            ))}
-          </ul>
+          <LoopSlider
+            label="Our instructors"
+            itemClassName="w-[82%] sm:w-[calc(50%-10px)] lg:w-[calc(33.333%-14px)]"
+            items={profiles.map((t) => <InstructorCard key={t.id} t={t} />)}
+            copies={profiles.map((t) => <InstructorCard key={t.id} t={t} />)}
+          />
         </div>
       </section>
     );
