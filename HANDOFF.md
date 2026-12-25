@@ -304,6 +304,8 @@ Then run `npm install`.
 73. **2026-12-25.** Brought from almidrar.com: 87 blogs (`blog_posts`, `/blog`, `/blog/[slug]`, Website > Blogs), 20 written and 15 video student voices (`home_content` kind review, with `video_key`), 9 welfare projects (each links to its page on the foundation's site), course fees, lengths and cards (only where a batch had them empty). The two welfare rows with placeholder text were hidden, not deleted.
     Safety: blog text is stored as plain text with a few marks and drawn by `BlogBody`, never as HTML; `/api/blog` serves only pictures that belong to a visible post and `/api/voice` only visible voices; hidden, deleted and future posts answer as not found; all changes are admin only and in the audit log; visitors see short names only. When the site becomes indexable, decide the canonical address of the blogs, since almidrar.com has the same text.
 
+74. **2026-12-25.** My courses: a batch card without recordings no longer leaves an empty gap beside a card with a progress bar; its cover picture takes the spare height (`batch-cover-grow`).
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

@@ -234,6 +234,7 @@ html[data-app] body { -webkit-tap-highlight-color: transparent; overscroll-behav
 /* App: My courses as a neat two-column grid of compact cards (like a phone app), not one card under another. */
 html[data-app] .batch-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
 html[data-app] .batch-cover { height: 6rem; }
+html[data-app] .batch-cover-grow { height: auto; min-height: 6rem; }
 html[data-app] .batch-body { padding: 0.75rem; }
 html[data-app] .batch-body h2 { font-size: 0.875rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 html[data-app] .batch-body > .mt-4 { margin-top: 0.625rem; }

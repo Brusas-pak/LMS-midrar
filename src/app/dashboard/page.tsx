@@ -29,6 +29,9 @@ function BatchCard({ b, progress, index }: { b: MyBatch; progress?: Progress; in
   // 'private' here only means the batch ended and this student was given more time (myBatches).
   const open = b.enrollment === 'open' && b.status !== 'coming_soon';
   const pct = progress && progress.total ? Math.round((progress.done / progress.total) * 100) : 0;
+  const bar = open && !!progress && progress.total > 0;
+  // Cards in a row are equally tall. Without a progress bar the picture takes the spare height, so no empty gap is left.
+  const grow = !bar && b.enrollment !== 'expired';
   const body = (
     <div
       className={`batch-card card rise group flex h-full flex-col overflow-hidden transition duration-300 ${
@@ -36,16 +39,16 @@ function BatchCard({ b, progress, index }: { b: MyBatch; progress?: Progress; in
       }`}
       style={{ animationDelay: `${120 + index * 70}ms` }}
     >
-      <div className="batch-cover relative h-36 overflow-hidden">
-        <BatchCover id={b.id} title={b.course} coverKey={b.cover_key} className="h-full w-full transition duration-500 group-hover:scale-105" />
+      <div className={`batch-cover relative overflow-hidden ${grow ? 'batch-cover-grow min-h-36 flex-1' : 'h-36 shrink-0'}`}>
+        <BatchCover id={b.id} title={b.course} coverKey={b.cover_key} className="absolute inset-0 h-full w-full transition duration-500 group-hover:scale-105" />
         {b.status === 'coming_soon' && (
           <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-semibold text-blue-700">Coming soon</span>
         )}
       </div>
-      <div className="batch-body flex flex-1 flex-col p-4">
+      <div className={`batch-body flex flex-col p-4 ${grow ? '' : 'flex-1'}`}>
         <p className="line-clamp-1 text-xs font-semibold text-muted">{b.course}</p>
         <h2 className="mt-0.5 font-bold leading-snug tracking-tight">{b.title}</h2>
-        {open && progress && progress.total > 0 && (
+        {bar && (
           <div className="mt-4">
             <div className="mb-1 flex justify-between text-xs text-muted">
               <span>Recordings watched</span>
