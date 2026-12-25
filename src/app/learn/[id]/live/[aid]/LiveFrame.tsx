@@ -21,20 +21,32 @@ export function LiveFrame({ activityId, backHref, info }: { activityId: number; 
   const openApp = async () => {
     setMsg('');
     setBusy(true);
+    // Its own tab, made right on the click (later a browser would block it), so the portal page stays as it is.
+    const tab = window.open('', '_blank');
+    if (!tab) {
+      setBusy(false);
+      return setMsg('Your browser blocked the new tab. Allow pop-ups for this site, then press the button again.');
+    }
+    tab.document.title = 'Opening Zoom…';
+    tab.document.body.textContent = 'Opening Zoom Workplace…';
+    let sent = false;
     try {
+      // Open here in the portal too (this tab or another one of this browser): that one leaves first, or the
+      // meeting shows the same person twice.
+      await leaveInBrowser(activityId);
       const r = await fetch(`/api/live/${activityId}/app`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ device: '', takeover: false }) });
       const d = await r.json();
       if (!d.ok) setMsg(d.error || 'Could not open the class.');
       else if (d.url.startsWith('zoommtg://') || d.url.startsWith('/api/live/') || /^https:\/\/([a-z0-9-]+\.)*zoom\.us\//.test(d.url)) {
-        // Open here in the portal too (this tab or another one of this browser): that one leaves first, or the
-        // meeting shows the same person twice.
-        await leaveInBrowser(activityId);
-        setMsg('Opening Zoom Workplace. If your browser asks, choose “Open Zoom Meetings”.');
-        window.location.href = d.url;
+        setMsg('Zoom Workplace opens in a new tab. If your browser asks there, choose “Open Zoom Meetings”.');
+        tab.opener = null; // Zoom's page gets no hold on this one
+        tab.location.replace(d.url);
+        sent = true;
       }
     } catch {
       setMsg('Connection problem. Try again.');
     }
+    if (!sent) tab.close();
     setBusy(false);
   };
 

@@ -293,6 +293,8 @@ Then run `npm install`.
 
 67. **2026-12-25.** No leftover name in Zoom after a refresh: the class page tells Zoom it leaves when it closes (`leaveOnPageUnload`, moved from beforeunload to pagehide in `public/zoom/meeting.html`); "Open in Zoom Workplace" first closes the class in this browser (`leaveInBrowser`); the "new version" bar never shows during a class.
 
+68. **2026-12-25.** Join opens 15 minutes before every class (the 30 minutes for a batch's first class is gone, replaces item 26a). Class reminders on the phone: when the teacher has already started, only "live now" is sent; "starting soon" never follows it, and a student who has joined gets neither.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

@@ -165,14 +165,8 @@ export async function createLive(
   );
   if (!section) return { ok: false, error: 'Section not found.' };
 
-  // The Zoom meeting (the link) starts 15 minutes before the class, 30 for the first class of a new batch.
-  const earlier = await queryOne(
-    `SELECT 1 FROM live_classes l JOIN activities a ON a.id = l.activity_id
-       JOIN sections x ON x.id = a.section_id JOIN subjects s ON s.id = x.subject_id
-      WHERE s.batch_id = $1 AND NOT a.archived LIMIT 1`,
-    [section.batch_id]
-  );
-  const lead = earlier ? 15 : 30;
+  // The Zoom meeting (the link) starts, and students may join, 15 minutes before the class. Every class the same.
+  const lead = 15;
   const linkAt = new Date(start.getTime() - lead * 60_000);
   let meeting;
   try {

@@ -889,8 +889,8 @@ $$;
 CREATE OR REPLACE TRIGGER security_log_chain BEFORE INSERT ON security_log FOR EACH ROW EXECUTE FUNCTION security_log_chain();
 CREATE OR REPLACE TRIGGER security_log_no_change BEFORE UPDATE OR DELETE ON security_log FOR EACH ROW EXECUTE FUNCTION forbid_change();
 
--- Minutes before the class time that the Zoom meeting starts and students may join: 15, or 30 for the
--- first class of a new batch. The class keeps its own time (start_at) everywhere else.
+-- Minutes before the class time that the Zoom meeting starts and students may join: 15 for
+-- every class (30 for a batch's first class was dropped on 2026-12-25). The class keeps its own time (start_at) everywhere else.
 ALTER TABLE live_classes ADD COLUMN IF NOT EXISTS lead_min integer NOT NULL DEFAULT 15;
 
 -- A student cannot change or reset their own password: they ask, an admin approves, then the reset link is
