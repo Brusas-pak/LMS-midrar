@@ -311,6 +311,8 @@ Then run `npm install`.
 76. **Home banners from the institute's own LMS (2026-12-25).** All 31 banners that slide on lms.almidrar.com now slide on our home page, open admissions first, each linked to its course page (Tarjuma tul Quran and Sahih al-Bukhari have no open batch, so they go to `/#courses`). The five earlier ones are hidden, not deleted: Website > Banners shows them again. `HomeBanners.tsx` keeps only the banner on screen and its two neighbours in the page, loops without rewinding, starts its six seconds again after an arrow is pressed, shows "3 / 31" instead of dots when there are more than eight, and has the artwork's own shape (1920x796) so nothing is cut off. Zakat 360 (700x300) and the older 99 Names banner (1280x530) exist only small, so they look a little soft on big screens.
     - This computer's C drive was full: temporary work now goes in `F:/lms-temp`, and the Android build's Gradle folder is `F:/lms-android/gradle-home`. Set `GRADLE_USER_HOME` to it before building the app.
 
+77. **Course covers from the institute's own LMS (2026-12-25).** 24 open batches that had no cover got theirs from lms.almidrar.com (data only, no code; audit rows written). Still without one, because that LMS has none either: As-Safwa Webinar 132, Guest Speaker 142, Principle of Islamic Trade 145, Islamic Banking 147, Hajj Sessions 153.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.
