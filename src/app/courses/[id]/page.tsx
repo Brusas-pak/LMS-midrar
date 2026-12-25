@@ -10,6 +10,7 @@ import { query, queryOne } from '@/lib/db';
 import { INSTITUTE } from '@/lib/institute';
 import { CoverImage } from '../../HomeCourses';
 import { initialsOf } from '@/lib/initials';
+import { semesterIn } from '@/lib/scheduleParse';
 import { publicInstructors } from '@/lib/instructors';
 import { InstructorCard } from '@/components/InstructorCard';
 import { PublicFooter, PublicHeader } from '../../PublicFrame';
@@ -96,8 +97,10 @@ async function Content({ params }: PageProps<'/courses/[id]'>) {
   const subjects = await query<{ title: string }>('SELECT title FROM subjects WHERE batch_id = $1 AND NOT archived ORDER BY sort, id', [id]);
   // A programme with several courses (like a diploma in semesters) shows every part with its subjects;
   // a single course shows its subjects only. Other parts take the subjects of their newest public batch.
-  const parts = await query<{ id: string; title: string; subjects: string[] | null }>(
+  const parts = await query<{ id: string; title: string; batch: string | null; subjects: string[] | null }>(
     `SELECT c.id, c.title,
+            (SELECT b2.title FROM batches b2 WHERE b2.course_id = c.id AND NOT b2.archived AND b2.status IN ('published', 'coming_soon')
+              ORDER BY b2.start_date DESC NULLS LAST, b2.id DESC LIMIT 1) AS batch,
             (SELECT array_agg(s.title ORDER BY s.sort, s.id) FROM subjects s
               WHERE NOT s.archived AND s.batch_id = (
                 SELECT b2.id FROM batches b2 WHERE b2.course_id = c.id AND NOT b2.archived AND b2.status IN ('published', 'coming_soon')
@@ -106,7 +109,6 @@ async function Content({ params }: PageProps<'/courses/[id]'>) {
     [b.qualification_id]
   );
   // Only a real programme (diploma in semesters) lists its other parts; groups like 'Individual Courses' never do.
-  const programme = parts.length > 1 && /diploma|programme|program|alim/i.test(b.qualification);
   const demos = await publicDemos(id);
   const instructors = await publicInstructors(Number(b.course_id));
   const teachers = await query<{ name: string }>(
@@ -118,6 +120,17 @@ async function Content({ params }: PageProps<'/courses/[id]'>) {
   const curriculum = (Array.isArray(ov.curriculum) ? ov.curriculum : [])
     .map((c) => (typeof c === 'string' ? { title: c, summary: '', units: [] as string[] } : { title: c?.title ?? '', summary: c?.summary ?? '', units: arr(c?.units) }))
     .filter((c) => c.title.trim() !== '');
+  // Like almidrar.com: the course content already lists every semester, so the parts are not listed a second time.
+  const programme = curriculum.length === 0 && parts.length > 1 && /diploma|programme|program|alim/i.test(b.qualification);
+  // The semester of this batch ("Batch #28 (Semester-II)"), to open and mark it in the course content.
+  const semester = semesterIn(b.title) ?? semesterIn(b.course);
+  const here = semester === null ? -1 : curriculum.findIndex((c) => semesterIn(c.title) === semester);
+  const inSemesters = curriculum.some((c) => semesterIn(c.title) !== null);
+  // Parts that share one name (a course entered once per semester) are told apart by their semester.
+  const partName = (p: (typeof parts)[number]) => {
+    const s = semesterIn(p.batch ?? '');
+    return s !== null && parts.filter((x) => x.title === p.title).length > 1 ? `${p.title} · Semester ${s}` : p.title;
+  };
   const intro = (ov.short || '').trim() || b.short_desc;
   const facts = [
     b.duration && [Clock, 'Duration', b.duration],
@@ -169,9 +182,10 @@ async function Content({ params }: PageProps<'/courses/[id]'>) {
               )}
               <div className="space-y-2">
                 {curriculum.map((c, n) => (
-                  <details key={n} open={n === 0} className="card group overflow-hidden open:border-l-4 open:border-l-brand">
+                  <details key={n} open={n === Math.max(0, here)} className="card group overflow-hidden open:border-l-4 open:border-l-brand">
                     <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 text-sm font-bold uppercase tracking-wide [&::-webkit-details-marker]:hidden">
-                      <span className="flex-1">{c.title}</span>
+                      <span className="min-w-0 flex-1">{c.title}</span>
+                      {n === here && <span className="shrink-0 rounded-full bg-brand-soft px-2.5 py-0.5 text-[11px] font-semibold normal-case tracking-normal text-brand-dark">This batch</span>}
                       <ChevronDown size={18} className="shrink-0 text-muted transition-transform group-open:rotate-180" />
                     </summary>
                     {c.summary && <p className="border-t border-line px-4 py-2.5 text-sm text-muted">{c.summary}</p>}
@@ -194,7 +208,7 @@ async function Content({ params }: PageProps<'/courses/[id]'>) {
             <section className="mt-8">
               <h2 className="text-xl font-bold tracking-tight">Programme parts</h2>
               <p className="mb-3 text-sm text-muted">
-                {b.qualification} has {parts.length} parts. You are looking at {b.course}.
+                {b.qualification} has {parts.length} parts. You are looking at {partName(parts.find((p) => String(p.id) === String(b.course_id)) ?? parts[0])}.
               </p>
               <div className="space-y-2">
                 {parts.map((p, n) => {
@@ -204,7 +218,7 @@ async function Content({ params }: PageProps<'/courses/[id]'>) {
                     <details key={p.id} open={here} className={`card group overflow-hidden ${here ? 'border-l-4 border-l-brand' : ''}`}>
                       <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 font-semibold [&::-webkit-details-marker]:hidden">
                         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand-soft text-sm font-bold text-brand-dark">{n + 1}</span>
-                        <span className="flex-1">{p.title}</span>
+                        <span className="flex-1">{partName(p)}</span>
                         <span className="text-xs font-normal text-muted">
                           {list.length ? `${list.length} ${list.length === 1 ? 'subject' : 'subjects'}` : 'Subjects to be announced'}
                         </span>
@@ -224,7 +238,7 @@ async function Content({ params }: PageProps<'/courses/[id]'>) {
                 })}
               </div>
             </section>
-          ) : subjects.length > 0 && curriculum.length === 0 && (
+          ) : subjects.length > 0 && (curriculum.length === 0 || (inSemesters && here < 0)) && (
             <section className="mt-8">
               <h2 className="mb-3 text-xl font-bold tracking-tight">{subjects.length === 1 ? 'What you will study' : `What you will study · ${subjects.length} subjects`}</h2>
               <ol className="grid gap-2 sm:grid-cols-2">

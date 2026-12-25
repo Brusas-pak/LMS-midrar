@@ -285,6 +285,10 @@ Then run `npm install`.
 
 63. **2026-12-25.** Home page "Upcoming & ongoing courses" lists every published and coming-soon batch (it stopped at the 12 oldest before): coming soon first with the countdown, then the newest running ones. Rows show the batch name. A batch leaves the list when it is made Private or archived.
 
+64. **2026-12-25.** Daily schedule understands typed orders ("Arabic-I class at 7:30 PM, change the time to 7:00 PM", "Hadith cancel") with the WhatsApp assistant's reader (`parseOrder` in `lib/agentCommands.ts`; `orders` in `lib/scheduleCore.ts`). It knows old and new time, Semester-I/II, Arabic-I/II, dates and weekdays. Several fitting classes: none ticked. An order that fits no class is no longer ticked as a reminder. "Change time" beside today's classes opens the class in the desk.
+
+65. **2026-12-25.** Public course page: when the course has its own "Course content" (semesters), "Programme parts" is not shown as well (as on almidrar.com). The semester of the batch is open and marked "This batch". Programmes without course content (Al-Qudwah) keep the parts; parts with the same name show their semester.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

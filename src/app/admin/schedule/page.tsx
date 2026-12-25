@@ -6,7 +6,7 @@ import { requireUser } from '@/lib/auth';
 import { todaysClasses } from '@/lib/scheduleToday';
 import { todayLog } from '@/lib/scheduleLog';
 import { MessageCircle, MonitorSmartphone } from 'lucide-react';
-import { ScheduleDesk, HideNoticeButton } from './ScheduleDesk';
+import { ScheduleDesk, ChangeTimeButton, HideNoticeButton } from './ScheduleDesk';
 import { WaitingPlan } from './WaitingPlan';
 import { waitingPlan } from '@/lib/whatsappAgent';
 
@@ -49,7 +49,7 @@ async function Body() {
                   </p>
                   <ul className="mt-1.5 flex flex-wrap gap-1.5">
                     {r.lines.map((l, j) => (
-                      <li key={j} className="rounded-full bg-slate-900/5 px-2.5 py-1 text-xs dark:bg-white/10">{l}</li>
+                      <li key={j} className="rounded-lg bg-slate-900/5 px-2.5 py-1 text-xs dark:bg-white/10">{l}</li>
                     ))}
                   </ul>
                 </li>
@@ -71,6 +71,7 @@ async function Body() {
                   <p className="text-xs text-muted">
                     {c.course} · {c.batch} · {c.title} · {c.duration_min} min
                   </p>
+                  {c.movable && <ChangeTimeButton id={Number(c.id)} name={c.subject} />}
                 </li>
               ))}
             </ul>
@@ -104,7 +105,7 @@ export default function SchedulePage() {
     <div className="mx-auto max-w-6xl">
       <h1 className="text-xl font-bold tracking-tight">Daily schedule</h1>
       <p className="mb-5 mt-1 text-sm text-muted">
-        Paste the office&apos;s WhatsApp schedule as it is. Nothing changes until you check the list and press Confirm.
+        Paste the office&apos;s WhatsApp schedule as it is, or write what to change. Nothing changes until you check the list and press Confirm.
       </p>
       <Suspense fallback={<Skeleton />}>
         <Body />

@@ -6,6 +6,8 @@ import { parseSchedule, semesterIn, similarity, type ParsedMessage } from '@/lib
 import { changeLive, createLive, removeActivity } from '@/lib/liveCore';
 import { noticeFor, shortNote, KIND_LABEL, whenText, type NoticeKind } from '@/lib/noticeText';
 import { recordRun } from '@/lib/scheduleLog';
+import { newWhen, parseOrder, pickClasses, retitle } from '@/lib/agentCommands';
+import { pkTime } from '@/lib/scheduleToday';
 
 export type Option = { id: number; label: string };
 
@@ -173,7 +175,76 @@ function pkParts(d: Date | string) {
 const label = (l: LiveRow) =>
   `${l.title} · ${new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(l.start_at))}`;
 
-/** Reads pasted schedule messages and proposes what to do. Changes nothing. */
+/** Upcoming live classes (and those that started in the last 3 hours) that an order can be about. */
+export async function upcomingClasses() {
+  const rows = await query<{ id: string; title: string; start_at: Date | string; duration_min: number; subject_id: string; subject: string; batch_id: string; batch: string; course: string }>(
+    `SELECT a.id, a.title, l.start_at, l.duration_min, s.id AS subject_id, s.title AS subject, b.id AS batch_id, b.title AS batch, c.title AS course
+       FROM live_classes l
+       JOIN activities a ON a.id = l.activity_id AND NOT a.archived AND a.kind = 'live'
+       JOIN sections x ON x.id = a.section_id AND NOT x.archived
+       JOIN subjects s ON s.id = x.subject_id AND NOT s.archived
+       JOIN batches b ON b.id = s.batch_id AND NOT b.archived
+       JOIN courses c ON c.id = b.course_id
+      WHERE NOT l.zoom_deleted AND l.start_at > now() - interval '3 hours' AND l.start_at < now() + interval '30 days'
+      ORDER BY l.start_at LIMIT 300`
+  );
+  const local = (d: Date | string) => {
+    const p = Object.fromEntries(
+      new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+        .formatToParts(new Date(d))
+        .map((x) => [x.type, x.value])
+    );
+    return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+  };
+  return rows.map((r) => ({ ...r, when: local(r.start_at), text: `${r.subject} ${r.course} ${r.batch} ${r.title}` }));
+}
+
+type Upcoming = Awaited<ReturnType<typeof upcomingClasses>>[number];
+
+/** The step that moves or cancels one class that exists. */
+export function orderRow(x: Upcoming, verb: 'move' | 'cancel', when: string, o: { on: boolean; notify: boolean; note?: string }): PlanRow {
+  const name = `${x.course} · ${x.batch}`;
+  return {
+    key: `c${x.id}`, action: verb === 'move' ? 'update' : 'cancel', on: o.on, heading: name, topic: x.subject, instructor: '',
+    batchId: Number(x.batch_id), batchLabel: name, subjectId: Number(x.subject_id), msgKind: verb === 'move' ? 'revised' : 'cancelled',
+    existingId: Number(x.id), existingLabel: `${x.when.slice(8, 10)}/${x.when.slice(5, 7)} ${pkTime(x.start_at)}`,
+    title: verb === 'move' ? retitle(x.title, when) : x.title, when, minutes: Number(x.duration_min) || 60,
+    record: false, autoAdd: false, account: null, notify: o.notify, notice: '', note: o.note ?? '',
+  };
+}
+
+/** One class opened in the editor, to change its time. */
+export async function classRow(id: number): Promise<PlanRow | null> {
+  const x = (await upcomingClasses()).find((r) => Number(r.id) === id);
+  return x ? orderRow(x, 'move', x.when, { on: true, notify: true, note: 'Set the new day or time, then confirm.' }) : null;
+}
+
+/**
+ * "Arabic-I class at 7:30 PM, change the time to 7:00 PM" typed on the schedule page: the steps that do it.
+ * null = the text is not such an order; [] = it is one, but no coming class fits.
+ */
+async function orders(text: string): Promise<PlanRow[] | null> {
+  const list = await upcomingClasses();
+  const known = list.map((x) => x.text).join(' ');
+  const lines = text.split('\n').filter((l) => parseOrder(l, known)?.names.length);
+  const asked = (lines.length > 1 ? lines : [text]).map((l) => parseOrder(l, known)).filter((c) => c !== null);
+  if (!asked.length) return null;
+  const items = list.map((x) => ({ id: Number(x.id), when: x.when, text: x.text }));
+  const out = new Map<number, PlanRow>();
+  for (const c of asked) {
+    const pick = pickClasses(c, items, todayPk(), null, []);
+    if (!pick.ok) continue;
+    for (const h of pick.hits) {
+      const x = list.find((y) => Number(y.id) === h.id)!;
+      const when = c.verb === 'move' ? newWhen(c, x.when, todayPk()) : x.when;
+      const note = pick.unsure ? `${pick.hits.length} classes fit these words: tick the right one.` : c.verb === 'move' ? '' : 'The Zoom class is removed.';
+      if (when) out.set(h.id, orderRow(x, c.verb, when, { on: !pick.unsure, notify: c.notify, note }));
+      else out.set(h.id, orderRow(x, 'move', x.when, { on: false, notify: false, note: 'This class is already at that time: nothing to do.' }));
+    }
+  }
+  return [...out.values()];
+}
+
 /** The pickers (batches, their subjects, Zoom accounts) for rows made earlier, e.g. a WhatsApp proposal opened for changes. */
 export async function pickersFor(rows: PlanRow[]): Promise<Preview> {
   const batches = await allBatches();
@@ -191,7 +262,8 @@ export async function pickersFor(rows: PlanRow[]): Promise<Preview> {
   };
 }
 
-export async function buildPlan(text: string): Promise<Preview> {
+/** Reads pasted schedule messages and proposes what to do. Changes nothing. `typed` = also understand plain orders about classes. */
+export async function buildPlan(text: string, typed = false): Promise<Preview> {
   const messages = parseSchedule(String(text ?? ''));
   if (!messages.length) return { ok: false, error: 'No schedule found in this text. Paste the office message as it is.' };
 
@@ -255,7 +327,12 @@ export async function buildPlan(text: string): Promise<Preview> {
       continue;
     }
 
-    // Kindly note: cancelled / not live / other notes.
+    // Kindly note: cancelled / not live / other notes. A plain order ("change the time to 7 PM") is done, not sent as a note.
+    const order = typed && m.kind !== 'not_live' ? await orders(m.text) : null;
+    if (order?.length) {
+      rows.push(...order.filter((r) => !rows.some((x) => x.key === r.key)));
+      continue;
+    }
     const subjectId = m.topic ? pickSubject(subs, m.topic) : null;
     let existing: LiveRow | undefined;
     if (subjectId) existing = (await liveOfSubject(subjectId)).find((l) => pkParts(l.start_at).date === today);
@@ -263,7 +340,7 @@ export async function buildPlan(text: string): Promise<Preview> {
       ...base,
       key: `r${n++}`,
       action: existing && (m.kind === 'cancelled' || m.kind === 'not_live') ? 'cancel' : 'notice',
-      on: true,
+      on: !order || !!existing,
       topic: m.topic || 'Notice',
       subjectId,
       existingId: existing ? Number(existing.id) : null,
@@ -276,6 +353,8 @@ export async function buildPlan(text: string): Promise<Preview> {
         ? m.kind === 'not_live'
           ? 'Not live today: the Zoom class is removed; the recording comes later.'
           : 'Cancelled: the Zoom class is removed.'
+        : order
+          ? 'This asks to change a class, but no coming class fits. Use “Change time” beside the class, or write its subject and time. Tick this line only to send the words to the students as a reminder.'
         : m.kind === 'note'
           ? 'A note for the students.'
           : `No class found today${m.topic ? ` for “${m.topic}”` : ''}: only the notice is shown.`,
@@ -287,7 +366,8 @@ export async function buildPlan(text: string): Promise<Preview> {
     ok: true,
     rows,
     batches: batches.map((b) => ({ id: Number(b.id), label: b.label })),
-    subjects,
+    // Orders can name a class of a batch the text itself was not matched to.
+    subjects: { ...subjects, ...(await subjectsOfBatches(rows.flatMap((r) => (r.batchId && !subjects[String(r.batchId)] ? [r.batchId] : [])))) },
     accounts: accounts.map((a) => ({ id: Number(a.id), label: a.label })),
   };
 }
@@ -361,6 +441,12 @@ export async function runPlan(adminId: number, rows: PlanRow[], via: 'lms' | 'wh
     } else if (r.action === 'update') {
       if (existingId === null) {
         fail('No class to change.');
+        continue;
+      }
+      const now = await queryOne<{ start_at: Date | string; duration_min: number; title: string }>(
+        'SELECT l.start_at, l.duration_min, a.title FROM live_classes l JOIN activities a ON a.id = l.activity_id WHERE a.id = $1', [existingId]);
+      if (now && pkParts(now.start_at).local === String(r.when) && Number(now.duration_min) === Number(r.minutes) && now.title === String(r.title ?? '').trim()) {
+        fail('Nothing changed yet: press “Change time” and set the new time.');
         continue;
       }
       res = await changeLive(adminId, existingId, String(r.title ?? ''), String(r.when ?? ''), Number(r.minutes));

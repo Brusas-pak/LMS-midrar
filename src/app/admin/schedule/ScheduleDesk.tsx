@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { CalendarClock, Check, Clock, Megaphone, Pencil, Trash2, Type, Video, X } from 'lucide-react';
-import { applySchedule, editWhatsAppPlan, hideNotice, previewSchedule, subjectsFor } from '@/app/actions/schedule';
+import { applySchedule, editClass, editWhatsAppPlan, hideNotice, previewSchedule, subjectsFor } from '@/app/actions/schedule';
 import type { Option, PlanRow } from '@/lib/scheduleCore';
 import { noticeFor, type NoticeKind } from '@/lib/noticeText';
 
@@ -85,8 +85,33 @@ export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: 
         document.getElementById('schedule-desk')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
     };
+    const onClass = (e: Event) => {
+      const id = Number((e as CustomEvent).detail);
+      if (!Number.isSafeInteger(id) || id <= 0) return;
+      start(async () => {
+        setError('');
+        setResult({});
+        setFromWa(null);
+        const res = await editClass(id);
+        if (!res.ok) {
+          setRows(null);
+          setError(res.error);
+        } else {
+          setRows(res.rows);
+          setBatches(res.batches);
+          setSubjects(res.subjects);
+          setAccounts(res.accounts);
+          setOpen({ [res.rows[0].key]: 'time' });
+        }
+        document.getElementById('schedule-desk')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    };
     window.addEventListener('wa-plan-edit', onEdit);
-    return () => window.removeEventListener('wa-plan-edit', onEdit);
+    window.addEventListener('class-time-edit', onClass);
+    return () => {
+      window.removeEventListener('wa-plan-edit', onEdit);
+      window.removeEventListener('class-time-edit', onClass);
+    };
   }, []);
 
   const set = (key: string, patch: Partial<PlanRow>) => setRows((rs) => rs?.map((r) => (r.key === key ? { ...r, ...patch } : r)) ?? rs);
@@ -152,7 +177,7 @@ export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: 
             onChange={(e) => setText(e.target.value)}
             maxLength={40000}
             rows={compact ? 8 : 14}
-            placeholder={'Paste one or more messages: "Class Notification", "Revised Timetable", "Kindly Note…"'}
+            placeholder={'Paste one or more messages: "Class Notification", "Revised Timetable", "Kindly Note…"\n\nOr write what to change:\nArabic-I class: change the time to 7:00 PM\nHadith class cancel'}
             className={`${input} w-full font-mono text-xs leading-relaxed`}
           />
           <div className="mt-3 flex items-center gap-3">
@@ -321,6 +346,20 @@ export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: 
         </>
       )}
     </section>
+  );
+}
+
+/** Beside a class of today: opens it in the desk with the time ready to change. */
+export function ChangeTimeButton({ id, name }: { id: number; name: string }) {
+  return (
+    <button
+      type="button"
+      aria-label={`Change the time of ${name}`}
+      onClick={() => window.dispatchEvent(new CustomEvent('class-time-edit', { detail: id }))}
+      className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-line px-2.5 py-1 text-xs font-semibold hover:border-brand"
+    >
+      <Clock size={12} /> Change time
+    </button>
   );
 }
 

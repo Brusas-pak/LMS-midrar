@@ -2,10 +2,10 @@ import 'server-only';
 import crypto from 'node:crypto';
 import { audit, query, queryOne } from '@/lib/db';
 import { pollUpdates, sendText, whatsappReady, type Inbound } from '@/lib/whatsapp';
-import { buildPlan, runPlan, type Option, type PlanRow } from '@/lib/scheduleCore';
+import { buildPlan, orderRow, runPlan, upcomingClasses, type Option, type PlanRow } from '@/lib/scheduleCore';
 import { applyWords, NO, skipNumbers, TODAY, YES } from '@/lib/scheduleWords';
 import { pkTime, todaysClasses } from '@/lib/scheduleToday';
-import { newWhen, onlyNumbers, parseCommand, pickClasses, retitle, type ClassItem, type Command } from '@/lib/agentCommands';
+import { newWhen, onlyNumbers, parseCommand, pickClasses, type ClassItem, type Command } from '@/lib/agentCommands';
 
 /**
  * The office's WhatsApp assistant. It works for one LMS admin only:
@@ -186,65 +186,18 @@ function roman(t: string | undefined | null): string {
   return s;
 }
 
-/** Upcoming live classes (and those that started in the last 3 hours) that an order can be about. */
-async function upcoming() {
-  const rows = await query<{ id: string; title: string; start_at: Date | string; duration_min: number; subject_id: string; subject: string; batch_id: string; batch: string; course: string }>(
-    `SELECT a.id, a.title, l.start_at, l.duration_min, s.id AS subject_id, s.title AS subject, b.id AS batch_id, b.title AS batch, c.title AS course
-       FROM live_classes l
-       JOIN activities a ON a.id = l.activity_id AND NOT a.archived AND a.kind = 'live'
-       JOIN sections x ON x.id = a.section_id AND NOT x.archived
-       JOIN subjects s ON s.id = x.subject_id AND NOT s.archived
-       JOIN batches b ON b.id = s.batch_id AND NOT b.archived
-       JOIN courses c ON c.id = b.course_id
-      WHERE NOT l.zoom_deleted AND l.start_at > now() - interval '3 hours' AND l.start_at < now() + interval '30 days'
-      ORDER BY l.start_at LIMIT 300`
-  );
-  const local = (d: Date | string) => {
-    const p = Object.fromEntries(
-      new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-        .formatToParts(new Date(d))
-        .map((x) => [x.type, x.value])
-    );
-    return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
-  };
-  return rows.map((r) => ({ ...r, when: local(r.start_at), text: `${r.subject} ${r.course} ${r.batch} ${r.title}` }));
-}
-
 /** An order about classes that exist: proposes the change; the admin still replies "yes". */
 async function command(s: State, c: Command, replied: number[] | null, src: string): Promise<Reply> {
-  const list = await upcoming();
+  const list = await upcomingClasses();
   const items: ClassItem[] = list.map((x) => ({ id: Number(x.id), when: x.when, text: x.text }));
   const pick = pickClasses(c, items, today(), replied, s.recent);
   if (!pick.ok) return pick.error;
   const rows: PlanRow[] = [];
   for (const h of pick.hits) {
     const x = list.find((y) => Number(y.id) === h.id)!;
-    const label = `${x.course} · ${x.batch}`;
     const when = c.verb === 'move' ? newWhen(c, x.when, today()) : x.when;
     if (!when) return c.newTime || c.shiftMin || c.newDay !== null ? 'Class ka time pehle se yahi hai.' : 'Naya time batayen, maslan *9 baje kar do* ya *30 min late kar do*.';
-    rows.push({
-      key: `c${h.id}`,
-      action: c.verb === 'move' ? 'update' : 'cancel',
-      on: !pick.unsure,
-      heading: label,
-      topic: x.subject,
-      instructor: '',
-      batchId: Number(x.batch_id),
-      batchLabel: label,
-      subjectId: Number(x.subject_id),
-      msgKind: c.verb === 'move' ? 'revised' : 'cancelled',
-      existingId: h.id,
-      existingLabel: `${x.when.slice(8, 10)}/${x.when.slice(5, 7)} ${pkTime(x.start_at)}`,
-      title: c.verb === 'move' ? retitle(x.title, when) : x.title,
-      when,
-      minutes: Number(x.duration_min) || 60,
-      record: false,
-      autoAdd: false,
-      account: null,
-      notify: c.notify,
-      notice: '',
-      note: '',
-    });
+    rows.push(orderRow(x, c.verb, when, { on: !pick.unsure, notify: c.notify }));
   }
   s.pending = { rows, at: Date.now(), choose: pick.unsure, src };
   const ids = pick.hits.map((h) => h.id);

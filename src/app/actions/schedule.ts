@@ -4,12 +4,12 @@ import { revalidatePath } from 'next/cache';
 import { audit, queryOne } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { decideWaitingPlan, takeWaitingPlan, tellOwner, waitingRows } from '@/lib/whatsappAgent';
-import { buildPlan, pickersFor, runPlan, subjectsOfBatches, type ApplyResult, type Option, type PlanRow, type Preview } from '@/lib/scheduleCore';
+import { buildPlan, classRow, pickersFor, runPlan, subjectsOfBatches, type ApplyResult, type Option, type PlanRow, type Preview } from '@/lib/scheduleCore';
 
 /** Reads pasted schedule messages and proposes what to do. Changes nothing. */
 export async function previewSchedule(text: string): Promise<Preview> {
   await requireUser('admin');
-  return buildPlan(text);
+  return buildPlan(text, true);
 }
 
 /** Does the ticked rows after checking each again on the server. */
@@ -36,6 +36,14 @@ export async function editWhatsAppPlan(at: number): Promise<Preview> {
   const rows = await waitingRows(stamp);
   if (!rows) return { ok: false, error: 'This WhatsApp schedule is no longer waiting. Reload the page.' };
   return pickersFor(rows);
+}
+
+/** Admin: open one coming class in the editor to change its time. Changes nothing. */
+export async function editClass(id: number): Promise<Preview> {
+  await requireUser('admin');
+  const n = Number(id);
+  const row = Number.isSafeInteger(n) && n > 0 ? await classRow(n) : null;
+  return row ? pickersFor([row]) : { ok: false, error: 'This class is over or was removed. Reload the page.' };
 }
 
 /** Subjects of one batch, for the picker. */
