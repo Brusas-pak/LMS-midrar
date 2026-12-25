@@ -23,8 +23,8 @@ button.ghost{background:#3a3a3a}</style>
   acts.style.display = 'flex';
   var again = document.getElementById('again'), close = document.getElementById('close');
   if (moved) {
-    document.getElementById('why').textContent = moved === 'tab' ? 'This class is now open in another tab of this browser.' : 'This class was opened on another device. You can be in a class on one device only.';
-    again.textContent = moved === 'tab' ? 'Use this tab' : 'Use this device';
+    document.getElementById('why').textContent = moved === 'app' ? 'This class is now open in Zoom Workplace.' : moved === 'tab' ? 'This class is now open in another tab of this browser.' : 'This class was opened on another device. You can be in a class on one device only.';
+    again.textContent = moved === 'app' ? 'Join here' : moved === 'tab' ? 'Use this tab' : 'Use this device';
   }
   again.onclick = function(){ if (id) location.replace('/zoom/meeting.html?a=' + id + (b ? '&b=' + b : '') + (moved === 'device' ? '&t=1' : '')); };
   if (b) close.textContent = 'Back to course';

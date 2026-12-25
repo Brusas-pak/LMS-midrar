@@ -289,6 +289,10 @@ Then run `npm install`.
 
 65. **2026-12-25.** Public course page: when the course has its own "Course content" (semesters), "Programme parts" is not shown as well (as on almidrar.com). The semester of the batch is open and marked "This batch". Programmes without course content (Al-Qudwah) keep the parts; parts with the same name show their semester.
 
+66. **2026-12-25.** The nine instructors of almidrar.com are in Website > Instructors (title, bio, photo, courses) and have trainer accounts for testing with made-up emails and phones. `users.mail_hold` = made-up email: no reset link or other mail goes there; it clears when an admin changes the email. These accounts have no usable password until an admin sets one on the user page. Before production: put in the real emails and phones.
+
+67. **2026-12-25.** No leftover name in Zoom after a refresh: the class page tells Zoom it leaves when it closes (`leaveOnPageUnload`, moved from beforeunload to pagehide in `public/zoom/meeting.html`); "Open in Zoom Workplace" first closes the class in this browser (`leaveInBrowser`); the "new version" bar never shows during a class.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

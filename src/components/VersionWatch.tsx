@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { classOpen, useClassDock } from '@/lib/classDock';
 
 const BUILD = process.env.APP_BUILD ?? '';
 const EVERY_MS = 10_000;
@@ -12,6 +13,7 @@ const KEEP = /^\/learn\/[^/]+\/(exam|live|watch)\//;
  *  bar offers the refresh, so nobody loses what they were doing. */
 export function VersionWatch() {
   const [ready, setReady] = useState(false);
+  const inClass = useClassDock().open !== null;
 
   useEffect(() => {
     if (!BUILD) return;
@@ -30,6 +32,8 @@ export function VersionWatch() {
     };
 
     const check = async () => {
+      // In a live class nothing is offered at all: a refresh would drop the person out of it. It comes after the class.
+      if (classOpen()) return;
       if (stopped || document.visibilityState !== 'visible') return;
       try {
         const res = await fetch('/api/version', { cache: 'no-store' });
@@ -53,7 +57,7 @@ export function VersionWatch() {
     };
   }, []);
 
-  if (!ready) return null;
+  if (!ready || inClass) return null;
   return (
     <div role="status" className="fixed inset-x-0 bottom-4 z-[100] mx-auto flex w-fit max-w-[calc(100%-2rem)] items-center gap-3 rounded-full bg-night px-4 py-2 text-sm text-white shadow-lg">
       A new version of the site is ready.

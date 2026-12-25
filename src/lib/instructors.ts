@@ -16,6 +16,6 @@ export async function publicInstructors(courseId?: number): Promise<PublicInstru
     [courseId ?? null]
   );
   return rows.map((r) => ({
-    id: Number(r.id), name: r.name, title: r.title, qualifications: r.qualifications, bio: r.bio, hasPhoto: r.has_photo, courses: r.courses ?? [],
+    id: Number(r.id), name: r.name, title: r.title, qualifications: r.qualifications, bio: r.bio, hasPhoto: r.has_photo, courses: [...new Set(r.courses ?? [])], // a diploma is one course per semester, all with one name
   }));
 }

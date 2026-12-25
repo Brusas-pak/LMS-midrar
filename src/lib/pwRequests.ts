@@ -8,6 +8,7 @@ const tokenHash = (t: string) => crypto.createHash('sha256').update(t).digest('h
 
 /** Emails a one-time link to choose a new password, working for `minutes`. Throws when the mail fails. */
 export async function sendResetLink(userId: number, name: string, email: string, minutes: number) {
+  if (await queryOne('SELECT 1 FROM users WHERE id = $1 AND mail_hold', [userId])) throw new Error('This account has a made-up email');
   const token = crypto.randomBytes(32).toString('base64url');
   await query(`INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES ($1, $2, now() + $3 * interval '1 minute')`, [tokenHash(token), userId, minutes]);
   const link = `${await siteUrl()}/account/reset?t=${token}`;

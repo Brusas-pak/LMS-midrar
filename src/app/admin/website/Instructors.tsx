@@ -58,7 +58,7 @@ export function Instructors({ rows, courses }: { rows: InstructorRow[]; courses:
               </div>
               {t.qualifications && <p className="mt-3 line-clamp-2 text-xs text-muted">{t.qualifications}</p>}
               <p className="mt-2 text-xs text-muted">
-                {t.courseIds.length ? t.courseIds.map((id) => courseName.get(id) ?? '').filter(Boolean).join(' · ') : 'No courses picked'}
+                {t.courseIds.length ? [...new Set(t.courseIds.map((id) => courseName.get(id) ?? '').filter(Boolean))].join(' · ') : 'No courses picked'}
               </p>
               <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-semibold">
                 {t.counsellor && <span className="rounded-full bg-brand-soft px-2 py-0.5 text-brand-dark">Counsellor</span>}

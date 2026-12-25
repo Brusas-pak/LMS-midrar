@@ -38,4 +38,19 @@ export function openClass(c: OpenClass): boolean {
 /** Load it again, asking to move the class from the other device to this one. */
 export const takeClassHere = () => set({ phase: 'opening', takeover: true, turn: state.turn + 1 });
 export const classPhase = (phase: State['phase']) => set({ phase });
+/** The class goes on in Zoom Workplace: every tab of this browser that has it open leaves, and gets a moment to do so. */
+export async function leaveInBrowser(id: number) {
+  try {
+    const held = (await navigator.locks.query()).held?.some((l) => l.name === `lms-class-${id}`);
+    if (!held) return;
+    const chan = new BroadcastChannel(`lms-class-${id}`);
+    chan.postMessage('app');
+    await new Promise((r) => setTimeout(r, 2000));
+    chan.close();
+  } catch {
+    // An old browser without locks: the class page leaves when it is closed.
+  }
+}
+/** True while this tab has a class open. */
+export const classOpen = () => state.open !== null;
 export const classClosed = () => state.open && set({ left: state.open.id, open: null, phase: 'opening', takeover: false });

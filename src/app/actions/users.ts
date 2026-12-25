@@ -78,7 +78,7 @@ export async function updateUser(
   if (email !== before.email && (await queryOne('SELECT 1 FROM users WHERE email = $1 AND id <> $2', [email, userId]))) {
     return { error: 'Another user already has this email.' };
   }
-  await query('UPDATE users SET name = $2, email = $3, phone = $4, city = $5, country = $6, role = $7 WHERE id = $1', [
+  await query('UPDATE users SET name = $2, email = $3, phone = $4, city = $5, country = $6, role = $7, mail_hold = mail_hold AND email = $3 WHERE id = $1', [
     userId, name, email, phone, city, country, role,
   ]);
   // A new role or sign-in email: end their sessions so the change takes effect at once.

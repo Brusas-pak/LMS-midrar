@@ -23,6 +23,16 @@
     #wm { position: fixed; z-index: 2147483647; pointer-events: none; color: rgba(255,255,255,.28);
           font-size: 13px; font-weight: 600; transition: top 1s, left 1s; display: none; }
   </style>
+  <script>
+  // Zoom's "leave when the page closes" (leaveOnPageUnload) runs on beforeunload, which also fires when the person
+  // then chooses to stay. Moved to pagehide: only a page that really goes away leaves the class, so a refresh or a
+  // closed tab never keeps an empty name in the meeting.
+  (function () {
+    var add = window.addEventListener, drop = window.removeEventListener;
+    window.addEventListener = function (type, fn, opt) { return add.call(window, type === 'beforeunload' ? 'pagehide' : type, fn, opt); };
+    window.removeEventListener = function (type, fn, opt) { return drop.call(window, type === 'beforeunload' ? 'pagehide' : type, fn, opt); };
+  })();
+  </script>
   <!-- Zoom Meeting SDK, Client View 6.10.5 (UMD build, all files from Zoom's own CDN). -->
   <script src="https://source.zoom.us/6.10.5/lib/vendor/react.min.js"></script>
   <script src="https://source.zoom.us/6.10.5/lib/vendor/react-dom.min.js"></script>
@@ -246,6 +256,7 @@
         ZoomMtg.i18n.load('en-US');
         ZoomMtg.init({
           leaveUrl: leftUrl,
+          leaveOnPageUnload: true,
           patchJsMedia: true,
           disableCORP: !window.crossOriginIsolated,
           // Zoom's own "preview" page asked everyone to press Join a second time, and teachers entered with
@@ -317,7 +328,7 @@
       try { ZoomMtg.leaveMeeting({}); } catch (x) {}
       setTimeout(function () { location.replace(leftUrl); }, 1200);
     });
-    if (chan) chan.onmessage = function (e) { if (e.data === 'take') quit('tab'); };
+    if (chan) chan.onmessage = function (e) { if (e.data === 'take') quit('tab'); if (e.data === 'app') quit('app'); };
     onlyTab(start);
 
     window.addEventListener('pagehide', function () { leave(); free(); });

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { ExternalLink, Video } from 'lucide-react';
-import { openClass, useClassDock } from '@/lib/classDock';
+import { leaveInBrowser, openClass, useClassDock } from '@/lib/classDock';
 import { Stage, type StageInfo } from './Stage';
 
 /**
@@ -26,6 +26,9 @@ export function LiveFrame({ activityId, backHref, info }: { activityId: number; 
       const d = await r.json();
       if (!d.ok) setMsg(d.error || 'Could not open the class.');
       else if (d.url.startsWith('zoommtg://') || d.url.startsWith('/api/live/') || /^https:\/\/([a-z0-9-]+\.)*zoom\.us\//.test(d.url)) {
+        // Open here in the portal too (this tab or another one of this browser): that one leaves first, or the
+        // meeting shows the same person twice.
+        await leaveInBrowser(activityId);
         setMsg('Opening Zoom Workplace. If your browser asks, choose “Open Zoom Meetings”.');
         window.location.href = d.url;
       }

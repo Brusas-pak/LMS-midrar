@@ -172,11 +172,11 @@ export async function requestReset(_prev: ResetState, form: FormData): Promise<R
   if (!(await hitBoth('resetIp', 'resetAll', ip)).ok) return { error: 'Too many requests. Please wait and try again.' };
   if (!(await hit('resetEmail', email)).ok) return { sent: true }; // quietly: no flood of mails to one inbox
 
-  const user = await queryOne<{ id: string; name: string; active: boolean; role: Role }>(
-    "SELECT id, name, active, role FROM users WHERE email = $1 AND approval = 'approved'",
+  const user = await queryOne<{ id: string; name: string; active: boolean; role: Role; mail_hold: boolean }>(
+    "SELECT id, name, active, role, mail_hold FROM users WHERE email = $1 AND approval = 'approved'",
     [email]
   );
-  if (user?.active) {
+  if (user?.active && !user.mail_hold) {
     // Students do not get the link straight away: the office approves the request first.
     if (user.role === 'student') {
       await askPasswordChange(Number(user.id), 'forgot');

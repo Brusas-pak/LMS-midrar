@@ -14,7 +14,7 @@ import { EnrollmentAction, EnrollPanel, InfoPanel, PasswordPanel, type Avail } f
 
 export const metadata = { title: 'User profile' };
 
-type U = { id: string; name: string; email: string; phone: string; city: string; country: string; role: string; active: boolean; created_at: Date | string; last_in: Date | string | null };
+type U = { id: string; name: string; email: string; phone: string; city: string; country: string; role: string; active: boolean; mail_hold: boolean; created_at: Date | string; last_in: Date | string | null };
 
 const when = (d: Date | string | null) =>
   d ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Karachi' }).format(new Date(d)) : '—';
@@ -35,7 +35,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/users/[id]'>)
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
   const u = await queryOne<U>(
-    `SELECT id, name, email, phone, city, country, role, active, created_at,
+    `SELECT id, name, email, phone, city, country, role, active, mail_hold, created_at,
             GREATEST((SELECT max(created_at) FROM sessions WHERE user_id = users.id), (SELECT max(at) FROM security_log WHERE user_id = users.id AND kind IN ('login', 'login_new_device'))) AS last_in
        FROM users WHERE id = $1 AND ($2::boolean OR NOT super_admin OR id = $3)`,
     [id, me.superAdmin, me.id]
@@ -89,6 +89,11 @@ async function Content({ params, searchParams }: PageProps<'/admin/users/[id]'>)
       {tab === 'info' && (
         <>
           <InfoPanel u={{ id, name: u.name, email: u.email, phone: u.phone, city: u.city, country: u.country, role: u.role }} self={self} />
+          {u.mail_hold && (
+            <p className="card mt-5 px-4 py-3 text-sm text-muted">
+              This account has a made-up email, so nothing is ever emailed to it. Set its password here, and write the real email when you have it.
+            </p>
+          )}
           <Devices userId={id} canSignOut={u.role !== 'admin' || self || me.superAdmin} />
         </>
       )}

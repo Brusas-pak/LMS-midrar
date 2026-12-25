@@ -21,6 +21,9 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS approved_by bigint REFERENCES users(i
 ALTER TABLE users ADD COLUMN IF NOT EXISTS approved_at timestamptz;
 -- Profile photo (a small square JPEG made in the browser). Older photos stay in storage.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS photo_key text;
+-- The email is a made-up one (test accounts): never send anything to it, since the address may belong to a stranger
+-- who could then set the password. Cleared when an admin writes the real email.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS mail_hold boolean NOT NULL DEFAULT false;
 DO $$ BEGIN
   ALTER TABLE users ADD CONSTRAINT users_approval_chk CHECK (approval IN ('pending', 'approved', 'rejected'));
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
