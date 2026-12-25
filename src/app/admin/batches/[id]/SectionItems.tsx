@@ -3,7 +3,7 @@
 import { IdChip } from '@/components/IdChip';
 import { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Trash2, ArrowDown, ArrowUp, Check, ClipboardCheck, Download, Eye, EyeOff, Link2, Pencil, Upload, Video, X } from 'lucide-react';
+import { Trash2, ArrowDown, ArrowUp, Check, ClipboardCheck, Download, Eye, EyeOff, Globe, Link2, Pencil, Upload, Video, X } from 'lucide-react';
 import { createExam } from '@/app/actions/exams';
 import { addLink, archiveActivity, moveActivity, renameActivity, scheduleLiveClass, setActivityFlag, updateLiveClass } from '@/app/actions/content';
 import type { ActionResult } from '@/app/actions/courses';
@@ -20,6 +20,7 @@ export type Item = {
   url: string | null;
   visible: boolean;
   allowDownload: boolean;
+  demo: boolean;
   live?: { when: string; local: string; minutes: number; attended: number; batchId: number };
 };
 
@@ -124,7 +125,8 @@ function Row({ item, canEdit, manageLive = false, first, last }: { item: Item; c
               {item.size ? ` · ${formatSize(item.size)}` : ''}
               {!item.visible && ' · hidden from students'}
               {item.kind === 'exam' && ' · open to add questions, times and see results'}
-              {item.allowDownload && item.kind !== 'link' && item.kind !== 'live' && item.kind !== 'exam' && ' · download on'}
+              {item.allowDownload && item.kind !== 'link' && item.kind !== 'live' && item.kind !== 'exam' && !canEdit && ' · download on'}
+              {item.demo && !canEdit && ' · free demo'}
             </span>
           </a>
         )}
@@ -154,15 +156,6 @@ function Row({ item, canEdit, manageLive = false, first, last }: { item: Item; c
             >
               {item.visible ? <Eye size={14} /> : <EyeOff size={14} />}
             </IconBtn>
-            {item.kind !== 'link' && item.kind !== 'live' && item.kind !== 'exam' && (
-              <IconBtn
-                label={item.allowDownload ? 'Stop downloads' : 'Allow downloads'}
-                onClick={() => run(() => setActivityFlag(item.id, 'allow_download', !item.allowDownload))}
-                disabled={pending}
-              >
-                <Download size={14} className={item.allowDownload ? 'text-brand-dark' : ''} />
-              </IconBtn>
-            )}
             {!item.live && <CopyItemButton id={item.id} title={item.title} />}
             <IconBtn label={item.live ? 'Edit class' : 'Rename item'} onClick={() => (item.live ? editLive() : setEditing(true))}>
               <Pencil size={14} />
@@ -182,6 +175,32 @@ function Row({ item, canEdit, manageLive = false, first, last }: { item: Item; c
           </span>
         )}
       </div>
+      {canEdit && !editing && item.kind !== 'live' && item.kind !== 'exam' && (
+        <div className="mt-2 flex flex-wrap gap-2 pl-8">
+          <Pill
+            on={item.demo}
+            disabled={pending}
+            icon={<Globe size={13} />}
+            label="Free demo"
+            title={item.demo ? 'Visitors can open this without an account. Press to stop.' : 'Let visitors open this on the course page, without an account'}
+            onClick={() => {
+              if (!item.demo && !confirm(`Show "${item.title}" as a free demo? Anyone on the website can open it without an account.`)) return;
+              run(() => setActivityFlag(item.id, 'is_demo', !item.demo));
+            }}
+          />
+          {item.kind !== 'link' && (
+            <Pill
+              on={item.allowDownload}
+              disabled={pending}
+              icon={<Download size={13} />}
+              label="Students can download"
+              title={item.allowDownload ? 'Enrolled students can save this file. Press to stop.' : 'Let enrolled students save this file'}
+              onClick={() => run(() => setActivityFlag(item.id, 'allow_download', !item.allowDownload))}
+            />
+          )}
+          {item.demo && !item.visible && <span className="self-center text-xs text-amber-700">Hidden, so the demo is not shown either.</span>}
+        </div>
+      )}
       {liveEdit && item.live && (
         <div className="mt-2 space-y-2 rounded-xl border border-line bg-paper/50 p-3">
           <input className="input py-1.5" maxLength={150} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Class title" aria-label="Class title" />
@@ -235,6 +254,8 @@ function AddBar({ sectionId, zoomReady, zoomAccounts, recDefault }: { sectionId:
   const [examOpen, setExamOpen] = useState(false);
   const [exam, setExam] = useState({ title: '', opens: '', closes: '', minutes: '30' });
   const [drag, setDrag] = useState(false);
+  const [upDemo, setUpDemo] = useState(false);
+  const [upDown, setUpDown] = useState(false);
   const { pending, error, run } = useRun();
 
   const uploadOne = (file: File, index: number) =>
@@ -242,7 +263,7 @@ function AddBar({ sectionId, zoomReady, zoomAccounts, recDefault }: { sectionId:
       const set = (patch: Partial<Upload>) =>
         setUploads((u) => u.map((x, i) => (i === index ? { ...x, ...patch } : x)));
       const xhr = new XMLHttpRequest();
-      const q = new URLSearchParams({ section: String(sectionId), name: file.name });
+      const q = new URLSearchParams({ section: String(sectionId), name: file.name, demo: upDemo ? '1' : '0', download: upDown ? '1' : '0' });
       xhr.open('PUT', `/api/upload?${q}`);
       xhr.upload.onprogress = (e) => e.lengthComputable && set({ percent: Math.round((e.loaded / e.total) * 100) });
       xhr.onload = () => {
@@ -272,6 +293,7 @@ function AddBar({ sectionId, zoomReady, zoomAccounts, recDefault }: { sectionId:
     if (fileRef.current) fileRef.current.value = '';
     router.refresh();
     setUploads((u) => u.filter((x) => x.error)); // keep only failed ones on screen
+    setUpDemo(false); // a demo is public: chosen again for each upload
   };
 
   return (
@@ -468,9 +490,31 @@ function AddBar({ sectionId, zoomReady, zoomAccounts, recDefault }: { sectionId:
             <span className="add-tile-label"><ClipboardCheck size={14} /> Exam</span>
             <span className="add-tile-hint">Timed, marked for you</span>
           </button>
+          <div className="col-span-full flex flex-wrap items-center gap-2 text-xs text-muted">
+            Next upload:
+            <Pill on={upDemo} icon={<Globe size={13} />} label="Free demo" title="Visitors can open it on the course page, without an account" onClick={() => setUpDemo(!upDemo)} />
+            <Pill on={upDown} icon={<Download size={13} />} label="Students can download" title="Enrolled students can save the file" onClick={() => setUpDown(!upDown)} />
+          </div>
         </div>
       )}
     </div>
+  );
+}
+
+/** A small on/off switch shown as a pill. */
+function Pill({ on, label, title, icon, disabled, onClick }: { on: boolean; label: string; title: string; icon: React.ReactNode; disabled?: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      title={title}
+      disabled={disabled}
+      onClick={onClick}
+      className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition disabled:opacity-50 ${on ? 'border-brand bg-brand-soft text-brand-dark' : 'border-line text-muted hover:border-brand hover:text-ink'}`}
+    >
+      {icon} {label} <span className={`h-2 w-2 rounded-full ${on ? 'bg-brand' : 'bg-line'}`} aria-hidden />
+    </button>
   );
 }
 

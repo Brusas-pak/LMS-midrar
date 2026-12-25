@@ -107,7 +107,7 @@ export function BatchForm({ batch, canEdit }: { batch: B; canEdit: boolean }) {
         </label>
       </fieldset>
       <FormError message={state?.error} />
-      {state?.saved && <p className="rounded-xl bg-green-50 px-3 py-2 text-sm text-green-700">Saved.</p>}
+      {state?.saved && <p className="rounded-xl bg-green-50 px-3 py-2 text-sm text-green-700">Saved.{state.moved ? ` ${state.moved} ${state.moved === 1 ? 'student now has' : 'students now have'} access until the new end date.` : ''}</p>}
       {canEdit && <SubmitButton>Save batch</SubmitButton>}
     </form>
   );

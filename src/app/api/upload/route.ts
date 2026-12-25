@@ -9,7 +9,7 @@ const fail = (status: number, error: string) => Response.json({ ok: false, error
 
 /**
  * Admin uploads one file into a section.
- * PUT /api/upload?section=12&name=notes.pdf&title=Notes  (body = the raw file, streamed to storage)
+ * PUT /api/upload?section=12&name=notes.pdf&title=Notes&demo=1&download=1  (body = the raw file, streamed to storage)
  */
 export async function PUT(request: NextRequest) {
   const user = await getCurrentUser();
@@ -23,6 +23,9 @@ export async function PUT(request: NextRequest) {
   const sectionId = Number(params.get('section'));
   const name = String(params.get('name') || '').slice(0, 200);
   const title = String(params.get('title') || '').trim().replace(/\s+/g, ' ').slice(0, 150) || name.replace(/\.[^.]+$/, '');
+
+  const demo = params.get('demo') === '1';
+  const download = params.get('download') === '1';
 
   const type = fileTypeOf(name);
   if (!type) return fail(400, 'This file type is not allowed. Use PDF, image, MP4/WebM video, MP3/M4A audio, or Word/PowerPoint/Excel.');
@@ -49,14 +52,14 @@ export async function PUT(request: NextRequest) {
   if (size === 0) return fail(400, 'The file is empty.');
 
   const row = await queryOne<{ id: string }>(
-    `INSERT INTO activities (section_id, kind, title, file_key, file_name, mime, size_bytes, created_by, sort)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
+    `INSERT INTO activities (section_id, kind, title, file_key, file_name, mime, size_bytes, created_by, is_demo, allow_download, sort)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
              COALESCE((SELECT MAX(sort) + 1 FROM activities WHERE section_id = $1), 0))
      RETURNING id`,
-    [sectionId, type.kind, title, key, name, type.mime, size, user.id]
+    [sectionId, type.kind, title, key, name, type.mime, size, user.id, demo, download]
   );
   const id = Number(row!.id);
-  await audit(user.id, 'upload', 'activity', id, { sectionId, title, name, size });
+  await audit(user.id, 'upload', 'activity', id, { sectionId, title, name, size, demo, download });
   revalidatePath(`/admin/batches/${section.batch_id}`);
   return Response.json({ ok: true, id });
 }

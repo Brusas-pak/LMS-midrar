@@ -134,11 +134,15 @@ async function Courses({ id, active }: { id: number; active: boolean }) {
   );
   const enrolledIds = new Set(rows.filter((r) => r.status === 'allowed').map((r) => Number(r.batch_id)));
   const batches = (
-    await query<{ id: string; title: string; course: string; status: string; ended: boolean }>(
-      `SELECT b.id, b.title, c.title AS course, b.status, (b.end_date IS NOT NULL AND b.end_date < CURRENT_DATE) AS ended
-         FROM batches b JOIN courses c ON c.id = b.course_id WHERE NOT b.archived ORDER BY b.id DESC LIMIT 500`
+    await query<{ id: string; title: string; course: string; status: string; ended: boolean; over: boolean | null }>(
+      `SELECT b.id, b.title, c.title AS course, b.status, (b.end_date IS NOT NULL AND b.end_date < CURRENT_DATE) AS ended,
+              (e.expires_at < CURRENT_DATE OR (b.end_date < CURRENT_DATE AND NOT COALESCE(e.expires_at > b.end_date, false))) AS over
+         FROM batches b JOIN courses c ON c.id = b.course_id
+         LEFT JOIN enrollments e ON e.batch_id = b.id AND e.user_id = $1 AND e.status = 'allowed'
+        WHERE NOT b.archived ORDER BY b.id DESC LIMIT 500`,
+      [id]
     )
-  ).map<Avail>((b) => ({ id: Number(b.id), title: b.title, course: b.course, status: b.status, ended: b.ended, enrolled: enrolledIds.has(Number(b.id)) }));
+  ).map<Avail>((b) => ({ id: Number(b.id), title: b.title, course: b.course, status: b.status, ended: b.ended, enrolled: enrolledIds.has(Number(b.id)), over: !!b.over }));
 
   return (
     <div className="space-y-4">

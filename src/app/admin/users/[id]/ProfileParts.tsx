@@ -123,7 +123,7 @@ export function PasswordPanel({ userId }: { userId: number }) {
 
 const SORT = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 
-export type Avail = { id: number; title: string; course: string; status: string; ended: boolean; enrolled: boolean };
+export type Avail = { id: number; title: string; course: string; status: string; ended: boolean; enrolled: boolean; over: boolean };
 
 /** Enroll the student in one or more batches: search, tick, optional expiry, Enroll. */
 export function EnrollPanel({ userId, batches }: { userId: number; batches: Avail[] }) {
@@ -143,7 +143,6 @@ export function EnrollPanel({ userId, batches }: { userId: number; batches: Avai
     return batches
       .filter(
         (b) =>
-          !b.enrolled &&
           (hidden || b.status === 'published' || b.status === 'coming_soon') &&
           (ended || !b.ended) &&
           (!t || String(b.id) === t || b.title.toLowerCase().includes(t) || b.course.toLowerCase().includes(t))
@@ -178,15 +177,21 @@ export function EnrollPanel({ userId, batches }: { userId: number; batches: Avai
         {list.length === 0 && <li className="p-4 text-sm text-muted">No batches to show.</li>}
         {list.map((b) => {
           const on = picked.includes(b.id);
+          const has = b.enrolled && !b.over; // in it with access: shown, so a search never looks empty, but nothing to do
           return (
             <li key={b.id}>
-              <label className={`flex cursor-pointer items-center gap-3 px-4 py-3 transition hover:bg-paper ${on ? 'bg-brand-soft/40' : ''}`}>
-                <input type="checkbox" className="h-4 w-4 accent-[#f48a33]" checked={on} onChange={() => setPicked(on ? picked.filter((x) => x !== b.id) : [...picked, b.id])} />
+              <label className={`flex items-center gap-3 px-4 py-3 transition ${has ? 'opacity-60' : 'cursor-pointer hover:bg-paper'} ${on ? 'bg-brand-soft/40' : ''}`}>
+                <input type="checkbox" className="h-4 w-4 accent-[#f48a33]" checked={on} disabled={has} onChange={() => setPicked(on ? picked.filter((x) => x !== b.id) : [...picked, b.id])} />
                 <span className="w-12 shrink-0 text-xs text-muted">#{b.id}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{b.title}</span>
                   <span className="block truncate text-xs text-muted">{b.course}</span>
                 </span>
+                {b.enrolled && (
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${b.over ? 'bg-amber-50 text-amber-700' : 'bg-green-50 text-green-700'}`}>
+                    {b.over ? 'Access ended · tick to give it again' : 'Already enrolled'}
+                  </span>
+                )}
                 <span className="shrink-0 rounded-full bg-paper px-2 py-0.5 text-[11px] font-semibold capitalize text-muted">
                   {b.ended ? 'Ended' : b.status.replace('_', ' ')}
                 </span>

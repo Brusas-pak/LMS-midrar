@@ -78,10 +78,10 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
   const itemRows = sections.length
     ? await query<{
         id: string; section_id: string; kind: string; title: string; size_bytes: string | null;
-        url: string | null; visible: boolean; allow_download: boolean;
+        url: string | null; visible: boolean; allow_download: boolean; is_demo: boolean;
         start_at: Date | string | null; duration_min: number | null; attended: string | null;
       }>(
-        `SELECT a.id, a.section_id, a.kind, a.title, a.size_bytes, a.url, a.visible, a.allow_download,
+        `SELECT a.id, a.section_id, a.kind, a.title, a.size_bytes, a.url, a.visible, a.allow_download, a.is_demo,
                 l.start_at, l.duration_min,
                 (SELECT count(DISTINCT t.user_id) FROM live_attendance t WHERE t.activity_id = a.id) AS attended
            FROM activities a LEFT JOIN live_classes l ON l.activity_id = a.id
@@ -94,7 +94,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
     const list = itemsBySection.get(String(r.section_id)) ?? [];
     list.push({
       id: Number(r.id), kind: r.kind, title: r.title, size: r.size_bytes ? Number(r.size_bytes) : null,
-      url: r.url, visible: r.visible, allowDownload: r.allow_download,
+      url: r.url, visible: r.visible, allowDownload: r.allow_download, demo: r.is_demo,
       live: r.start_at
         ? { when: formatClassTime(r.start_at), local: karachiLocal(r.start_at), minutes: Number(r.duration_min), attended: Number(r.attended ?? 0), batchId: id }
         : undefined,
@@ -119,6 +119,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
     expired: r.expired, watched: Number(r.watched),
   }));
 
+  const batchEnded = !!batch.end_date && day(batch.end_date) < new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date());
   const recDefault = editing
     ? Boolean((await queryOne<{ value: { autoAdd?: boolean } }>("SELECT value FROM app_settings WHERE key = 'recordings'"))?.value?.autoAdd)
     : false;
@@ -313,7 +314,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
               <ChevronDown size={17} className="text-muted transition group-open/st:rotate-180" />
             </summary>
             <div className="px-4 pb-4">
-              <Students rows={enrolled} isAdmin={canEdit} />
+              <Students rows={enrolled} isAdmin={canEdit} reopen={batchEnded ? undefined : { batchId: id, until: day(batch.end_date) }} />
             </div>
           </details>
         </div>

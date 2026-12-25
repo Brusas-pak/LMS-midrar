@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ReopenExpired } from './ReopenExpired';
 
 export type Enrolled = {
   id: number;
@@ -15,7 +16,8 @@ export type Enrolled = {
  * Who is enrolled in this batch: a list to look at. Enrolling and unenrolling happen on the student's
  * profile (Users → student), in one place, like the old LMS.
  */
-export function Students({ rows, isAdmin }: { rows: Enrolled[]; isAdmin: boolean }) {
+export function Students({ rows, isAdmin, reopen }: { rows: Enrolled[]; isAdmin: boolean; reopen?: { batchId: number; until: string } }) {
+  const expired = rows.filter((r) => r.expired && r.status === 'allowed').length;
   return (
     <div>
       {isAdmin && (
@@ -24,6 +26,7 @@ export function Students({ rows, isAdmin }: { rows: Enrolled[]; isAdmin: boolean
           <Link href="/admin/users?role=student" className="font-semibold text-brand-dark hover:underline">Users</Link>.
         </p>
       )}
+      {isAdmin && reopen && expired > 0 && <ReopenExpired batchId={reopen.batchId} count={expired} until={reopen.until} />}
       <ul className="mt-2 divide-y divide-line text-sm">
         {rows.length === 0 && <li className="py-2 text-xs text-muted">No students enrolled yet.</li>}
         {rows.map((r) => (

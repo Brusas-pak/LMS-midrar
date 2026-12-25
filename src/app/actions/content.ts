@@ -79,11 +79,12 @@ export async function archiveActivity(id: number): Promise<ActionResult> {
   return removeActivity(admin.id, id);
 }
 
-/** Show/hide for students, or allow/stop downloads. */
-export async function setActivityFlag(id: number, flag: 'visible' | 'allow_download', value: boolean): Promise<ActionResult> {
+/** Show/hide for students, allow/stop downloads, or make it a public demo. Live classes and exams can never be demos. */
+export async function setActivityFlag(id: number, flag: 'visible' | 'allow_download' | 'is_demo', value: boolean): Promise<ActionResult> {
   const admin = await requireUser('admin');
-  const column = flag === 'visible' ? 'visible' : 'allow_download'; // fixed list, never from input
-  const row = await queryOne(`UPDATE activities SET ${column} = $2 WHERE id = $1 AND NOT archived RETURNING id`, [id, !!value]);
+  const column = flag === 'visible' ? 'visible' : flag === 'is_demo' ? 'is_demo' : 'allow_download'; // fixed list, never from input
+  const only = column === 'is_demo' ? "AND kind NOT IN ('live', 'exam')" : '';
+  const row = await queryOne(`UPDATE activities SET ${column} = $2 WHERE id = $1 AND NOT archived ${only} RETURNING id`, [id, !!value]);
   if (!row) return { ok: false, error: 'Not found.' };
   await audit(admin.id, 'update', 'activity', id, { [column]: !!value });
   refresh(await batchOfActivity(id));

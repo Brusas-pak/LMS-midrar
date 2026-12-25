@@ -3,7 +3,9 @@ import { formatPrice } from '@/lib/price';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { BookOpen, CalendarDays, Check, ChevronDown, ChevronLeft, Clock, Languages, PlayCircle, Radio, Signal } from 'lucide-react';
+import { DemoLessons } from './DemoLessons';
 import { EnrolPanel } from './EnrolPanel';
+import { publicDemos } from '@/lib/demo';
 import { query, queryOne } from '@/lib/db';
 import { INSTITUTE } from '@/lib/institute';
 import { CoverImage } from '../../HomeCourses';
@@ -105,6 +107,7 @@ async function Content({ params }: PageProps<'/courses/[id]'>) {
   );
   // Only a real programme (diploma in semesters) lists its other parts; groups like 'Individual Courses' never do.
   const programme = parts.length > 1 && /diploma|programme|program|alim/i.test(b.qualification);
+  const demos = await publicDemos(id);
   const instructors = await publicInstructors(Number(b.course_id));
   const teachers = await query<{ name: string }>(
     `SELECT u.name FROM batch_trainers t JOIN users u ON u.id = t.user_id WHERE t.batch_id = $1 AND t.active AND u.active ORDER BY u.name`,
@@ -140,6 +143,7 @@ async function Content({ params }: PageProps<'/courses/[id]'>) {
           <h1 className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">{b.course}</h1>
           <p className="mt-1 text-lg text-muted">{b.title}</p>
           {intro && <p className="mt-4 max-w-2xl text-muted">{intro}</p>}
+          {demos.length > 0 && <DemoLessons demos={demos} />}
 
           {about.length > 0 && (
             <section className="mt-8">
@@ -272,6 +276,9 @@ async function Content({ params }: PageProps<'/courses/[id]'>) {
               </div>
             ))}
           </dl>
+          {demos.length > 0 && (
+            <a href="#demo" className="btn-ghost mt-5 w-full justify-center"><PlayCircle size={16} /> Watch the free demo</a>
+          )}
           <div className="mt-6 border-t border-line pt-5">
             <EnrolPanel course={b.course} batch={b.title} whatsapp={INSTITUTE.whatsapp} />
           </div>

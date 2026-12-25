@@ -114,9 +114,9 @@ async function batchIdFor(kind: Level, id: number): Promise<number | undefined> 
 const STATUSES = ['draft', 'published', 'coming_soon', 'private'] as const;
 
 export async function updateBatch(
-  _prev: { error?: string; saved?: boolean } | undefined,
+  _prev: { error?: string; saved?: boolean; moved?: number } | undefined,
   form: FormData
-): Promise<{ error?: string; saved?: boolean }> {
+): Promise<{ error?: string; saved?: boolean; moved?: number }> {
   const admin = await requireUser('admin');
   const id = Number(form.get('id'));
   const title = cleanTitle(String(form.get('title') || ''));
@@ -138,6 +138,7 @@ export async function updateBatch(
   if (!STATUSES.includes(status as (typeof STATUSES)[number])) return { error: 'Pick a status.' };
   if (start && end && end < start) return { error: 'End date is before the start date.' };
 
+  const before = await queryOne<{ end: string | null }>("SELECT to_char(end_date, 'YYYY-MM-DD') AS end FROM batches WHERE id = $1", [id]);
   const row = await queryOne(
     `UPDATE batches SET title = $2, status = $3, start_date = $4, end_date = $5, short_desc = $6,
             price = $7, duration = $8, sessions = $9, delivery = $10, in_popup = $11, in_order = $12
@@ -146,9 +147,45 @@ export async function updateBatch(
   );
   if (!row) return { error: 'Batch not found.' };
   await audit(admin.id, 'update', 'batch', id, { title, status, start, end, price, duration, sessions, delivery, inPopup, inOrder });
+  // The batch now runs longer: students whose access ran to the old end (or past it) go on to the new end too.
+  // Someone given a shorter time than the batch on purpose keeps that; the Students list offers to extend them.
+  let moved = 0;
+  if (before?.end && (!end || end > before.end)) {
+    const rows = await query<{ id: string; was: string }>(
+      `WITH t AS (SELECT id, to_char(expires_at, 'YYYY-MM-DD') AS was FROM enrollments
+                   WHERE batch_id = $1 AND status = 'allowed' AND expires_at >= $2::date AND ($3::date IS NULL OR expires_at < $3::date) FOR UPDATE)
+       UPDATE enrollments e SET expires_at = $3::date FROM t WHERE e.id = t.id RETURNING e.id, t.was`,
+      [id, before.end, end]
+    );
+    moved = rows.length;
+    if (moved) await audit(admin.id, 'extend-access', 'batch', id, { to: end, was: rows.map((r) => [Number(r.id), r.was]) });
+  }
   refresh(id);
   revalidatePath('/');
-  return { saved: true };
+  revalidatePath('/dashboard');
+  return { saved: true, moved };
+}
+
+/** Gives students whose own access has run out the rest of the batch (until its end date, or no limit when it has none). */
+export async function reopenExpired(batchId: number): Promise<ActionResult> {
+  const admin = await requireUser('admin');
+  if (!Number.isSafeInteger(batchId) || batchId <= 0) return { ok: false, error: 'Batch not found.' };
+  const b = await queryOne<{ end: string | null; ended: boolean }>(
+    `SELECT to_char(end_date, 'YYYY-MM-DD') AS end, COALESCE(end_date < CURRENT_DATE, false) AS ended FROM batches WHERE id = $1 AND NOT archived`,
+    [batchId]
+  );
+  if (!b) return { ok: false, error: 'Batch not found.' };
+  if (b.ended) return { ok: false, error: 'This batch has ended. Give it a later end date first.' };
+  const rows = await query<{ id: string; was: string }>(
+    `WITH t AS (SELECT id, to_char(expires_at, 'YYYY-MM-DD') AS was FROM enrollments
+                 WHERE batch_id = $1 AND status = 'allowed' AND expires_at < CURRENT_DATE FOR UPDATE)
+     UPDATE enrollments e SET expires_at = $2::date FROM t WHERE e.id = t.id RETURNING e.id, t.was`,
+    [batchId, b.end]
+  );
+  if (rows.length) await audit(admin.id, 'extend-access', 'batch', batchId, { to: b.end, was: rows.map((r) => [Number(r.id), r.was]) });
+  refresh(batchId);
+  revalidatePath('/dashboard');
+  return { ok: true };
 }
 
 /** Sets or clears a batch's cover picture (key from /api/img). */

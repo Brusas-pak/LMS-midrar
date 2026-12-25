@@ -265,6 +265,13 @@ Then run `npm install`.
 - A Basic account runs one meeting at a time, and a meeting left without "End" can stay open for 10+ minutes and block the next one: press End > End meeting for all.
 - Phone notifications for every dashboard reminder (`sendDashboardReminders` in `lib/pushReminders.ts`): class notices (new, moved, cancelled, recorded only, note), live now, exam coming, viva now / missed, flashcards (once a day from 4 pm), access ended, course finishing. Each once (`push_sent`), quiet from 10 pm to 8 am except new notices, live classes, exams opening and a viva; more than 3 at once = two and a summary.
 
+61. **2026-12-25.** Free demo lessons, download switch, and access that follows the batch.
+- `activities.is_demo` (off by default; never for live classes or exams). In "Edit content" every file/link has two switches side by side: "Free demo" and "Students can download"; the same two sit under the add tiles for the next upload (demo resets after each upload). Turning a demo on asks first, because it is public. Copied items are never demos.
+- Visitors see "Free demo" on `/courses/[id]` (`DemoLessons.tsx`); files come from `/api/demo/[id]`, which checks in one query (`lib/demo.ts`) that the item is marked, visible and its batch published or coming soon. Inline only, limited per IP. `/api/files` still needs a sign-in. Both use `lib/serveFile.ts`.
+- Giving a batch a later end date (or none) moves on the students whose own access ran to the old end or past it (`updateBatch`, old dates in the audit log). Someone with a deliberately shorter date keeps it; the batch's Students list then offers "Give access until ..." (`reopenExpired`).
+- User > Enroll in courses shows batches the student is already in ("Already enrolled", or "Access ended, tick to give it again") instead of hiding them.
+- Design mockup of every page (sample data, not in git): `.data/mockups/lms-all-pages.html`. Waiting for the owner's OK; the pages before sign-in stay as they are.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

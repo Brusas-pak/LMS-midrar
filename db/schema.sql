@@ -923,6 +923,8 @@ CREATE OR REPLACE TRIGGER access_requests_no_delete BEFORE DELETE ON access_requ
 -- Watch in order: in such a batch a recording opens only after the earlier ones in its subject are 90% watched.
 ALTER TABLE batches ADD COLUMN IF NOT EXISTS in_order boolean NOT NULL DEFAULT false;
 -- The real length of a video, the longest any player has reported, so a faked short length cannot finish it early.
+-- Demo item: anyone may open it on the public course page, without signing in. Off unless an admin turns it on.
+ALTER TABLE activities ADD COLUMN IF NOT EXISTS is_demo boolean NOT NULL DEFAULT false;
 ALTER TABLE activities ADD COLUMN IF NOT EXISTS duration_sec integer CHECK (duration_sec IS NULL OR duration_sec BETWEEN 0 AND 86400);
 
 -- ── Letters of Recommendation (moved in from the LoR portal) ─────────────────
