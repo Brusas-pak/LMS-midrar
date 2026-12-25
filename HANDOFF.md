@@ -306,6 +306,8 @@ Then run `npm install`.
 
 74. **2026-12-25.** My courses: a batch card without recordings no longer leaves an empty gap beside a card with a progress bar; its cover picture takes the spare height (`batch-cover-grow`).
 
+75. **2026-12-25.** Student dashboard (site and app): "Coming soon" and a new "More courses" slider show the fee and open the course page; "From our blog" with the six newest blogs. Users: disabled accounts leave the lists and sit under a "Disabled" filter (search still finds them). On the demo the real instructors were made teachers of the open batches of their courses, and the test accounts Trainer 1, 2, 3 were disabled.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

@@ -99,6 +99,7 @@ export function UsersFilter({ q, role }: { q: string; role: string }) {
         ['student', 'Students'],
         ['trainer', 'Trainers'],
         ['admin', 'Admins'],
+        ['disabled', 'Disabled'],
       ].map(([value, label]) => (
         <button
           key={value}

@@ -18,11 +18,11 @@ async function Content({ searchParams }: PageProps<'/admin/users'>) {
   const me = await requireUser('admin');
   const sp = await searchParams;
   const q = String(sp.q || '').trim();
-  const role = ['admin', 'trainer', 'student'].includes(String(sp.role)) ? String(sp.role) : '';
+  const role = ['admin', 'trainer', 'student', 'disabled'].includes(String(sp.role)) ? String(sp.role) : '';
 
   const users = await query<U>(
     `SELECT id, name, email, phone, role, active, approval FROM users
-      WHERE ($1 = '' OR role = $1)
+      WHERE CASE WHEN $1 = 'disabled' THEN NOT active ELSE ($1 = '' OR role = $1) AND (active OR $2 <> '') END
         AND ($2 = '' OR name ILIKE '%' || $2 || '%' OR email ILIKE '%' || $2 || '%' OR phone ILIKE '%' || $2 || '%' OR id::text = $2)
         AND ($3::boolean OR NOT super_admin)
       ORDER BY id DESC LIMIT 200`,
@@ -41,7 +41,7 @@ async function Content({ searchParams }: PageProps<'/admin/users'>) {
       <div className="mb-5 flex flex-wrap items-end gap-3">
         <div className="mr-auto">
           <h1 className="text-xl font-bold tracking-tight">Users</h1>
-          <p className="text-sm text-muted">Admins, trainers and students. Open a name for the profile, enrollments and invoices. Accounts are disabled, never deleted.</p>
+          <p className="text-sm text-muted">Admins, trainers and students. Open a name for the profile, enrollments and invoices. Accounts are disabled, never deleted; a disabled one moves to Disabled (search finds it too).</p>
         </div>
         <div className="flex flex-col items-stretch gap-2">
           <ExportMenu />
