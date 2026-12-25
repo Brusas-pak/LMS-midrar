@@ -82,11 +82,22 @@ export async function setInstructorVisible(id: number, visible: boolean): Promis
   return { ok: true };
 }
 
+/** The Delete button: gone from the website and the list. The row is kept, so it can be restored. */
 export async function archiveInstructor(id: number): Promise<ActionResult> {
   const admin = await requireUser('admin');
   const row = await queryOne('UPDATE instructors SET archived = true WHERE id = $1 AND NOT archived RETURNING id', [id]);
   if (!row) return { ok: false, error: 'Not found.' };
   await audit(admin.id, 'archive', 'instructor', id);
+  refresh();
+  return { ok: true };
+}
+
+/** Brings a deleted instructor back, hidden or shown as before. */
+export async function restoreInstructor(id: number): Promise<ActionResult> {
+  const admin = await requireUser('admin');
+  const row = await queryOne('UPDATE instructors SET archived = false WHERE id = $1 AND archived RETURNING id', [id]);
+  if (!row) return { ok: false, error: 'Not found.' };
+  await audit(admin.id, 'restore', 'instructor', id);
   refresh();
   return { ok: true };
 }

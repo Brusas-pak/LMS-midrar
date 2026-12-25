@@ -1,8 +1,8 @@
 'use client';
 
 import { useMemo, useState, useTransition } from 'react';
-import { Archive, ArrowDown, ArrowUp, Eye, EyeOff, Pencil, Plus, Search, UserRound } from 'lucide-react';
-import { archiveInstructor, moveInstructor, saveInstructor, setInstructorVisible, type InstructorInput } from '@/app/actions/instructors';
+import { ArrowDown, ArrowUp, Eye, EyeOff, Pencil, Plus, RotateCcw, Search, Trash2, UserRound } from 'lucide-react';
+import { archiveInstructor, moveInstructor, restoreInstructor, saveInstructor, setInstructorVisible, type InstructorInput } from '@/app/actions/instructors';
 import type { ActionResult } from '@/app/actions/courses';
 import { ImageUpload, imgUrl } from '@/components/ImageUpload';
 import { IconBtn } from '@/components/tree';
@@ -12,7 +12,7 @@ export type CourseOption = { id: number; title: string; group: string };
 
 const EMPTY: InstructorInput = { name: '', title: '', qualifications: '', bio: '', imageKey: null, counsellor: false, courseIds: [] };
 
-export function Instructors({ rows, courses }: { rows: InstructorRow[]; courses: CourseOption[] }) {
+export function Instructors({ rows, deleted, courses }: { rows: InstructorRow[]; deleted: { id: number; name: string; title: string }[]; courses: CourseOption[] }) {
   const [editing, setEditing] = useState<number | 'new' | null>(null);
   const [pending, start] = useTransition();
   const [error, setError] = useState('');
@@ -64,7 +64,7 @@ export function Instructors({ rows, courses }: { rows: InstructorRow[]; courses:
                 {t.counsellor && <span className="rounded-full bg-brand-soft px-2 py-0.5 text-brand-dark">Counsellor</span>}
                 {!t.visible && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-700">Hidden</span>}
               </div>
-              <div className="mt-3 flex gap-0.5">
+              <div className="mt-3 flex items-center gap-0.5">
                 <IconBtn label="Move up" onClick={() => run(() => moveInstructor(t.id, 'up'))} disabled={pending || i === 0}>
                   <ArrowUp size={14} />
                 </IconBtn>
@@ -77,18 +77,40 @@ export function Instructors({ rows, courses }: { rows: InstructorRow[]; courses:
                 <IconBtn label="Edit" onClick={() => setEditing(t.id)}>
                   <Pencil size={14} />
                 </IconBtn>
-                <IconBtn
-                  label="Archive"
-                  onClick={() => confirm(`Archive "${t.name}"? It will be hidden, not deleted.`) && run(() => archiveInstructor(t.id))}
+                <button
+                  type="button"
+                  aria-label={`Delete ${t.name}`}
+                  onClick={() => confirm(`Delete "${t.name}"? They leave the website at once. You can restore them later under “Deleted instructors”. Their trainer login is not touched.`) && run(() => archiveInstructor(t.id))}
                   disabled={pending}
+                  className="ml-auto flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
                 >
-                  <Archive size={14} />
-                </IconBtn>
+                  <Trash2 size={14} /> Delete
+                </button>
               </div>
             </li>
           )
         )}
       </ul>
+
+      {deleted.length > 0 && (
+        <details className="card p-4">
+          <summary className="cursor-pointer text-sm font-semibold">Deleted instructors ({deleted.length})</summary>
+          <p className="mt-1 text-xs text-muted">Not on the website. Restore brings back the photo, details and courses.</p>
+          <ul className="mt-3 divide-y divide-line">
+            {deleted.map((d) => (
+              <li key={d.id} className="flex items-center gap-3 py-2">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold">{d.name}</p>
+                  {d.title && <p className="truncate text-xs text-muted">{d.title}</p>}
+                </div>
+                <button type="button" aria-label={`Restore ${d.name}`} className="btn-ghost shrink-0" disabled={pending} onClick={() => run(() => restoreInstructor(d.id))}>
+                  <RotateCcw size={14} /> Restore
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </div>
   );
 }

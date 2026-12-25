@@ -297,6 +297,8 @@ Then run `npm install`.
 
 69. **2026-12-25.** LIVE NOW no longer sticks. Pressing "Open in Zoom Workplace" (or only opening the portal join page) used to mark the class live until its end. Now Zoom's own status decides, plus a host who is inside the meeting in the portal: `meeting.html` sends `{op:"host"}` on entering and every 25 s (`live_classes.host_seen_at`, counts 90 s). If Zoom does not answer, its last answer is kept up to 5 minutes.
 
+70. **2026-12-25.** Website > Instructors: a red Delete button (was a small Archive icon) and a "Deleted instructors" list with Restore. The row is kept (`archived`; the database refuses real deletes); the trainer login is separate and not touched.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

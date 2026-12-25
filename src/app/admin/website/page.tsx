@@ -130,7 +130,7 @@ async function Welfare({ canEdit }: { canEdit: boolean }) {
 }
 
 async function InstructorsTab() {
-  const [rows, links, courses] = await Promise.all([
+  const [rows, links, courses, gone] = await Promise.all([
     query<{ id: string; name: string; title: string; qualifications: string; bio: string; image_key: string | null; counsellor: boolean; visible: boolean }>(
       'SELECT id, name, title, qualifications, bio, image_key, counsellor, visible FROM instructors WHERE NOT archived ORDER BY sort, id'
     ),
@@ -139,6 +139,7 @@ async function InstructorsTab() {
       `SELECT c.id, c.title, q.title AS grp FROM courses c JOIN qualifications q ON q.id = c.qualification_id
         WHERE NOT c.archived AND NOT q.archived ORDER BY q.sort, q.id, c.sort, c.id`
     ),
+    query<{ id: string; name: string; title: string }>('SELECT id, name, title FROM instructors WHERE archived ORDER BY name, id'),
   ]);
   const list: InstructorRow[] = rows.map((r) => ({
     id: Number(r.id), name: r.name, title: r.title, qualifications: r.qualifications, bio: r.bio, imageKey: r.image_key,
@@ -146,7 +147,7 @@ async function InstructorsTab() {
     courseIds: links.filter((l) => String(l.instructor_id) === String(r.id)).map((l) => Number(l.course_id)),
   }));
   const options: CourseOption[] = courses.map((c) => ({ id: Number(c.id), title: c.title, group: c.grp }));
-  return <Instructors rows={list} courses={options} />;
+  return <Instructors rows={list} deleted={gone.map((r) => ({ ...r, id: Number(r.id) }))} courses={options} />;
 }
 
 async function CounselingTab() {
