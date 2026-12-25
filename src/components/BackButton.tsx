@@ -44,7 +44,9 @@ export function BackButton({ className = '' }: { className?: string }) {
 }
 
 function Back({ className }: { className: string }) {
-  const path = usePathname();
+  // Vercel's server names the home page "/index"; the browser calls it "/". Without this they disagree while the page loads.
+  const raw = usePathname();
+  const path = raw === '/index' ? '/' : raw;
   const router = useRouter();
 
   useEffect(() => {
