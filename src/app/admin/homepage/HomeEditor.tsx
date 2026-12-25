@@ -52,7 +52,7 @@ function BannerRow({ b, first, last }: { b: Banner; first: boolean; last: boolea
   return (
     <li className={`flex flex-wrap items-start gap-4 rounded-xl border border-line p-3 ${b.visible ? '' : 'opacity-60'}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={imgUrl(b.key)} alt="" className="aspect-[1920/700] w-56 shrink-0 rounded-lg object-cover" />
+      <img src={imgUrl(b.key)} alt="" className="aspect-[1920/796] w-56 shrink-0 rounded-lg object-cover" />
       <div className="min-w-48 flex-1 space-y-2">
         <input className="input py-1.5" placeholder="Title (for screen readers, optional)" value={title} onChange={(e) => setTitle(e.target.value)} />
         <input className="input py-1.5" placeholder="Link when clicked, e.g. /courses/12 or https://…" value={link} onChange={(e) => setLink(e.target.value)} />
@@ -95,7 +95,7 @@ function NewBanner() {
     );
   return (
     <div className="mt-4 space-y-2 rounded-xl border border-dashed border-line p-3">
-      <ImageUpload value={key} onChange={setKey} aspect="aspect-[1920/700]" />
+      <ImageUpload value={key} onChange={setKey} aspect="aspect-[1920/796]" />
       <input className="input py-1.5" placeholder="Title (optional)" value={title} onChange={(e) => setTitle(e.target.value)} />
       <input className="input py-1.5" placeholder="Link when clicked (optional)" value={link} onChange={(e) => setLink(e.target.value)} />
       <div className="flex gap-2">

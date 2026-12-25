@@ -40,7 +40,7 @@ export default function Home() {
       <PublicHeader />
 
       <main>
-        <Suspense fallback={<div className="aspect-[1920/700] max-h-[70vh] w-full bg-night" />}>
+        <Suspense fallback={<div className="aspect-[1920/796] w-full bg-night" />}>
           <Hero />
         </Suspense>
 
