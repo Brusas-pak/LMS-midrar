@@ -1162,6 +1162,22 @@ CREATE TABLE IF NOT EXISTS reminders_read (
 );
 CREATE OR REPLACE TRIGGER reminders_read_no_delete BEFORE DELETE ON reminders_read FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 
+-- What the office changed for a student (payment recorded, added to a course, class moved): sent to the phone
+-- at once and shown for 3 days under "For you". The newest per `about` is shown.
+CREATE TABLE IF NOT EXISTS student_updates (
+  id         bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id    bigint      NOT NULL REFERENCES users(id),
+  about      text        NOT NULL CHECK (length(about) BETWEEN 1 AND 60),
+  cat        text        NOT NULL CHECK (cat IN ('class', 'exam', 'result', 'letter', 'access', 'fees', 'help')),
+  title      text        NOT NULL CHECK (length(title) BETWEEN 1 AND 80),
+  body       text        NOT NULL DEFAULT '' CHECK (length(body) <= 300),
+  url        text        NOT NULL CHECK (url LIKE '/%' AND url NOT LIKE '//%' AND length(url) <= 200),
+  batch_id   bigint      REFERENCES batches(id),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS student_updates_user ON student_updates (user_id, created_at DESC);
+CREATE OR REPLACE TRIGGER student_updates_no_delete BEFORE DELETE ON student_updates FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+
 -- Notes, pictures and links a student opened (first and last time, how often), for the activity report.
 CREATE TABLE IF NOT EXISTS file_views (
   user_id     bigint      NOT NULL REFERENCES users(id),

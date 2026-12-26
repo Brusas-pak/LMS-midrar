@@ -6,6 +6,7 @@ import { audit, query, queryOne } from '@/lib/db';
 import { hashPassword, passwordProblem, requireUser, type Role } from '@/lib/auth';
 import { esc, mailConfigured, sendMail } from '@/lib/mail';
 import { siteUrl } from '@/lib/siteUrl';
+import { batchName, tellStudents } from '@/lib/studentUpdates';
 
 const ROLES: Role[] = ['admin', 'trainer', 'student'];
 
@@ -126,6 +127,7 @@ export async function enrollUser(
   if (student.role !== 'student') return { ok: false, error: 'Only students can be enrolled.' };
   const ok = await query<{ id: string }>('SELECT id FROM batches WHERE id = ANY($1::bigint[]) AND NOT archived', [ids]);
   if (ok.length !== ids.length) return { ok: false, error: 'One of these batches is not available.' };
+  let added = 0;
   for (const b of ids) {
     const row = await queryOne<{ id: string; created: boolean }>(
       `INSERT INTO enrollments (user_id, batch_id, expires_at, enrolled_by) VALUES ($1, $2, $3, $4)
@@ -133,9 +135,12 @@ export async function enrollUser(
        RETURNING id, (xmax = 0) AS created`,
       [userId, b, exp, admin.id]
     );
+    if (row!.created) added++;
     await audit(admin.id, row!.created ? 'enroll' : 're-enroll', 'enrollment', Number(row!.id), { userId, batchId: b, expires: exp });
     revalidatePath(`/admin/batches/${b}`);
   }
+  await tellStudents([userId], { about: ids.length === 1 ? `course-${ids[0]}` : `courses-${ids[0]}`, cat: 'access', title: added ? 'You are added to a course' : 'Your course is updated',
+    body: ids.length === 1 ? await batchName(ids[0]) : `${ids.length} courses. Open My courses to see them.`, url: '/dashboard?view=courses' });
   revalidatePath(`/admin/users/${userId}`);
   revalidatePath('/dashboard');
   return { ok: true, count: ids.length };

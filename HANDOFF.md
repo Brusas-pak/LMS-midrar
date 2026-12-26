@@ -362,6 +362,11 @@ Then run `npm install`.
     - `pushReminders.ts` now also sends new lessons, unpaid or late fees and office answers (8 am to 10 pm), so every "For you" line reaches the phone. A new kind of reminder must be added in both files.
     - `/admin/help` (side menu, app More and Profile) and the page after the password explain two-step sign-in step by step: `components/TwoStepGuide.tsx`.
 
+89. **Every office change reaches the student at once (2026-12-26).** `lib/studentUpdates.ts` `tellStudents()` sends the phone notification and keeps the line 3 days under "For you" (`student_updates`, newest per `about`).
+    - Covered: new invoice, payment, corrected payment, invoice cancelled; added to a course (one or bulk), access stopped or opened, more time, batch published; class added, moved or cancelled on the course page; exam time; every printed-copy status, certificate renamed, taken back or restored; ticket answer, closed, reopened; review approved; attendance; LoR copy; password request. LoR statuses already did.
+    - A new staff action that changes something for a student must call it (or `notifyOnce` when the dashboard has its own line for it). Reasons and secrets stay out of the words.
+    - The invoice's "How to pay" WhatsApp message now has the invoice title, course, batch, amount and student name.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

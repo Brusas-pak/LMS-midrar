@@ -4,6 +4,9 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { audit, query, queryOne } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
+import { money } from '@/lib/invoices';
+import { notifyOnce } from '@/lib/push';
+import { tellStudents } from '@/lib/studentUpdates';
 
 export type InvoiceState = { error?: string; ok?: string } | undefined;
 
@@ -23,6 +26,15 @@ const refresh = (id?: number) => {
   if (id) revalidatePath(`/admin/invoices/${id}`);
   revalidatePath('/dashboard/invoices', 'layout');
 };
+
+/** Tells the invoice's student what changed, with what is left to pay now. */
+async function tellInvoice(id: number, title: string, words: (i: { title: string; currency: string; left: number }) => string) {
+  const i = await queryOne<{ user_id: string; title: string; currency: string; left: string; batch_id: string | null }>(
+    `SELECT user_id, title, currency, batch_id, amount - coalesce((SELECT sum(amount) FROM payments WHERE invoice_id = i.id AND NOT voided), 0) AS left FROM invoices i WHERE id = $1`,
+    [id]
+  );
+  if (i) await tellStudents([Number(i.user_id)], { about: `invoice-${id}`, cat: 'fees', title, body: words({ title: i.title, currency: i.currency, left: Number(i.left) }), url: `/dashboard/invoices/${id}`, batchId: i.batch_id ? Number(i.batch_id) : null });
+}
 
 export async function createInvoice(_prev: InvoiceState, form: FormData): Promise<InvoiceState> {
   const admin = await requireUser('admin');
@@ -51,6 +63,8 @@ export async function createInvoice(_prev: InvoiceState, form: FormData): Promis
   );
   const id = Number(row!.id);
   await audit(admin.id, 'create', 'invoice', id, { amount, currency, student: Number(student.id) });
+  // The dashboard has its own "Payment due"; the key is the one the background reminder uses, so it never comes twice.
+  await notifyOnce([Number(student.id)], `fee-${id}-${due && due < new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10) ? 'late' : 'due'}`, { title: 'New invoice', body: `${title} · ${money(amount, currency)}`, url: `/dashboard/invoices/${id}`, tag: `invoice-${id}` });
   refresh(id);
   redirect(`/admin/invoices/${id}`);
 }
@@ -73,6 +87,7 @@ export async function recordPayment(_prev: InvoiceState, form: FormData): Promis
     [id, amount, method, reference, paidOn, admin.id]
   );
   await audit(admin.id, 'record_payment', 'invoice', id, { payment: Number(p!.id), amount, method });
+  await tellInvoice(id, 'Payment received', (i) => `${money(amount, i.currency)} for ${i.title}. ${i.left > 0 ? `${money(i.left, i.currency)} left.` : 'Fully paid.'}`);
   refresh(id);
   return { ok: 'Payment recorded.' };
 }
@@ -88,6 +103,7 @@ export async function voidPayment(paymentId: number, reason: string): Promise<In
   );
   if (!p) return { error: 'Payment not found or already voided.' };
   await audit(admin.id, 'void_payment', 'invoice', Number(p.invoice_id), { payment: paymentId, reason: why });
+  await tellInvoice(Number(p.invoice_id), 'Payment entry corrected', (i) => `${i.title} · ${i.left > 0 ? `${money(i.left, i.currency)} left to pay.` : 'Fully paid.'}`);
   refresh(Number(p.invoice_id));
   return undefined;
 }
@@ -101,6 +117,7 @@ export async function cancelInvoice(id: number, reason: string): Promise<Invoice
   const r = await query('UPDATE invoices SET cancelled = true, cancel_reason = $2 WHERE id = $1 AND NOT cancelled RETURNING id', [id, why]);
   if (!r.length) return { error: 'Invoice not found or already cancelled.' };
   await audit(admin.id, 'cancel', 'invoice', id, { reason: why });
+  await tellInvoice(id, 'Invoice cancelled', (i) => `${i.title}. Nothing to pay for this invoice.`);
   refresh(id);
   return undefined;
 }

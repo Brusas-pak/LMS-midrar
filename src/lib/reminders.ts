@@ -10,7 +10,7 @@ import { LIVE_TODAY } from '@/lib/liveToday';
 import { examsToTake, lorNotes, markedExams, newResults, pkTime } from '@/lib/studentNotes';
 
 /** What a reminder is about; the panel shows them in this order. */
-export type Cat = 'class' | 'exam' | 'new' | 'study' | 'result' | 'letter' | 'access' | 'fees' | 'help';
+export type Cat = 'class' | 'change' | 'exam' | 'new' | 'study' | 'result' | 'letter' | 'access' | 'fees' | 'help';
 export type Note = { key: string; cat: Cat; title: string; text: string; href: string; cta: string; batchId: number | null; /** Changes when something newer is behind the same words (a second answer, another recording). */ ver?: string };
 /** `unread`: not yet shown on the Reminders page. `mark` is what is remembered when it has been. */
 type Seen = { mark: string; unread: boolean };
@@ -36,7 +36,7 @@ export const studentReminders = cache(async (userId: number): Promise<StudentRem
     return b.enrollment !== 'blocked' && end !== null && end >= pkDay(-60) && end <= pkDay(14);
   });
 
-  const [certs, posted, exams, results, marked, lor, decks, fresh, invoices, tickets, classes] = await Promise.all([
+  const [certs, posted, exams, results, marked, lor, decks, fresh, invoices, tickets, classes, updates] = await Promise.all([
     query<{ id: string; title: string; batch_id: string | null }>(
       `SELECT c.id, t.title, c.batch_id FROM certificates c JOIN certificate_templates t ON t.id = c.template_id
         WHERE c.user_id = $1 AND NOT c.revoked AND c.issued_on >= CURRENT_DATE - 30 ORDER BY c.id DESC LIMIT 3`,
@@ -83,10 +83,18 @@ export const studentReminders = cache(async (userId: number): Promise<StudentRem
           [openIds]
         )
       : [],
+    // What the office changed in the last 3 days (lib/studentUpdates), the newest about each thing.
+    query<{ id: string; about: string; cat: Cat; title: string; body: string; url: string; batch_id: string | null }>(
+      `SELECT * FROM (SELECT DISTINCT ON (about) id, about, cat, title, body, url, batch_id FROM student_updates
+         WHERE user_id = $1 AND created_at > now() - interval '3 days' ORDER BY about, id DESC) x ORDER BY id DESC LIMIT 8`,
+      [userId]
+    ),
   ]);
 
   const id = (v: string | null) => (v === null ? null : Number(v));
   const notes: Note[] = [
+    // A ticket answered since, or a copy posted since, has its own line below; the older word about it goes.
+    ...updates.filter((u) => !tickets.some((t) => u.about === `ticket-${t.id}`) && !posted.some((p) => u.about === `post-${p.id}`)).map((u): Note => ({ key: `u${u.id}`, cat: u.cat === 'class' ? 'change' : u.cat, batchId: id(u.batch_id), title: u.title, text: u.body, href: u.url, cta: 'See details' })),
     ...exams.map((e): Note => ({
       key: `e${e.id}`, cat: 'exam', batchId: e.batchId, title: e.open ? `Exam open · closes ${pkTime(e.closesAt)}` : `Exam opens ${pkTime(e.opensAt)}`,
       text: `${e.title} · ${e.subject}`, href: `/learn/${e.batchId}/exam/${e.id}`, cta: e.open ? 'Start the exam' : 'See details',

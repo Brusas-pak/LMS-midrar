@@ -9,6 +9,7 @@ import { useWaiting, wasSeen } from './waiting';
 
 const CATS: { key: Cat; label: string; icon: typeof Video; tone: string }[] = [
   { key: 'class', label: 'Live classes', icon: Video, tone: 'bg-red-50 text-red-600' },
+  { key: 'change', label: 'Class updates', icon: CalendarClock, tone: 'bg-blue-50 text-blue-700' },
   { key: 'exam', label: 'Exams', icon: ClipboardCheck, tone: 'bg-violet-50 text-violet-700' },
   { key: 'new', label: 'New lessons', icon: Sparkles, tone: 'bg-brand-soft text-brand-dark' },
   { key: 'study', label: 'Study', icon: Layers, tone: 'bg-sky-100 text-sky-800' },

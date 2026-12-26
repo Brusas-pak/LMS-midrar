@@ -9,6 +9,7 @@ import type { NoticeItem } from '@/components/NoticeCard';
 export const clock = (iso: string) => new Date(iso).toLocaleString('en-US', { timeZone: 'Asia/Karachi', hour: 'numeric', minute: '2-digit', hour12: true });
 
 const NOTE: Record<Exclude<Cat, 'class'>, { icon: typeof Video; tone: string }> = {
+  change: { icon: Clock3, tone: 'bg-blue-50 text-blue-700' },
   exam: { icon: ClipboardCheck, tone: 'bg-blue-50 text-blue-700' },
   new: { icon: Sparkles, tone: 'bg-violet-50 text-violet-700' },
   study: { icon: Layers, tone: 'bg-violet-50 text-violet-700' },

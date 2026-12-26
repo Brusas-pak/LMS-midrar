@@ -2,6 +2,7 @@ import 'server-only';
 import crypto from 'node:crypto';
 import { audit, query, queryOne } from '@/lib/db';
 import { esc, mailConfigured, sendMail } from '@/lib/mail';
+import { tellStudents } from '@/lib/studentUpdates';
 import { siteUrl } from '@/lib/siteUrl';
 import { notify } from '@/lib/push';
 import { emailButton, emailNote, emailPage, emailRows, emailSmall, greeting } from '@/lib/emailLayout';
@@ -290,10 +291,11 @@ export async function assignLor(adminId: number, id: number, staffId: number | n
 
 /** Soft or printed copy, when the student changes their mind. */
 export async function setLorCopy(adminId: number, id: number, copy: 'soft' | 'hard'): Promise<Result> {
-  const r = await queryOne<{ status: LorStatus }>('UPDATE lor_requests SET copy = $2 WHERE id = $1 AND copy <> $2 RETURNING status', [id, copy]);
+  const r = await queryOne<{ status: LorStatus; user_id: string }>('UPDATE lor_requests SET copy = $2 WHERE id = $1 AND copy <> $2 RETURNING status, user_id', [id, copy]);
   if (!r) return { ok: true };
   await log(id, r.status, r.status, adminId, copy === 'hard' ? 'Changed to a printed copy.' : 'Changed to a soft copy.');
   await audit(adminId, 'change_copy', 'lor_request', id, { copy });
+  await tellStudents([Number(r.user_id)], { about: `lor-copy-${id}`, cat: 'letter', title: 'Your LoR request is updated', body: copy === 'hard' ? 'You will get a printed copy.' : 'You will get a soft copy to download.', url: '/dashboard/lor' });
   return { ok: true };
 }
 

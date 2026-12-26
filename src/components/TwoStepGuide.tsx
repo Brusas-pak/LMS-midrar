@@ -45,6 +45,7 @@ export function TwoStepGuide() {
       </Part>
       <Part title="New phone or lost phone">
         <Say>New phone: open Two-step sign-in in your profile and press Change phone. Lost phone: press Use a backup code when signing in. No codes left: ask the super admin to reset it, then set it up again.</Say>
+        <Say>Stolen phone: tell the super admin at once, even if you have your codes. They set a new password for you and reset two-step sign-in, which signs that phone out.</Say>
       </Part>
     </div>
   );

@@ -2,6 +2,8 @@
 
 import { revalidatePath } from 'next/cache';
 import { notify } from '@/lib/push';
+import { formatClassTime } from '@/lib/live';
+import { batchStudents, tellStudents } from '@/lib/studentUpdates';
 import { audit, query, queryOne } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { openableActivity } from '@/lib/access';
@@ -92,6 +94,8 @@ export async function updateExam(examId: number, s: ExamSettings): Promise<Actio
   const c = checkSettings(s);
   if ('error' in c) return { ok: false, error: c.error! };
   const v = c.v;
+  const was = await queryOne<{ opens_at: Date | string; closes_at: Date | string; title: string; shown: boolean }>(
+    'SELECT t.opens_at, t.closes_at, a.title, a.visible AND NOT a.archived AS shown FROM exams t JOIN activities a ON a.id = t.activity_id WHERE t.activity_id = $1', [examId]);
   const row = await queryOne(
     `UPDATE exams SET opens_at = $2, closes_at = $3, duration_min = $4, pass_percent = $5, max_attempts = $6, show_answers = $7, shuffle = $8
       WHERE activity_id = $1 RETURNING activity_id`,
@@ -99,6 +103,9 @@ export async function updateExam(examId: number, s: ExamSettings): Promise<Actio
   );
   if (!row) return { ok: false, error: 'Exam not found.' };
   await audit(admin.id, 'update', 'exam', examId, { opens: v.opens, closes: v.closes, duration: v.dur, pass: v.pass, attempts: v.tries });
+  const batchId = Number(await batchOfActivity(examId));
+  if (batchId && was?.shown && v.closes.getTime() > Date.now() && (new Date(was.opens_at).getTime() !== v.opens.getTime() || new Date(was.closes_at).getTime() !== v.closes.getTime()))
+    await tellStudents(await batchStudents(batchId), { about: `exam-${examId}`, cat: 'exam', title: 'Exam time changed', body: `${was.title} · ${formatClassTime(v.opens)} to ${formatClassTime(v.closes)}`, url: `/learn/${batchId}/exam/${examId}`, batchId });
   refresh(await batchOfActivity(examId), examId);
   return { ok: true };
 }

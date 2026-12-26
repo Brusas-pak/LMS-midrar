@@ -18,7 +18,17 @@ async function Content({ params }: { params: PageProps<'/dashboard/invoices/[id]
   // Only the student's own invoice; any other id looks the same as a missing one.
   if (!inv || inv.userId !== user.id) return <p className="text-sm text-muted">This invoice could not be found.</p>;
   const balance = inv.amount - inv.paid;
-  const pay = `https://wa.me/${INSTITUTE.whatsapp}?text=${encodeURIComponent(`Assalam u alaikum, I want to pay invoice #${inv.id} (${money(balance, inv.currency)}).`)}`;
+  // Everything the coordinator needs, so nobody has to ask which course it is for.
+  const message = [
+    'Assalam u alaikum, I want to pay this invoice.',
+    '',
+    `Invoice: #${inv.id} (${inv.title})`,
+    ...(inv.course ? [`Course: ${inv.course}`] : []),
+    ...(inv.batch ? [`Batch: ${inv.batch}`] : []),
+    `Amount: ${money(balance, inv.currency)}`,
+    `Student: ${inv.student}`,
+  ];
+  const pay = `https://wa.me/${INSTITUTE.whatsapp}?text=${encodeURIComponent(message.join('\n'))}`;
   return (
     <>
       <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-2">

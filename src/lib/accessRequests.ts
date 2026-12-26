@@ -1,6 +1,6 @@
 import 'server-only';
 import { audit, query, queryOne } from '@/lib/db';
-import { notify } from '@/lib/push';
+import { batchName, dayText, tellStudents } from '@/lib/studentUpdates';
 
 /**
  * More time on an expired batch. The student asks (only for a batch whose access really ended, one open ask
@@ -79,7 +79,8 @@ export async function setAccessDate(adminId: number, enrollmentId: number, until
       `UPDATE access_requests SET status = 'approved', until = $3::date, decided_by = $4, decided_at = now() WHERE user_id = $1 AND batch_id = $2 AND status = 'pending'`,
       [userId, batchId, until, adminId]
     );
-    if (!r.was_open) await notify([userId], { title: 'More time given', body: 'Your course is open again. Keep learning!', url: `/learn/${batchId}`, tag: `access-${enrollmentId}` });
+    if (!r.was_open) await tellStudents([userId], { about: `course-${batchId}`, cat: 'access', title: 'More time given', body: `${await batchName(batchId)} is open again.`, url: `/learn/${batchId}`, batchId });
+    else if (r.was !== until) await tellStudents([userId], { about: `course-${batchId}`, cat: 'access', title: 'Your course time changed', body: `${await batchName(batchId)}, ${until ? `open until ${dayText(until)}` : 'open with no last day'}`, url: `/learn/${batchId}`, batchId });
   }
   await audit(adminId, 'extend-access', 'enrollment', enrollmentId, { was: r.was, to: until });
   return { ok: true, batchId, userId };
@@ -101,9 +102,10 @@ export async function decideAccessRequest(adminId: number, id: number, approve: 
   if (approve) {
     await query(`UPDATE enrollments SET expires_at = $3::date WHERE user_id = $1 AND batch_id = $2`, [r.user_id, r.batch_id, until]);
   }
-  await notify([Number(r.user_id)], approve
-    ? { title: 'More time given', body: 'Your course is open again. Keep learning!', url: `/learn/${r.batch_id}`, tag: `time-${id}` }
-    : { title: 'About your request for more time', body: 'Open your courses to see the answer.', url: '/dashboard', tag: `time-${id}` });
+  const course = await batchName(Number(r.batch_id));
+  await tellStudents([Number(r.user_id)], { about: `course-${r.batch_id}`, cat: 'access', batchId: Number(r.batch_id), ...(approve
+    ? { title: 'More time given', body: `${course}, open until ${dayText(until)}`, url: `/learn/${r.batch_id}` }
+    : { title: 'About your request for more time', body: `${course}: it was not approved.`, url: '/dashboard?view=courses' }) });
   await audit(adminId, approve ? 'approve' : 'decline', 'access_request', id, { user: Number(r.user_id), batch: Number(r.batch_id), until: approve ? until : null });
   return { ok: true };
 }

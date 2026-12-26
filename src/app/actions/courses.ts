@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { audit, query, queryOne } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
+import { batchName, batchStudents, dayText, tellStudents } from '@/lib/studentUpdates';
 
 /** The course tree, top to bottom. Table and parent column per level (fixed list: never from input). */
 const LEVELS = {
@@ -111,6 +112,9 @@ async function batchIdFor(kind: Level, id: number): Promise<number | undefined> 
   return undefined;
 }
 
+const tellMoreTime = async (rows: { user_id: string }[], batchId: number, end: string | null) =>
+  rows.length > 0 && tellStudents(rows.map((r) => Number(r.user_id)), { about: `course-${batchId}`, cat: 'access', title: 'More time in your course', body: `${await batchName(batchId)}${end ? `, open until ${dayText(end)}` : ''}`, url: `/learn/${batchId}`, batchId });
+
 const STATUSES = ['draft', 'published', 'coming_soon', 'private'] as const;
 
 export async function updateBatch(
@@ -138,7 +142,7 @@ export async function updateBatch(
   if (!STATUSES.includes(status as (typeof STATUSES)[number])) return { error: 'Pick a status.' };
   if (start && end && end < start) return { error: 'End date is before the start date.' };
 
-  const before = await queryOne<{ end: string | null }>("SELECT to_char(end_date, 'YYYY-MM-DD') AS end FROM batches WHERE id = $1", [id]);
+  const before = await queryOne<{ end: string | null; status: string }>("SELECT to_char(end_date, 'YYYY-MM-DD') AS end, status FROM batches WHERE id = $1", [id]);
   const row = await queryOne(
     `UPDATE batches SET title = $2, status = $3, start_date = $4, end_date = $5, short_desc = $6,
             price = $7, duration = $8, sessions = $9, delivery = $10, in_popup = $11, in_order = $12
@@ -151,15 +155,18 @@ export async function updateBatch(
   // Someone given a shorter time than the batch on purpose keeps that; the Students list offers to extend them.
   let moved = 0;
   if (before?.end && (!end || end > before.end)) {
-    const rows = await query<{ id: string; was: string }>(
+    const rows = await query<{ id: string; was: string; user_id: string }>(
       `WITH t AS (SELECT id, to_char(expires_at, 'YYYY-MM-DD') AS was FROM enrollments
                    WHERE batch_id = $1 AND status = 'allowed' AND expires_at >= $2::date AND ($3::date IS NULL OR expires_at < $3::date) FOR UPDATE)
-       UPDATE enrollments e SET expires_at = $3::date FROM t WHERE e.id = t.id RETURNING e.id, t.was`,
+       UPDATE enrollments e SET expires_at = $3::date FROM t WHERE e.id = t.id RETURNING e.id, t.was, e.user_id`,
       [id, before.end, end]
     );
     moved = rows.length;
     if (moved) await audit(admin.id, 'extend-access', 'batch', id, { to: end, was: rows.map((r) => [Number(r.id), r.was]) });
+    await tellMoreTime(rows, id, end);
   }
+  if (status === 'published' && before && before.status !== 'published')
+    await tellStudents(await batchStudents(id), { about: `course-${id}`, cat: 'access', title: 'Your course is open', body: await batchName(id), url: `/learn/${id}`, batchId: id });
   refresh(id);
   revalidatePath('/');
   revalidatePath('/dashboard');
@@ -176,13 +183,14 @@ export async function reopenExpired(batchId: number): Promise<ActionResult> {
   );
   if (!b) return { ok: false, error: 'Batch not found.' };
   if (b.ended) return { ok: false, error: 'This batch has ended. Give it a later end date first.' };
-  const rows = await query<{ id: string; was: string }>(
+  const rows = await query<{ id: string; was: string; user_id: string }>(
     `WITH t AS (SELECT id, to_char(expires_at, 'YYYY-MM-DD') AS was FROM enrollments
                  WHERE batch_id = $1 AND status = 'allowed' AND expires_at < CURRENT_DATE FOR UPDATE)
-     UPDATE enrollments e SET expires_at = $2::date FROM t WHERE e.id = t.id RETURNING e.id, t.was`,
+     UPDATE enrollments e SET expires_at = $2::date FROM t WHERE e.id = t.id RETURNING e.id, t.was, e.user_id`,
     [batchId, b.end]
   );
   if (rows.length) await audit(admin.id, 'extend-access', 'batch', batchId, { to: b.end, was: rows.map((r) => [Number(r.id), r.was]) });
+  await tellMoreTime(rows, batchId, b.end);
   refresh(batchId);
   revalidatePath('/dashboard');
   return { ok: true };

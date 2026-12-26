@@ -8,8 +8,8 @@ import { ClassRow, NoteRow, NoticeRow } from './AppRows';
 
 /** Short filter names, each with the kinds of reminder behind it. */
 const FILTERS: { label: string; cats: Cat[] }[] = [
-  { label: 'For you', cats: ['exam', 'new', 'study', 'result', 'letter', 'access', 'fees', 'help'] },
-  { label: 'Classes', cats: ['class'] },
+  { label: 'For you', cats: ['change', 'exam', 'new', 'study', 'result', 'letter', 'access', 'fees', 'help'] },
+  { label: 'Classes', cats: ['class', 'change'] },
   { label: 'Exams', cats: ['exam'] },
   { label: 'Lessons', cats: ['new', 'study'] },
   { label: 'Results', cats: ['result'] },
@@ -22,7 +22,7 @@ export function AppReminders({ r, notices }: { r: StudentReminders; notices: Not
   const [only, setOnly] = useState('');
   const classes = [...r.live, ...r.upcoming, ...r.past];
   const today = classes.length + notices.length;
-  const count = (cats: Cat[]) => (cats.includes('class') ? today : r.notes.filter((n) => cats.includes(n.cat)).length);
+  const count = (cats: Cat[]) => (cats.includes('class') ? today : 0) + r.notes.filter((n) => cats.includes(n.cat)).length;
   const filters = FILTERS.filter((f) => count(f.cats) > 0);
   const cats = filters.find((f) => f.label === only)?.cats;
   const showToday = today > 0 && (!cats || cats.includes('class'));

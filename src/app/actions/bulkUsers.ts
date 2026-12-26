@@ -5,6 +5,7 @@ import { audit, queryOne } from '@/lib/db';
 import { hashPassword, requireUser } from '@/lib/auth';
 import { hit, waitText } from '@/lib/rateLimit';
 import { parseBulk } from '@/lib/bulkUsers';
+import { batchName, tellStudents } from '@/lib/studentUpdates';
 
 export type BulkResult = { line: number; email: string; status: 'created' | 'enrolled' | 'skipped' | 'error'; note: string };
 
@@ -27,11 +28,15 @@ export async function importBulk(table: string[][]): Promise<{ ok: true; results
     if (!batchOk.has(id)) batchOk.set(id, !!(await queryOne('SELECT 1 FROM batches WHERE id = $1 AND NOT archived', [id])));
     return batchOk.get(id)!;
   };
-  const enrol = async (userId: number, batch: number) =>
-    !!(await queryOne(
+  const joined = new Map<number, number[]>();
+  const enrol = async (userId: number, batch: number) => {
+    const done = !!(await queryOne(
       `INSERT INTO enrollments (user_id, batch_id, enrolled_by) VALUES ($1, $2, $3) ON CONFLICT (user_id, batch_id) DO NOTHING RETURNING id`,
       [userId, batch, admin.id]
     ));
+    if (done) joined.set(batch, [...(joined.get(batch) ?? []), userId]);
+    return done;
+  };
 
   for (const r of rows) {
     try {
@@ -74,6 +79,7 @@ export async function importBulk(table: string[][]): Promise<{ ok: true; results
       results.push({ line: r.line, email: r.email, status: 'error', note: 'Could not be saved. Try this row again.' });
     }
   }
+  for (const [batch, ids] of joined) await tellStudents(ids, { about: `course-${batch}`, cat: 'access', title: 'You are added to a course', body: await batchName(batch), url: '/dashboard?view=courses' });
   revalidatePath('/admin/users');
   return { ok: true, results: results.sort((a, b) => a.line - b.line) };
 }

@@ -6,6 +6,8 @@ import { requireUser } from '@/lib/auth';
 import type { ActionResult } from './courses';
 import { setAccessDate } from '@/lib/accessRequests';
 import { changeLive, createLive, removeActivity } from '@/lib/liveCore';
+import { formatClassTime } from '@/lib/live';
+import { batchName, batchStudents, tellStudents } from '@/lib/studentUpdates';
 
 async function batchOfActivity(id: number) {
   const r = await queryOne<{ batch_id: string }>(
@@ -77,7 +79,10 @@ export async function renameActivity(id: number, title: string): Promise<ActionR
  */
 export async function archiveActivity(id: number): Promise<ActionResult> {
   const admin = await requireUser('admin');
-  return removeActivity(admin.id, id);
+  const was = await liveOf(id);
+  const r = await removeActivity(admin.id, id);
+  if (r.ok && was && was.start > Date.now()) await tellClass(id, was, 'Class cancelled');
+  return r;
 }
 
 /** Show/hide for students, allow/stop downloads, or make it a public demo. Live classes and exams can never be demos. */
@@ -115,12 +120,17 @@ export async function moveActivity(id: number, direction: 'up' | 'down'): Promis
 export async function setEnrollmentStatus(id: number, status: 'allowed' | 'blocked'): Promise<ActionResult> {
   const admin = await requireUser('admin');
   if (status !== 'allowed' && status !== 'blocked') return { ok: false, error: 'Unknown status.' };
-  const row = await queryOne<{ batch_id: string; user_id: string }>(
-    'UPDATE enrollments SET status = $2 WHERE id = $1 RETURNING batch_id, user_id',
+  const row = await queryOne<{ batch_id: string; user_id: string; was: string }>(
+    `WITH o AS (SELECT id, status FROM enrollments WHERE id = $1 FOR UPDATE)
+     UPDATE enrollments e SET status = $2 FROM o WHERE e.id = o.id RETURNING e.batch_id, e.user_id, o.status AS was`,
     [id, status]
   );
   if (!row) return { ok: false, error: 'Not found.' };
   await audit(admin.id, status === 'blocked' ? 'block' : 'allow', 'enrollment', id);
+  if (row.was !== status)
+    await tellStudents([Number(row.user_id)], { about: `course-${row.batch_id}`, cat: 'access', body: await batchName(Number(row.batch_id)), ...(status === 'blocked'
+      ? { title: 'Course access stopped', url: '/dashboard/support' }
+      : { title: 'Your course is open again', url: `/learn/${row.batch_id}` }) });
   revalidatePath(`/admin/batches/${row.batch_id}`);
   revalidatePath(`/admin/users/${row.user_id}`);
   revalidatePath('/dashboard');
@@ -138,6 +148,18 @@ export async function setEnrollmentAccess(id: number, until: string | null): Pro
   return { ok: true };
 }
 
+/** A class students can see: its title, start and batch. The Daily schedule writes its own reminders (lib/scheduleCore). */
+async function liveOf(id: number) {
+  const r = await queryOne<{ title: string; start_at: Date | string; batch_id: string }>(
+    `SELECT a.title, l.start_at, s.batch_id FROM activities a JOIN live_classes l ON l.activity_id = a.id
+       JOIN sections x ON x.id = a.section_id JOIN subjects s ON s.id = x.subject_id WHERE a.id = $1 AND a.visible AND NOT a.archived`,
+    [Math.trunc(Number(id)) || 0]
+  );
+  return r && { title: r.title, start: new Date(r.start_at).getTime(), batchId: Number(r.batch_id) };
+}
+const tellClass = async (id: number, c: { title: string; start: number; batchId: number }, title: string) =>
+  tellStudents(await batchStudents(c.batchId), { about: `lesson-${id}`, cat: 'class', title, body: `${c.title} · ${formatClassTime(new Date(c.start))}`, url: `/learn/${c.batchId}?tab=live`, batchId: c.batchId });
+
 // ── Live Zoom classes ────────────────────────────────────────────────────────
 
 /**
@@ -146,7 +168,13 @@ export async function setEnrollmentAccess(id: number, until: string | null): Pro
  */
 export async function updateLiveClass(activityId: number, title: string, when: string, durationMin: number): Promise<ActionResult> {
   const admin = await requireUser('admin');
-  return changeLive(admin.id, activityId, title, when, durationMin);
+  const was = await liveOf(activityId);
+  const r = await changeLive(admin.id, activityId, title, when, durationMin);
+  if (r.ok && was) {
+    const now = await liveOf(activityId);
+    if (now && now.start !== was.start) await tellClass(activityId, now, 'Class time changed');
+  }
+  return r;
 }
 
 /** Schedules a Zoom meeting and adds it as a 'live' item in the section. `when` is Pakistan time from a datetime-local input. */
@@ -158,5 +186,9 @@ export async function scheduleLiveClass(
   opts: { account?: number | null; record?: boolean; autoAdd?: boolean } = {}
 ): Promise<ActionResult> {
   const admin = await requireUser('admin');
-  return createLive(admin.id, sectionId, title, when, durationMin, opts);
+  const r = await createLive(admin.id, sectionId, title, when, durationMin, opts);
+  const id = r.ok ? Number(r.id ?? 0) : 0;
+  const made = id ? await liveOf(id) : null;
+  if (made && made.start > Date.now()) await tellClass(id, made, 'New live class');
+  return r;
 }

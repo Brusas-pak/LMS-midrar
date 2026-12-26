@@ -4,6 +4,7 @@ import { audit, query, queryOne } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { staffCanSeeBatch } from '@/lib/access';
 import { hit, waitText } from '@/lib/rateLimit';
+import { batchName, tellStudents } from '@/lib/studentUpdates';
 
 export type ScanResult =
   | { ok: true; state: 'marked' | 'already'; name: string; id: number; at: string }
@@ -42,6 +43,7 @@ export async function scanCard(batchId: number, code: string): Promise<ScanResul
     return { ok: true, state: 'already', name: s.name, id: Number(s.id), at: was ? at(was.created_at) : '' };
   }
   await audit(staff.id, 'qr_attendance', 'batch', batchId, { student: Number(s.id), day });
+  await tellStudents([Number(s.id)], { about: `present-${batchId}-${day}`, cat: 'class', title: 'Attendance marked', body: `${await batchName(batchId)}, today`, url: `/learn/${batchId}`, batchId });
   return { ok: true, state: 'marked', name: s.name, id: Number(s.id), at: at(row.created_at) };
 }
 

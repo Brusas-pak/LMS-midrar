@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { audit, queryOne } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { hit } from '@/lib/rateLimit';
+import { tellStudents } from '@/lib/studentUpdates';
 import type { ActionResult } from './courses';
 
 /** Student: write or change their review of a course they are enrolled in. Any change waits for approval again. */
@@ -57,12 +58,14 @@ export async function removeMyReviewVideo(reviewId: number): Promise<ActionResul
 export async function setReviewStatus(reviewId: number, status: 'approved' | 'hidden'): Promise<ActionResult> {
   const admin = await requireUser('admin');
   if (status !== 'approved' && status !== 'hidden') return { ok: false, error: 'Unknown choice.' };
-  const row = await queryOne<{ id: string }>(
-    `UPDATE course_reviews SET status = $2, reviewed_by = $3 WHERE id = $1 RETURNING id`,
+  const row = await queryOne<{ id: string; user_id: string | null; was: string }>(
+    `WITH o AS (SELECT id, status FROM course_reviews WHERE id = $1 FOR UPDATE)
+     UPDATE course_reviews r SET status = $2, reviewed_by = $3 FROM o WHERE r.id = o.id RETURNING r.id, r.user_id, o.status AS was`,
     [Math.trunc(Number(reviewId)) || 0, status, admin.id]
   );
   if (!row) return { ok: false, error: 'Review not found. Reload the page.' };
   await audit(admin.id, status === 'approved' ? 'approve' : 'hide', 'course_review', Number(row.id), {});
+  if (status === 'approved' && row.was !== 'approved' && row.user_id) await tellStudents([Number(row.user_id)], { about: `review-${row.id}`, cat: 'help', title: 'Your review is on the website', body: 'Thank you for sharing your experience.', url: '/dashboard/review' });
   revalidatePath('/admin/website');
   revalidatePath('/');
   return { ok: true };

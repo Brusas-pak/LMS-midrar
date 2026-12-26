@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { audit, query, queryOne } from '@/lib/db';
 import { esc, sendMail } from '@/lib/mail';
 import { siteUrl } from '@/lib/siteUrl';
+import { tellStudents } from '@/lib/studentUpdates';
 
 const tokenHash = (t: string) => crypto.createHash('sha256').update(t).digest('hex');
 
@@ -59,10 +60,14 @@ export async function decideRequest(adminId: number, id: number, approve: boolea
   );
   if (!r) return { ok: false, error: 'This request was already handled.' };
   await audit(adminId, approve ? 'approve' : 'reject', 'password_request', id, { user: Number(r.user_id) });
-  if (!approve) return { ok: true };
+  if (!approve) {
+    await tellStudents([Number(r.user_id)], { about: 'password', cat: 'help', title: 'About your new password request', body: 'It was not approved. Ask the office in the Help center.', url: '/dashboard/support' });
+    return { ok: true };
+  }
   if (!r.active) return { ok: false, error: 'This account is disabled, so no link was sent.' };
   try {
     await sendResetLink(Number(r.user_id), r.name, r.email, 24 * 60);
+    await tellStudents([Number(r.user_id)], { about: 'password', cat: 'help', title: 'Your new password link is sent', body: 'Check your email. The link works for 24 hours.', url: '/dashboard/profile' });
   } catch {
     return { ok: false, error: 'Approved, but the email could not be sent. Check the email settings.' };
   }

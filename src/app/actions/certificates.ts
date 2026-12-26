@@ -2,6 +2,7 @@
 
 import { normalizePhone, PHONE_ERROR } from '@/lib/phone';
 import { notify } from '@/lib/push';
+import { tellStudents } from '@/lib/studentUpdates';
 import crypto from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { requireUser } from '@/lib/auth';
@@ -129,9 +130,10 @@ export async function renameCertificate(id: number, name: string): Promise<Actio
   const admin = await requireUser('admin');
   const n = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 120);
   if (!n) return { ok: false, error: 'Write the name.' };
-  const r = await query<{ template_id: string }>('UPDATE certificates SET name_text = $2 WHERE id = $1 RETURNING template_id', [id, n]);
+  const r = await query<{ template_id: string; user_id: string }>('UPDATE certificates SET name_text = $2 WHERE id = $1 RETURNING template_id, user_id', [id, n]);
   if (!r.length) return { ok: false, error: 'Certificate not found.' };
   await audit(admin.id, 'rename', 'certificate', id, { name: n });
+  await tellStudents([Number(r[0].user_id)], { about: `cert-name-${id}`, cat: 'result', title: 'Name corrected on your certificate', body: 'Download it again to get the new one.', url: '/dashboard/certificates' });
   refreshAdmin(Number(r[0].template_id));
   revalidatePath('/dashboard/certificates');
   return { ok: true };
@@ -141,9 +143,12 @@ export async function renameCertificate(id: number, name: string): Promise<Actio
 export async function setCertificateRevoked(id: number, revoked: boolean): Promise<ActionResult> {
   const admin = await requireUser('admin');
   try {
-    const r = await query<{ template_id: string }>('UPDATE certificates SET revoked = $2 WHERE id = $1 RETURNING template_id', [id, revoked]);
+    const r = await query<{ template_id: string; user_id: string }>('UPDATE certificates SET revoked = $2 WHERE id = $1 RETURNING template_id, user_id', [id, revoked]);
     if (!r.length) return { ok: false, error: 'Certificate not found.' };
     await audit(admin.id, revoked ? 'revoke' : 'restore', 'certificate', id);
+    await tellStudents([Number(r[0].user_id)], { about: `cert-${id}`, cat: 'result', url: '/dashboard/certificates', ...(revoked
+      ? { title: 'A certificate was taken back', body: 'It is not valid now. Ask the office in the Help center if this looks wrong.' }
+      : { title: 'Your certificate is valid again', body: 'You can download it from My certificates.' }) });
     refreshAdmin(Number(r[0].template_id));
   } catch {
     return { ok: false, error: 'This student already has a newer copy of the certificate.' };
@@ -209,12 +214,23 @@ export async function setRequestStatus(requestId: number, status: 'pending' | 'p
   const admin = await requireUser('admin');
   if (!['pending', 'printed', 'posted', 'cancelled'].includes(status)) return { ok: false, error: 'Unknown status.' };
   try {
-    const r = await query<{ user_id: string }>(
-      'UPDATE certificate_requests SET status = $2, note = $3, updated_at = now() WHERE id = $1 RETURNING user_id',
+    const r = await query<{ user_id: string; was: string }>(
+      `WITH o AS (SELECT id, status FROM certificate_requests WHERE id = $1 FOR UPDATE)
+       UPDATE certificate_requests r SET status = $2, note = $3, updated_at = now() FROM o WHERE r.id = o.id RETURNING r.user_id, o.status AS was`,
       [requestId, status, String(note || '').trim().slice(0, 300)]
     );
     if (!r.length) return { ok: false, error: 'Request not found.' };
-    if (status === 'posted') await notify([Number(r[0].user_id)], { title: 'Printed copy posted', body: 'Your certificate is on its way. See the tracking number.', url: '/dashboard/certificates', tag: `post-${requestId}` });
+    if (status !== r[0].was) {
+      const words = {
+        pending: { title: 'Printed copy: request received', body: 'The office has your request for a printed certificate.' },
+        printed: { title: 'Your certificate is printed', body: 'It will be posted to you soon.' },
+        posted: { title: 'Printed copy posted', body: 'Your certificate is on its way. See the tracking number.' },
+        cancelled: { title: 'Printed copy cancelled', body: 'Your request for a printed certificate was cancelled.' },
+      }[status];
+      // "Posted" has its own reminder on the dashboard.
+      if (status === 'posted') await notify([Number(r[0].user_id)], { ...words, url: '/dashboard/certificates', tag: `post-${requestId}` });
+      else await tellStudents([Number(r[0].user_id)], { ...words, about: `post-${requestId}`, cat: 'result', url: '/dashboard/certificates' });
+    }
   } catch {
     return { ok: false, error: 'Another open request for this certificate exists.' };
   }
