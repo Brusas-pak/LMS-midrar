@@ -36,10 +36,10 @@ async function Content({ params, searchParams }: PageProps<'/admin/exams/[id]/ma
 
   return (
     <>
-      <Link href={`/admin/exams/${id}`} className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
+      <Link href={`/admin/exams/${id}`} className="site-only mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> {item.title}
       </Link>
-      <h1 className="text-2xl font-bold tracking-tight">Mark written answers</h1>
+      <h1 className="site-only text-2xl font-bold tracking-tight">Mark written answers</h1>
       <p className="mb-4 text-sm text-muted">
         {item.batch} · {item.subject} · {Number(waiting?.n ?? 0)} waiting. A student&apos;s score and result update when you save.
       </p>

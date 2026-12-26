@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { Eye, EyeOff, Mail, Printer, Trophy, X } from 'lucide-react';
 import { emailResults, setPassPercent, setPublished } from '@/app/actions/results';
 import { ResultCard } from '@/components/ResultCard';
@@ -18,6 +18,13 @@ export function ResultsBoard({
   const [pending, start] = useTransition();
   const [card, setCard] = useState<ResultRow | null>(null);
   const [printing, setPrinting] = useState<'sheet' | 'card' | null>(null);
+
+  useEffect(() => {
+    if (!card) return;
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setCard(null);
+    document.addEventListener('keydown', esc);
+    return () => document.removeEventListener('keydown', esc);
+  }, [card]);
 
   const run = (fn: () => Promise<{ ok: boolean; error?: string; sent?: number; failed?: number }>, done?: string) =>
     start(async () => {
@@ -123,7 +130,18 @@ export function ResultsBoard({
             )}
             <p className="mt-1 text-xs text-muted">Passing marks are {r.passPercent}% of each subject. Marks in red are below passing.</p>
           </div>
-          <div className="overflow-x-auto">
+          <ul className="app-only no-print divide-y divide-line">
+            {r.rows.map((x) => (
+              <li key={x.userId}>
+                <button type="button" className="ap-row" onClick={() => setCard(x)}>
+                  <span className="ap-ic bg-paper text-[13px] font-bold tabular-nums">{ordinal(x.position)}</span>
+                  <span className="ap-text"><b dir="auto">{x.name}</b><small>{x.obtained} of {r.total} · {x.percent}% · grade {x.grade}</small></span>
+                  <span className={`ap-pill ${x.passed ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}>{x.passed ? 'Pass' : 'Fail'}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className={`overflow-x-auto ${printing === 'sheet' ? '' : 'site-only'}`}>
             <table className="w-full min-w-[720px] text-sm">
               <thead>
                 <tr className="border-b border-line bg-paper/70 text-xs uppercase tracking-wider text-muted">
@@ -174,8 +192,8 @@ export function ResultsBoard({
                               type="button"
                               className="btn-ghost px-2.5 py-1 text-xs"
                               disabled={pending}
-                              title={`Email the result to ${x.email}`}
-                              onClick={() => confirm(`Email the result to ${x.name} (${x.email})?`) && run(() => emailResults(r.batchId, [x.userId]))}
+                              title={`Email the result to ${x.email || x.name}`}
+                              onClick={() => confirm(`Email the result to ${x.name}${x.email ? ` (${x.email})` : ''}?`) && run(() => emailResults(r.batchId, [x.userId]))}
                             >
                               <Mail size={13} /> Email
                             </button>
@@ -193,7 +211,7 @@ export function ResultsBoard({
       )}
 
       {card && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 p-4" onClick={() => setCard(null)}>
+        <div role="dialog" aria-modal="true" aria-label={`Result card of ${card.name}`} className="fixed inset-0 z-50 overflow-y-auto bg-black/60 p-4" onClick={() => setCard(null)}>
           <div className="mx-auto max-w-3xl" onClick={(e) => e.stopPropagation()}>
             <div className="no-print mb-2 flex justify-end gap-2">
               <button type="button" className="btn-primary" onClick={() => print('card')}><Printer size={16} /> Print / save PDF</button>

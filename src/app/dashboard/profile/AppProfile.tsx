@@ -1,28 +1,12 @@
 import Link from 'next/link';
-import { Award, ChevronRight, FileSignature, LifeBuoy, Lock, LogOut, Moon, QrCode, ReceiptText, Star, UserRound } from 'lucide-react';
+import { Award, FileSignature, LifeBuoy, Lock, LogOut, Moon, QrCode, ReceiptText, Star, UserRound } from 'lucide-react';
 import { logout } from '@/app/actions/auth';
 import type { CurrentUser } from '@/lib/auth';
 import { queryOne } from '@/lib/db';
+import { MenuRows } from '@/components/MenuRows';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { TestPushRow } from '@/components/TestPushRow';
 import { UserAvatar } from '@/components/UserAvatar';
-
-type Item = { href: string; label: string; text: string; icon: typeof Award; tone: string };
-
-function Rows({ items, children }: { items: Item[]; children?: React.ReactNode }) {
-  return (
-    <div className="card divide-y divide-line overflow-hidden">
-      {items.map(({ href, label, text, icon: Icon, tone }) => (
-        <Link key={href} href={href} className="ap-row">
-          <span className={`ap-ic ${tone}`}><Icon size={20} /></span>
-          <span className="ap-text"><b>{label}</b><small>{text}</small></span>
-          <ChevronRight size={18} />
-        </Link>
-      ))}
-      {children}
-    </div>
-  );
-}
 
 /** The phone app's Profile tab: short lists; the attendance code and the forms open on their own pages. */
 export async function AppProfile({ user, since }: { user: CurrentUser; since: string }) {
@@ -41,7 +25,7 @@ export async function AppProfile({ user, since }: { user: CurrentUser; since: st
       </section>
 
       <h2 className="ap-h">My documents</h2>
-      <Rows
+      <MenuRows
         items={[
           { href: '/dashboard/certificates', label: 'Certificates', text: n ? `${n} ready` : 'None yet', icon: Award, tone: 'ap-soft' },
           { href: '/dashboard/lor', label: 'Recommendation letter', text: 'Ask for one, or see your letter', icon: FileSignature, tone: 'bg-blue-50 text-blue-700' },
@@ -50,7 +34,7 @@ export async function AppProfile({ user, since }: { user: CurrentUser; since: st
       />
 
       <h2 className="ap-h">Settings</h2>
-      <Rows
+      <MenuRows
         items={[
           { href: '/dashboard/profile/edit', label: 'Edit profile', text: 'Photo, name, WhatsApp, city', icon: UserRound, tone: plain },
           { href: '/dashboard/profile/password', label: 'Password', text: 'Ask for a new one', icon: Lock, tone: plain },
@@ -58,10 +42,10 @@ export async function AppProfile({ user, since }: { user: CurrentUser; since: st
       >
         <TestPushRow />
         <div className="ap-row"><span className={`ap-ic ${plain}`}><Moon size={20} /></span><span className="ap-text"><b>Dark mode</b></span><ThemeToggle /></div>
-      </Rows>
+      </MenuRows>
 
       <h2 className="ap-h">Help</h2>
-      <Rows
+      <MenuRows
         items={[
           { href: '/dashboard/support', label: 'Help center', text: 'Ask Al Midrar', icon: LifeBuoy, tone: plain },
           { href: '/dashboard/review', label: 'Write a review', text: 'Share how your course was', icon: Star, tone: plain },

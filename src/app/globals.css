@@ -410,6 +410,23 @@ html[data-app] .chat .reply-box .btn-primary span { position: absolute; width: 1
 html[data-app] .cert-list { margin-top: 1rem; } html[data-app] .cert-list > * + * { margin-top: 1rem; }
 html[data-app] .cert-list .btn-primary, html[data-app] .cert-list .btn-ghost { min-height: 2.875rem; }
 
+/* Staff pages in the app: subjects as chips, a lesson's buttons on their own line, tools that the website shows on hover always there. */
+html[data-app] .app-flush { margin-top: 0; }
+html[data-app] .staff-subjects { padding: 0.875rem 0.875rem 0.75rem; gap: 0.5rem; }
+html[data-app] .staff-subjects .tab-pop, html[data-app] .staff-subjects a { border: 0; border-radius: 99px; }
+html[data-app] .staff-subjects div:has(> .group > div > a) { margin: 0; padding: 0; border: 0; background: transparent; }
+html[data-app] .staff-subjects a { display: inline-flex; min-height: 2.75rem; align-items: center; border: 1px solid var(--color-line); background: var(--color-surface); padding: 0 1rem; font-size: 0.8125rem; font-weight: 600; }
+html[data-app] .staff-subjects a[aria-current] { border-color: var(--color-ink); background: var(--color-ink); color: var(--color-paper); }
+html[data-app] :is(.tree-acts, .lesson-acts) { opacity: 1; }
+html[data-app] .dash-main .card h3.truncate { white-space: normal; }
+html[data-app] :is(.tree-acts, .lesson-acts) button { display: grid; width: 2.75rem; height: 2.75rem; place-items: center; }
+html[data-app] .lesson-row { min-height: 2.75rem; } html[data-app] .dash-main .card .id-chip { display: none; }
+html[data-app] .lesson-row:has(.lesson-acts) { flex-wrap: wrap; row-gap: 0; }
+html[data-app] .lesson-row:has(.lesson-acts) > a { flex-basis: 60%; }
+html[data-app] .lesson-acts { flex-basis: 100%; justify-content: space-between; }
+html[data-app] .wait-act > span:first-child { flex-wrap: wrap; }
+html[data-app] .wait-act :is(.btn-primary, .btn-ghost) { min-height: 2.75rem; padding-inline: 1.125rem; font-size: 0.8125rem; }
+
 /* Phone app: the same look; a tapped tab lifts a little. */
 html[data-app] .dash [aria-current='page'] > span:first-child { transform: translateY(-2px); }
 html[data-app] .dash nav a > span:first-child { transition: transform 0.4s var(--spring), background-color 0.2s; }

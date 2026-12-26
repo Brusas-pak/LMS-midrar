@@ -60,7 +60,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
 export default function TemplatePage(props: PageProps<'/admin/certificates/[id]'>) {
   return (
     <div className="mx-auto max-w-[1680px]">
-      <Link href="/admin/certificates" className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
+      <Link href="/admin/certificates" className="site-only mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> Certificates
       </Link>
       <Suspense fallback={<Skeleton />}>

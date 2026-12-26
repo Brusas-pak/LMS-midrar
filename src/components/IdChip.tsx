@@ -17,7 +17,7 @@ export function IdChip({ code, className = '' }: { code: string; className?: str
           setTimeout(() => setCopied(false), 1200);
         });
       }}
-      className={`shrink-0 rounded-md border border-line bg-paper px-1.5 py-0.5 font-mono text-[11px] leading-none text-muted transition hover:border-brand/40 hover:text-brand-dark ${className}`}
+      className={`id-chip shrink-0 rounded-md border border-line bg-paper px-1.5 py-0.5 font-mono text-[11px] leading-none text-muted transition hover:border-brand/40 hover:text-brand-dark ${className}`}
     >
       {copied ? 'Copied' : code}
     </button>

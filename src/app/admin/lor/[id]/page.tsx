@@ -39,7 +39,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   const rec = r.record;
   return (
     <div className="space-y-4">
-      <Link href="/admin/lor" className="inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
+      <Link href="/admin/lor" className="site-only inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> Letters of Recommendation
       </Link>
       <div className="flex flex-wrap items-start justify-between gap-3">

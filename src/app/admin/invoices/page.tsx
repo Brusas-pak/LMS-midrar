@@ -69,7 +69,7 @@ async function Content({ searchParams }: { searchParams: PageProps<'/admin/invoi
 export default function InvoicesPage(props: PageProps<'/admin/invoices'>) {
   return (
     <div className="mx-auto max-w-[1680px]">
-      <h1 className="text-2xl font-bold tracking-tight">Invoices</h1>
+      <h1 className="site-only text-2xl font-bold tracking-tight">Invoices</h1>
       <p className="mb-5 text-sm text-muted">Fees per student. The status follows the payments you record. Invoices are cancelled, never deleted.</p>
       <Suspense fallback={<Skeleton />}>
         <Content searchParams={props.searchParams} />

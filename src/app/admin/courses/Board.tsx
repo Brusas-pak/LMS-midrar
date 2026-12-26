@@ -4,13 +4,15 @@ import { findGo } from '@/app/actions/find';
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { BatchCover } from '@/components/BatchCover';
 import { ChevronDown, ChevronRight, Search } from 'lucide-react';
 import { EditableTitle, InlineAdd } from '@/components/tree';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Sortable } from '@/components/Sortable';
 import { HoverDetails, type Detail } from '@/components/HoverDetails';
 
-export type BoardBatch = { id: number; title: string; status: string; start: string | null; end: string | null; subjects: number; students: number };
+export type BoardBatch = { id: number; title: string; status: string; start: string | null; end: string | null; cover: string | null; subjects: number; students: number };
 
 const STATUS: Record<string, string> = { published: 'Published', private: 'Private', draft: 'Draft', coming_soon: 'Coming soon' };
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -49,7 +51,9 @@ export type BoardQualification = { id: number; title: string; courses: BoardCour
 
 export function Board({ data, canEdit }: { data: BoardQualification[]; canEdit: boolean }) {
   return (
-    <div>
+    <>
+    <div className="app-only">{canEdit ? <AppCourses data={data} /> : <AppBatches data={data} />}</div>
+    <div className="site-only">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold tracking-tight">{canEdit ? 'Course Management' : 'My courses'}</h1>
@@ -86,6 +90,99 @@ export function Board({ data, canEdit }: { data: BoardQualification[]; canEdit: 
         </Sortable>
       )}
     </div>
+    </>
+  );
+}
+
+const Thumb = ({ b, title }: { b?: BoardBatch; title: string }) => (
+  <span className="ap-thumb !h-[3.25rem] !w-[4.75rem]"><BatchCover id={b?.id ?? 1} title={title} coverKey={b?.cover} className="h-full w-full" /></span>
+);
+const people = (n: number) => `${n} ${n === 1 ? 'student' : 'students'}`;
+
+/** Phone app, teacher: the batches they teach, one line each. */
+function AppBatches({ data }: { data: BoardQualification[] }) {
+  const list = data.flatMap((q) => q.courses.flatMap((c) => c.batches.map((b) => ({ b, course: c.title }))));
+  if (!list.length) return <p className="card px-5 py-10 text-center text-sm text-muted">You are not teaching a batch yet. The office adds you to one.</p>;
+  return (
+    <div className="card divide-y divide-line overflow-hidden">
+      {list.map(({ b, course }) => (
+        <Link key={b.id} href={`/admin/batches/${b.id}`} className="ap-row">
+          <Thumb b={b} title={course} />
+          <span className="ap-text"><b className="!whitespace-normal" dir="auto">{course}</b><small dir="auto">{b.title}</small><small>{people(b.students)} · {runState(b) === '—' ? STATUS[b.status] ?? b.status : runState(b)}</small></span>
+          <ChevronRight size={18} />
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+/** Phone app, admin: one kind of course at a time, up and down; a course opens to its batches. Sorting by drag stays on the website. */
+function AppCourses({ data }: { data: BoardQualification[] }) {
+  const [kind, setKind] = useState(data[0]?.id ?? 0);
+  const [find, setFind] = useState('');
+  const [open, setOpen] = useState<number | null>(null);
+  const router = useRouter();
+  const word = find.trim().toLowerCase();
+  const q = data.find((x) => x.id === kind) ?? data[0];
+  // A search looks in every kind, in course names and in batch names.
+  const courses = word
+    ? data.flatMap((x) => x.courses).filter((c) => c.title.toLowerCase().includes(word) || c.batches.some((b) => b.title.toLowerCase().includes(word)))
+    : (q?.courses ?? []);
+  return (
+    <>
+      <form
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (/^(c|se|s|b|cr)\s*[-#:]?\s*\d+$/i.test(word)) router.push(`/admin/find?q=${encodeURIComponent(word)}`);
+        }}
+        className="flex min-h-12 items-center gap-2.5 rounded-2xl border border-line bg-surface px-4 text-muted focus-within:border-brand"
+      >
+        <Search size={18} className="shrink-0" />
+        <input type="search" enterKeyHint="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Course, batch or ID like B-43" aria-label="Find a course or batch" className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-muted" />
+      </form>
+      {!word && (
+        <div className="ap-chips !mt-3">
+          {data.map((x) => <button key={x.id} type="button" aria-pressed={x.id === q?.id} onClick={() => { setKind(x.id); setOpen(null); }}>{x.title}</button>)}
+        </div>
+      )}
+      <ul className="mt-3.5 space-y-2.5">
+        {courses.length === 0 && <li className="card px-5 py-10 text-center text-sm text-muted">{word ? 'Nothing found. An ID like B-43 opens with Search.' : 'No courses here yet.'}</li>}
+        {courses.map((c) => {
+          const on = open === c.id || (!!word && courses.length === 1);
+          return (
+            <li key={c.id} className="card overflow-hidden">
+              <button type="button" aria-expanded={on} onClick={() => setOpen(on ? null : c.id)} className="ap-row">
+                <Thumb b={c.batches.find((b) => b.cover) ?? c.batches[0]} title={c.title} />
+                <span className="ap-text"><b className="!whitespace-normal" dir="auto">{c.title}</b><small>{c.batches.length} {c.batches.length === 1 ? 'batch' : 'batches'} · {people(c.batches.reduce((n, b) => n + b.students, 0))}</small></span>
+                <ChevronDown size={18} className={`transition-transform ${on ? 'rotate-180' : ''}`} />
+              </button>
+              {on && (
+                <div className="border-t border-line">
+                  <div className="divide-y divide-line">
+                    {c.batches.map((b) => (
+                      <Link key={b.id} href={`/admin/batches/${b.id}`} className="ap-row !min-h-14 !pl-5">
+                        <span className="ap-text"><b dir="auto">{b.title}</b><small>B-{b.id} · {people(b.students)} · {runState(b) === '—' ? 'no dates' : runState(b)}</small></span>
+                        <StatusBadge status={b.status} />
+                        <ChevronRight size={18} />
+                      </Link>
+                    ))}
+                  </div>
+                  <div className="tree-open flex flex-wrap items-center justify-between gap-2 border-t border-line px-5 py-2">
+                    <InlineAdd kind="batch" parentId={c.id} />
+                    <EditableTitle kind="course" id={c.id} title={c.title} canEdit className="!flex-none"><span className="text-[13px] text-muted">Course</span></EditableTitle>
+                  </div>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <div className="mt-3.5 flex flex-wrap gap-x-6 gap-y-1 px-1">
+        {q && !word && <InlineAdd kind="course" parentId={q.id} />}
+        <InlineAdd kind="qualification" parentId={null} />
+      </div>
+    </>
   );
 }
 

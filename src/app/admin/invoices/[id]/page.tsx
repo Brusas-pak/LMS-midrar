@@ -51,7 +51,7 @@ async function Content({ params }: { params: PageProps<'/admin/invoices/[id]'>['
 export default function AdminInvoicePage(props: PageProps<'/admin/invoices/[id]'>) {
   return (
     <div className="mx-auto max-w-6xl">
-      <Link href="/admin/invoices" className="no-print mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
+      <Link href="/admin/invoices" className="site-only no-print mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> Invoices
       </Link>
       <Suspense fallback={<Skeleton />}>

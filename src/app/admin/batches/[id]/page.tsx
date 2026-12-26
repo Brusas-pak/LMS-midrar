@@ -138,10 +138,36 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
 
   return (
     <div className="mx-auto max-w-[1680px]">
-      <Link href="/admin/courses" className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
+      <Link href="/admin/courses" className="site-only mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> {canEdit ? 'Course Management' : 'My courses'}
       </Link>
-      <div className="rise relative mb-5 overflow-hidden rounded-2xl text-white">
+      {/* Phone app: the batch in one card, its other pages as four equal tabs. */}
+      <div className="app-only mb-3.5">
+        <section className="card p-4">
+          <div className="flex items-center gap-3">
+            <span className="ap-thumb"><BatchCover id={batch.id} title={batch.course} coverKey={batch.cover_key} className="h-full w-full" /></span>
+            <div className="min-w-0 flex-1">
+              <h1 className="text-[17px] font-bold leading-snug tracking-tight" dir="auto">{batch.course}</h1>
+              <p className="text-[13px] text-muted" dir="auto">{batch.title}</p>
+            </div>
+          </div>
+          <div className="mt-3 flex items-center gap-2.5">
+            <span className="mr-auto flex items-center gap-2 text-[13px] text-muted">B-{batch.id} · {enrolled.length} {enrolled.length === 1 ? 'student' : 'students'} <StatusBadge status={batch.status} /></span>
+            {canEdit && (
+              <Link replace href={`/admin/batches/${batch.id}?${current ? `subject=${current.id}&` : ''}edit=${editing ? 0 : 1}`} className={editing ? 'btn-primary min-h-11' : 'btn-ghost min-h-11 border border-line'}>
+                {editing ? <><Check size={16} /> Done</> : <><Pencil size={16} /> Edit</>}
+              </Link>
+            )}
+          </div>
+        </section>
+        <nav className="ap-seg !mb-0 mt-3.5" aria-label="Parts of this batch">
+          <Link href={`/admin/batches/${batch.id}`} replace aria-current="page">Lessons</Link>
+          <Link href={`/admin/batches/${batch.id}/results`}>Results</Link>
+          <Link href={`/admin/batches/${batch.id}/report`}>Activity</Link>
+          <Link href={`/admin/batches/${batch.id}/cards${current ? `?subject=${current.id}` : ''}`}>Cards</Link>
+        </nav>
+      </div>
+      <div className="site-only rise relative mb-5 overflow-hidden rounded-2xl text-white">
         <BatchCover id={batch.id} title={batch.course} coverKey={batch.cover_key} className="absolute inset-0 h-full w-full" />
         <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/45 to-black/10" />
         <div className="relative flex flex-wrap items-end gap-3 px-6 py-7">
@@ -180,7 +206,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="card">
           {/* Subject tabs */}
-          <div className="flex flex-wrap items-center gap-1 border-b border-line px-3 pt-3">
+          <div className="staff-subjects flex flex-wrap items-center gap-1 border-b border-line px-3 pt-3">
             <Sortable kind="subject" parentId={id} ids={subjects.map((s) => Number(s.id))} disabled={!canEdit} grip={false} className="flex flex-wrap items-center gap-1">
             {subjects.map((s) => {
               const active = current && s.id === current.id;
@@ -194,6 +220,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
                   <EditableTitle kind="subject" id={Number(s.id)} title={s.title} canEdit={editing && !!active}>
                     <Link
                       href={`/admin/batches/${id}?subject=${s.id}${editing ? '&edit=1' : sp.edit === '0' ? '&edit=0' : ''}`}
+                      aria-current={active ? 'true' : undefined}
                       className={`block px-2 py-2 text-sm ${active ? 'font-semibold text-brand-dark' : 'text-muted hover:text-ink'}`}
                     >
                       {s.title}

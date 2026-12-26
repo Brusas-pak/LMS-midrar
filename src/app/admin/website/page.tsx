@@ -253,7 +253,7 @@ export default function WebsitePage(props: PageProps<'/admin/website'>) {
     <div className="mx-auto max-w-6xl">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Website settings</h1>
+          <h1 className="site-only text-2xl font-bold tracking-tight">Website settings</h1>
           <p className="text-sm text-muted">Everything visitors and students see outside their courses, in one place.</p>
         </div>
         <a href="/" target="_blank" rel="noopener" className="btn-ghost inline-flex items-center gap-2"><ExternalLink size={15} /> Open the website</a>

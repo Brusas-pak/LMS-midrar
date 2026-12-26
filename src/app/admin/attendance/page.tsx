@@ -22,7 +22,7 @@ async function Body() {
 export default function AttendancePage() {
   return (
     <div className="mx-auto max-w-5xl">
-      <h1 className="text-xl font-bold tracking-tight">QR attendance</h1>
+      <h1 className="site-only text-xl font-bold tracking-tight">QR attendance</h1>
       <p className="mb-5 text-sm text-muted">
         Choose the batch, then point the camera at the QR on the student&rsquo;s card (Profile page in their account). Each student is marked once a day.
       </p>

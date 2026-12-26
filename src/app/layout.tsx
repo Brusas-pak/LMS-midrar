@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Amiri, DM_Sans, Great_Vibes } from 'next/font/google';
 import { VersionWatch } from '@/components/VersionWatch';
 import { AppServiceWorker } from '@/components/AppInstall';
+import { AppBack } from '@/components/AppBack';
 import { PullRefresh } from '@/components/PullRefresh';
 import { ClassDock } from '@/components/ClassDock';
 import './globals.css';
@@ -42,6 +43,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
       </head>
       <body className="min-h-full">
         <PullRefresh />
+        <AppBack />
         {children}
         <ClassDock />
         <VersionWatch />

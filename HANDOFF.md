@@ -325,6 +325,14 @@ Then run `npm install`.
    - Reminders for an ended course now open `/dashboard?view=courses#expired`.
    - Next: the same for teacher and admin in the app (mockup approved).
 
+81. **Phone app for teachers and admins, and the phone's Back button** (26 Dec 2026; the website pages keep their look).
+   - `AppBars role=` has the tabs of each role. Teacher: Today, My batches, Results, Profile. Admin: Overview, Schedule, Users, Courses, More (with the number waiting). The staff layout hides its side menu and header in the app.
+   - New pages: `/admin/waiting` (every request with its answer buttons), `/admin/more`, `/admin/users/new`, `/admin/profile/password`. The first three are admin only; each checks the role itself.
+   - `lib/staffHome.ts` holds the classes, waiting requests and papers to mark for both the website overview and the app. Password requests now count as waiting on the website too.
+   - App versions of users, one user, courses, batch, result sheet, invoices and tickets are lists (`.ap-row`) beside the website's tables. Sorting courses by drag stays on the website.
+   - Privacy: a teacher no longer receives students' emails on the result sheet or the exam page.
+   - Back button: `components/AppBack.tsx` sets `window.__appBack()`, which closes what is open or goes one page back. The Android app (1.3.0, `MainActivity.handleBack`) asks it; on the first page a second press leaves. **Older APKs close on Back**, so phones need 1.3.0. The rules can change on the site without a new APK.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

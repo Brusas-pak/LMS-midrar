@@ -32,12 +32,12 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]/
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date());
   return (
     <>
-      <Link href={`/admin/batches/${id}`} className="no-print mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
+      <Link href={`/admin/batches/${id}`} className="site-only no-print mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> {batch.title}
       </Link>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div>
-          <h1 className="text-xl font-bold tracking-tight">Activity report</h1>
+          <h1 className="site-only text-xl font-bold tracking-tight">Activity report</h1>
           <p className="text-sm text-muted">
             {batch.course} · {batch.title}
           </p>

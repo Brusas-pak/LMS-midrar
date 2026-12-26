@@ -16,7 +16,7 @@ async function List({ searchParams }: { searchParams: PageProps<'/admin/support'
 export default function AdminSupportPage(props: PageProps<'/admin/support'>) {
   return (
     <div className="mx-auto max-w-6xl">
-      <h1 className="text-2xl font-bold tracking-tight">Support tickets</h1>
+      <h1 className="site-only text-2xl font-bold tracking-tight">Support tickets</h1>
       <p className="mt-1 text-sm text-muted">Questions from students. Open tickets come first, newest reply on top.</p>
       <Suspense fallback={<p className="mt-6 text-sm text-muted">Loading…</p>}>
         <List searchParams={props.searchParams} />

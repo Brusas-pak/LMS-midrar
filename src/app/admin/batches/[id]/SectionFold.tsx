@@ -18,7 +18,7 @@ export function SectionFold({ title, count, defaultOpen, children }: { title: Re
           <ChevronDown size={17} className={`transition ${open ? '' : '-rotate-90'}`} />
         </button>
         <div className="min-w-0 flex-1">{title}</div>
-        <span className="shrink-0 text-xs text-muted">{count} {count === 1 ? 'item' : 'items'}</span>
+        <span className="site-only shrink-0 text-xs text-muted">{count} {count === 1 ? 'item' : 'items'}</span>
       </div>
       {open && children}
     </div>

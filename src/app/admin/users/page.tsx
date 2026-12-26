@@ -1,6 +1,8 @@
 import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import Link from 'next/link';
+import { ChevronRight, Inbox } from 'lucide-react';
+import { UserAvatar } from '@/components/UserAvatar';
 import { query } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { AddUserForm, ActiveToggle, UsersFilter } from './UserControls';
@@ -12,7 +14,7 @@ import { ExportMenu } from './ExportMenu';
 
 export const metadata = { title: 'Users' };
 
-type U = { id: string; name: string; email: string; phone: string; role: string; active: boolean; approval: string };
+type U = { id: string; name: string; email: string; phone: string; role: string; active: boolean; approval: string; n: string };
 
 async function Content({ searchParams }: PageProps<'/admin/users'>) {
   const me = await requireUser('admin');
@@ -21,7 +23,10 @@ async function Content({ searchParams }: PageProps<'/admin/users'>) {
   const role = ['admin', 'trainer', 'student', 'disabled'].includes(String(sp.role)) ? String(sp.role) : '';
 
   const users = await query<U>(
-    `SELECT id, name, email, phone, role, active, approval FROM users
+    `SELECT id, name, email, phone, role, active, approval,
+            CASE WHEN role = 'trainer' THEN (SELECT count(*) FROM batch_trainers t WHERE t.user_id = users.id AND t.active)
+                 ELSE (SELECT count(*) FROM enrollments e WHERE e.user_id = users.id AND e.status = 'allowed') END AS n
+       FROM users
       WHERE CASE WHEN $1 = 'disabled' THEN NOT active ELSE ($1 = '' OR role = $1) AND (active OR $2 <> '') END
         AND ($2 = '' OR name ILIKE '%' || $2 || '%' OR email ILIKE '%' || $2 || '%' OR phone ILIKE '%' || $2 || '%' OR id::text = $2)
         AND ($3::boolean OR NOT super_admin)
@@ -36,8 +41,12 @@ async function Content({ searchParams }: PageProps<'/admin/users'>) {
   const pwRequests = await pendingRequests();
   const timeRequests = await pendingAccessRequests();
 
+  const waiting = pending.length + pwRequests.length + timeRequests.length;
+
   return (
-    <div className="mx-auto max-w-[1680px]">
+    <>
+    <AppUsers users={users} q={q} role={role} waiting={waiting} />
+    <div className="site-only mx-auto max-w-[1680px]">
       <div className="mb-5 flex flex-wrap items-end gap-3">
         <div className="mr-auto">
           <h1 className="text-xl font-bold tracking-tight">Users</h1>
@@ -157,6 +166,44 @@ async function Content({ searchParams }: PageProps<'/admin/users'>) {
           <AddUserForm />
         </aside>
       </div>
+    </div>
+    </>
+  );
+}
+
+/** The phone app's list: search, one chip per kind, one line per person. */
+function AppUsers({ users, q, role, waiting }: { users: U[]; q: string; role: string; waiting: number }) {
+  const pill = (u: U) =>
+    u.approval === 'pending' ? ['Waiting', 'bg-amber-50 text-amber-800'] : u.approval === 'rejected' ? ['Rejected', 'bg-red-50 text-red-700'] : !u.active ? ['Disabled', 'bg-paper text-muted']
+    : u.role === 'trainer' ? ['Trainer', 'bg-violet-50 text-violet-700'] : u.role === 'admin' ? ['Admin', 'bg-ink text-paper'] : ['Student', 'bg-emerald-50 text-emerald-700'];
+  return (
+    <div className="app-only">
+      <UsersFilter q={q} role={role} app />
+      {waiting > 0 && !q && (
+        <Link href="/admin/waiting" className="card ap-row mt-3.5">
+          <span className="ap-ic ap-soft"><Inbox size={20} /></span>
+          <span className="ap-text"><b>{waiting} waiting for you</b><small>Sign-ups, passwords, more time</small></span>
+          <ChevronRight size={18} />
+        </Link>
+      )}
+      <div className="card mt-3.5 divide-y divide-line overflow-hidden">
+        {users.length === 0 && <p className="px-5 py-10 text-center text-sm text-muted">No one found. Try another name, ID or number.</p>}
+        {users.map((u) => {
+          const [label, tone] = pill(u);
+          const n = Number(u.n);
+          return (
+            <Link key={u.id} href={`/admin/users/${u.id}`} prefetch={false} className="ap-row">
+              <UserAvatar id={Number(u.id)} name={u.name} photo={null} className="h-[2.625rem] w-[2.625rem] shrink-0 text-sm" />
+              <span className="ap-text">
+                <b dir="auto">{u.name}</b>
+                <small>ID {u.id}{u.role === 'student' ? ` · ${n || 'no'} ${n === 1 ? 'course' : 'courses'}` : u.role === 'trainer' ? ` · ${n || 'no'} ${n === 1 ? 'batch' : 'batches'}` : ''}</small>
+              </span>
+              <span className={`ap-pill ${tone}`}>{label}</span>
+            </Link>
+          );
+        })}
+      </div>
+      {users.length === 200 && <p className="mt-3 text-center text-[13px] text-muted">The newest 200 are shown. Search to find anyone else.</p>}
     </div>
   );
 }

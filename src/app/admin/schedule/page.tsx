@@ -170,7 +170,7 @@ async function Body() {
 export default function SchedulePage() {
   return (
     <div className="mx-auto max-w-[1280px]">
-      <h1 className="mb-1 text-xl font-bold tracking-tight">Daily schedule</h1>
+      <h1 className="site-only mb-1 text-xl font-bold tracking-tight">Daily schedule</h1>
       <Suspense fallback={<Skeleton />}>
         <Body />
       </Suspense>

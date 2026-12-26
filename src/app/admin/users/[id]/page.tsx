@@ -3,7 +3,7 @@ import { AccessDate } from '@/components/AccessDate';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { BookOpen, CalendarDays, History, ReceiptText, UserRound, Video, Wallet } from 'lucide-react';
+import { BookOpen, CalendarDays, History, MessageCircle, Phone, ReceiptText, UserRound, Video, Wallet } from 'lucide-react';
 import { query, queryOne } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { listInvoices, METHOD_LABEL, dateText, money } from '@/lib/invoices';
@@ -48,10 +48,33 @@ async function Content({ params, searchParams }: PageProps<'/admin/users/[id]'>)
   const self = id === me.id;
   const initials = u.name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('');
 
+  const digits = u.phone.replace(/\D/g, '');
+  const reach = digits.length >= 10 && digits.length <= 15;
+
   return (
     <div className="mx-auto max-w-6xl">
+      {/* Phone app: who it is, the two ways to reach them, and the parts of the profile as chips. */}
+      <div className="app-only mb-4">
+        <section className="card p-5 text-center">
+          <span className="mx-auto grid h-[4.25rem] w-[4.25rem] place-items-center rounded-full bg-night text-2xl font-bold text-white">{initials}</span>
+          <h1 className="mt-3 text-[1.25rem] font-bold leading-tight tracking-tight" dir="auto">{u.name}</h1>
+          <p className="mt-1 text-[13px] text-muted"><span className="capitalize">{u.role}</span> · ID {u.id} · {u.active ? 'Active' : 'Disabled'}</p>
+          <p className="text-[13px] text-muted">Last sign-in {when(u.last_in)}</p>
+          {reach && (
+            <div className="mt-4 grid grid-cols-2 gap-2.5">
+              <a href={`tel:+${digits}`} className="btn-ghost min-h-11 justify-center border border-line"><Phone size={17} /> Call</a>
+              <a href={`https://wa.me/${digits}`} target="_blank" rel="noopener noreferrer" className="btn-ghost min-h-11 justify-center border border-line"><MessageCircle size={17} /> WhatsApp</a>
+            </div>
+          )}
+        </section>
+        <nav className="ap-chips !mt-3.5" aria-label="Parts of this profile">
+          {tabs.map(([k, label]) => (
+            <Link key={k} href={`/admin/users/${id}${k === 'info' ? '' : `?tab=${k}`}`} replace scroll={false} aria-current={tab === k ? 'page' : undefined}>{label}</Link>
+          ))}
+        </nav>
+      </div>
       {/* Header card */}
-      <div className="rise card mb-5 overflow-hidden">
+      <div className="site-only rise card mb-5 overflow-hidden">
         <div className="h-20 bg-gradient-to-r from-night via-night to-brand/70" />
         <div className="flex flex-wrap items-end gap-4 px-6 pb-5">
           <span className="-mt-10 grid h-20 w-20 shrink-0 place-items-center rounded-2xl border-4 border-surface bg-brand text-2xl font-bold text-white shadow">
@@ -94,6 +117,13 @@ async function Content({ params, searchParams }: PageProps<'/admin/users/[id]'>)
               This account has a made-up email, so nothing is ever emailed to it. Set its password here, and write the real email when you have it.
             </p>
           )}
+          <section className="app-only card mt-4 p-5">
+            <h2 className="mb-3 font-bold tracking-tight">Account</h2>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <ActiveToggle id={id} active={u.active} self={self} />
+              {!self && <PasswordPanel userId={id} />}
+            </div>
+          </section>
           <Devices userId={id} canSignOut={u.role !== 'admin' || self || me.superAdmin} />
         </>
       )}
@@ -151,10 +181,44 @@ async function Courses({ id, active }: { id: number; active: boolean }) {
     )
   ).map<Avail>((b) => ({ id: Number(b.id), title: b.title, course: b.course, status: b.status, ended: b.ended, enrolled: enrolledIds.has(Number(b.id)), over: !!b.over }));
 
+  // The average of the parts this course has (a course without exams is not held back by them).
+  const progressOf = (r: (typeof rows)[number]) => {
+    const parts = [
+      { done: Number(r.watched), total: Number(r.videos), label: 'recordings' },
+      { done: Number(r.attended), total: Number(r.lives), label: 'live' },
+      { done: Number(r.taken), total: Number(r.exams), label: 'exams' },
+    ].filter((x) => x.total > 0);
+    return { parts, pct: parts.length ? Math.round((parts.reduce((t, x) => t + Math.min(1, x.done / x.total), 0) / parts.length) * 100) : 0 };
+  };
+
   return (
     <div className="space-y-4">
       {active ? <EnrollPanel userId={id} batches={batches} /> : <p className="text-sm text-muted">This account is disabled. Enable it to enroll.</p>}
-      <div className="card overflow-x-auto">
+      <ul className="app-only card divide-y divide-line overflow-hidden">
+        {rows.length === 0 && <li className="px-5 py-10 text-center text-sm text-muted">Not enrolled in any batch yet.</li>}
+        {rows.map((r) => {
+          const { parts, pct } = progressOf(r);
+          const blocked = r.status === 'blocked';
+          return (
+            <li key={r.id} className="p-4">
+              <div className="flex items-start gap-3">
+                <Link href={`/admin/batches/${r.batch_id}`} className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold" dir="auto">{r.course}</span>
+                  <span className="block text-[13px] text-muted" dir="auto">{r.batch}</span>
+                </Link>
+                <span className={`ap-pill ${blocked ? 'bg-red-50 text-red-700' : r.expired ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-700'}`}>{blocked ? 'Unenrolled' : r.expired ? 'Expired' : 'Enrolled'}</span>
+              </div>
+              <span className="ap-bar"><i className="progress-fill" style={{ '--w': `${pct}%` } as React.CSSProperties} /></span>
+              <p className="mt-1.5 text-[13px] text-muted"><b className="text-ink">{pct}%</b>{parts.length ? ` · ${parts.map((x) => `${Math.min(x.done, x.total)}/${x.total} ${x.label}`).join(' · ')}` : ' · nothing to count yet'}</p>
+              <div className="mt-2.5 flex items-center justify-between gap-3 text-[13px]">
+                <span className="flex items-center gap-1.5">Until {blocked ? (r.expires_at ? dateText(r.expires_at) : 'no limit') : <AccessDate id={Number(r.id)} name={r.batch} until={r.expires_at} batchEnd={r.batch_end} expired={r.expired} />}</span>
+                <EnrollmentAction id={Number(r.id)} blocked={blocked} />
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="site-only card overflow-x-auto">
         <table className="w-full min-w-[720px] text-sm">
           <thead className="bg-paper text-left text-xs uppercase tracking-wide text-muted">
             <tr>
@@ -168,13 +232,7 @@ async function Courses({ id, active }: { id: number; active: boolean }) {
           <tbody className="divide-y divide-line">
             {rows.length === 0 && <tr><td colSpan={5} className="px-4 py-10 text-center text-muted">Not enrolled in any batch yet.</td></tr>}
             {rows.map((r) => {
-              // The average of the parts this course has (a course without exams is not held back by them).
-              const parts = [
-                { done: Number(r.watched), total: Number(r.videos), label: 'recordings' },
-                { done: Number(r.attended), total: Number(r.lives), label: 'live' },
-                { done: Number(r.taken), total: Number(r.exams), label: 'exams' },
-              ].filter((x) => x.total > 0);
-              const pct = parts.length ? Math.round((parts.reduce((t, x) => t + Math.min(1, x.done / x.total), 0) / parts.length) * 100) : 0;
+              const { parts, pct } = progressOf(r);
               const blocked = r.status === 'blocked';
               return (
                 <tr key={r.id} className={blocked ? 'opacity-60' : ''}>
@@ -259,7 +317,20 @@ async function Payments({ id }: { id: number }) {
     [id]
   );
   return (
-    <div className="card overflow-x-auto">
+    <>
+    <ul className="app-only card divide-y divide-line overflow-hidden">
+      {rows.length === 0 && <li className="px-5 py-10 text-center text-sm text-muted">No payments yet.</li>}
+      {rows.map((p) => (
+        <li key={p.id}>
+          <Link href={`/admin/invoices/${p.invoice_id}`} className="ap-row">
+            <span className="ap-ic bg-emerald-50 text-emerald-700"><Wallet size={20} /></span>
+            <span className="ap-text"><b className={p.voided ? 'line-through' : ''}>{money(Number(p.amount), p.currency)}</b><small>{p.title} · {METHOD_LABEL[p.method]} · {dateText(p.paid_on)}</small></span>
+            {p.voided && <span className="ap-pill bg-paper text-muted">Voided</span>}
+          </Link>
+        </li>
+      ))}
+    </ul>
+    <div className="site-only card overflow-x-auto">
       <table className="w-full min-w-[640px] text-sm">
         <thead className="bg-paper text-left text-xs uppercase tracking-wide text-muted">
           <tr><th className="px-4 py-3">Payment</th><th className="px-4 py-3">Invoice</th><th className="px-4 py-3">Method</th><th className="px-4 py-3">Date</th><th className="px-4 py-3 text-right">Amount</th></tr>
@@ -278,6 +349,7 @@ async function Payments({ id }: { id: number }) {
         </tbody>
       </table>
     </div>
+    </>
   );
 }
 

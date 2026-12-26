@@ -13,11 +13,18 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 import { BackButton } from '@/components/BackButton';
 import { StaffAccountMenu } from '@/components/StaffAccountMenu';
 import { SidebarToggle } from './SidebarToggle';
+import { AppBars } from '@/components/AppBars';
 
 /** The menu for this user's role (needs the session, so it streams in). */
 async function RoleNav() {
   const user = await requireUser('admin', 'trainer');
   return <SideNav role={user.role === 'admin' ? 'admin' : 'trainer'} />;
+}
+
+/** The phone app's title bar and bottom tabs, by role (the pages check the role again). */
+async function Bars() {
+  const user = await requireUser('admin', 'trainer');
+  return <AppBars role={user.role === 'admin' ? 'admin' : 'trainer'} />;
 }
 
 async function Next() {
@@ -46,7 +53,7 @@ export default function AdminLayout({ children }: LayoutProps<'/admin'>) {
   return (
     <div className="dash flex min-h-screen">
       {/* Computer: the header button slides the menu out to the left and back (kept in this browser). Phone: it slides over the page. */}
-      <aside id="side-nav" className="side-nav">
+      <aside id="side-nav" className="side-nav site-only">
         <div className="mb-5 flex items-start justify-between gap-2">
           <Link href="/admin" className="flex min-w-0 items-center gap-2.5 px-2 pt-1">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white">
@@ -80,7 +87,7 @@ export default function AdminLayout({ children }: LayoutProps<'/admin'>) {
         <Suspense fallback={null}>
           <MorningCheck />
         </Suspense>
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line bg-surface/90 px-4 backdrop-blur sm:px-6">
+        <header className="site-only sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line bg-surface/90 px-4 backdrop-blur sm:px-6">
           <MenuButton />
           <SidebarToggle place="header" />
           <BackButton />
@@ -93,7 +100,10 @@ export default function AdminLayout({ children }: LayoutProps<'/admin'>) {
             </Suspense>
           </div>
         </header>
-        <main className="dash-main flex-1 p-4 sm:p-6">
+        <Suspense fallback={<div className="app-only h-14" />}>
+          <Bars />
+        </Suspense>
+        <main className="app-main dash-main flex-1 p-4 sm:p-6">
           <Suspense fallback={null}>
             <PageMotion />
           </Suspense>

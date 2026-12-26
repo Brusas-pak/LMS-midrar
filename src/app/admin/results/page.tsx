@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { ChevronRight, ClipboardList } from 'lucide-react';
+import { ToMark } from '../AppStaffHome';
 import { requireUser } from '@/lib/auth';
 import { query } from '@/lib/db';
 
@@ -19,16 +20,19 @@ async function List() {
       ORDER BY b.id DESC`,
     [user.role === 'admin' ? null : user.id]
   );
+  const marking = <div className="app-only"><ToMark mine={user.role === 'admin' ? null : user.id} always /><h2 className="ap-h">Result sheets</h2></div>;
   const withExams = rows.filter((r) => Number(r.exams) > 0);
   if (!withExams.length)
     return (
-      <div className="card mt-6 grid place-items-center p-10 text-center text-sm text-muted">
+      <>{marking}<div className="app-flush card mt-6 grid place-items-center p-10 text-center text-sm text-muted">
         <ClipboardList className="mb-2 text-brand" size={28} />
         No batch has exams yet. Add an exam inside a batch&apos;s subject first.
-      </div>
+      </div></>
     );
   return (
-    <div className="card mt-6 divide-y divide-line/70">
+    <>
+    {marking}
+    <div className="app-flush card mt-6 divide-y divide-line/70">
       {withExams.map((b) => (
         <Link key={b.id} href={`/admin/batches/${b.id}/results`} className="flex items-center gap-4 px-5 py-4 hover:bg-paper/60">
           <div className="min-w-0 flex-1">
@@ -43,14 +47,15 @@ async function List() {
         </Link>
       ))}
     </div>
+    </>
   );
 }
 
 export default function ResultsIndex() {
   return (
     <div className="mx-auto max-w-[1680px]">
-      <h1 className="text-2xl font-bold tracking-tight">Results</h1>
-      <p className="mt-1 text-sm text-muted">Marks come from the exams inside each subject. Release a batch&apos;s result to let its students see their result card.</p>
+      <h1 className="site-only text-2xl font-bold tracking-tight">Results</h1>
+      <p className="site-only mt-1 text-sm text-muted">Marks come from the exams inside each subject. Release a batch&apos;s result to let its students see their result card.</p>
       <Suspense fallback={<p className="mt-6 text-sm text-muted">Loading…</p>}>
         <List />
       </Suspense>

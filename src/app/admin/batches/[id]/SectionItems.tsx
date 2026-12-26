@@ -94,7 +94,7 @@ function Row({ item, canEdit, manageLive = false, first, last }: { item: Item; c
 
   return (
     <div id={`c-${item.id}`} className={`group scroll-mt-24 px-4 py-2.5 target:bg-brand/10 ${item.visible ? '' : 'bg-paper/60'}`}>
-      <div className="flex items-center gap-3">
+      <div className="lesson-row flex items-center gap-3">
         <KindIcon kind={item.kind} />
         {editing ? (
           <div className="flex flex-1 items-center gap-1">
@@ -142,7 +142,7 @@ function Row({ item, canEdit, manageLive = false, first, last }: { item: Item; c
           </span>
         )}
         {canEdit && !editing && !liveEdit && (
-          <span className="flex shrink-0 items-center gap-0.5 transition [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-within:opacity-100">
+          <span className="lesson-acts flex shrink-0 items-center gap-0.5 transition [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-within:opacity-100">
             <IconBtn label="Move up" onClick={() => run(() => moveActivity(item.id, 'up'))} disabled={pending || first}>
               <ArrowUp size={14} />
             </IconBtn>

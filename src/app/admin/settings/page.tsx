@@ -75,7 +75,7 @@ async function Body() {
 export default function SettingsPage() {
   return (
     <div className="mx-auto max-w-5xl">
-      <h1 className="mb-5 text-xl font-bold tracking-tight">System settings</h1>
+      <h1 className="site-only mb-5 text-xl font-bold tracking-tight">System settings</h1>
       <Suspense fallback={<Skeleton />}>
         <Body />
       </Suspense>

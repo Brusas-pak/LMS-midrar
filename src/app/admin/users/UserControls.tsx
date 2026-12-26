@@ -5,6 +5,7 @@ import { useState, useTransition } from 'react';
 import { useKeepForm } from '@/components/useKeepForm';
 import { PhoneNote, usePhoneCheck } from '@/components/usePhoneCheck';
 import { useRouter } from 'next/navigation';
+import { Search } from 'lucide-react';
 import { createUser, setUserActive } from '@/app/actions/users';
 import { FormError } from '@/components/forms';
 
@@ -74,7 +75,15 @@ export function ActiveToggle({ id, active, self }: { id: number; active: boolean
   );
 }
 
-export function UsersFilter({ q, role }: { q: string; role: string }) {
+const ROLES = [
+  ['', 'All'],
+  ['student', 'Students'],
+  ['trainer', 'Trainers'],
+  ['admin', 'Admins'],
+  ['disabled', 'Disabled'],
+];
+
+export function UsersFilter({ q, role, app = false }: { q: string; role: string; app?: boolean }) {
   const router = useRouter();
   const [text, setText] = useState(q);
   const go = (next: { q?: string; role?: string }) => {
@@ -85,6 +94,27 @@ export function UsersFilter({ q, role }: { q: string; role: string }) {
     if (nr) p.set('role', nr);
     router.push(`/admin/users${p.size ? `?${p}` : ''}`);
   };
+  if (app)
+    return (
+      <>
+        <form
+          role="search"
+          onSubmit={(e) => {
+            e.preventDefault();
+            go({ q: text.trim() });
+          }}
+          className="flex min-h-12 items-center gap-2.5 rounded-2xl border border-line bg-surface px-4 text-muted focus-within:border-brand"
+        >
+          <Search size={18} className="shrink-0" />
+          <input type="search" enterKeyHint="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Name, ID, email or phone" aria-label="Find a user" className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-muted" />
+        </form>
+        <div className="ap-chips !mt-3">
+          {ROLES.map(([value, label]) => (
+            <button key={value} type="button" aria-pressed={role === value} onClick={() => go({ role: value })}>{label}</button>
+          ))}
+        </div>
+      </>
+    );
   return (
     <div className="flex flex-wrap items-center gap-2 border-b border-line p-3">
       <input
@@ -94,13 +124,7 @@ export function UsersFilter({ q, role }: { q: string; role: string }) {
         placeholder="Search by id, name, email or phone"
         className="input max-w-xs py-1.5"
       />
-      {[
-        ['', 'All'],
-        ['student', 'Students'],
-        ['trainer', 'Trainers'],
-        ['admin', 'Admins'],
-        ['disabled', 'Disabled'],
-      ].map(([value, label]) => (
+      {ROLES.map(([value, label]) => (
         <button
           key={value}
           onClick={() => go({ role: value })}

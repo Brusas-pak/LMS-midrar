@@ -28,10 +28,11 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   for (const m of mails) lastMail[Number(m.user_id)] = { ok: m.ok, at: m.created_at };
   return (
     <>
-      <Link href={`/admin/batches/${id}`} className="no-print mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
+      <Link href={`/admin/batches/${id}`} className="site-only no-print mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> {r.batch}
       </Link>
-      <ResultsBoard result={r} canEdit mailReady={mailConfigured()} lastMail={lastMail} />
+      {/* A trainer gets the sheet without students' emails (contact details are for the office only). */}
+      <ResultsBoard result={user.role === 'admin' ? r : { ...r, rows: r.rows.map((x) => ({ ...x, email: '' })) }} canEdit mailReady={mailConfigured()} lastMail={lastMail} />
     </>
   );
 }

@@ -38,7 +38,7 @@ async function Content({ params }: PageProps<'/admin/exams/[id]'>) {
 
   return (
     <>
-      <Link href={`/admin/batches/${item.batch_id}`} className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
+      <Link href={`/admin/batches/${item.batch_id}`} className="site-only mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> {item.batch} · {item.subject}
       </Link>
       <div className="mb-5 flex flex-wrap items-center gap-3">
@@ -70,7 +70,7 @@ async function Content({ params }: PageProps<'/admin/exams/[id]'>) {
         questions={questions.map((q) => ({ id: Number(q.id), kind: q.kind, prompt: q.prompt, options: q.options, correct: q.correct, marks: q.marks, promptTr: q.prompt_tr ?? '', optionsTr: q.options_tr ?? [], style: cleanStyle(q.style), modelAnswer: q.model_answer ?? '' }))}
         results={results.map((r) => ({
           name: r.name,
-          email: r.email,
+          email: user.role === 'admin' ? r.email : '', // contact details are for the office only
           attempt: r.attempt_no,
           started: formatExamTime(r.started_at),
           submitted: r.submitted_at ? formatExamTime(r.submitted_at) : null,

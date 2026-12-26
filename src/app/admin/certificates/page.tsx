@@ -41,7 +41,7 @@ async function Content() {
 export default function CertificatesPage() {
   return (
     <div className="mx-auto max-w-[1680px]">
-      <h1 className="text-2xl font-bold tracking-tight">Certificates</h1>
+      <h1 className="site-only text-2xl font-bold tracking-tight">Certificates</h1>
       <p className="mt-1 text-sm text-muted">
         Upload a designed certificate without a name, mark where the name and date go, then give it to students of a batch.
       </p>

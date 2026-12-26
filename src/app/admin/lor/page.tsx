@@ -31,7 +31,7 @@ async function Content({ searchParams }: { searchParams: Promise<{ show?: string
     <>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight"><FileSignature size={20} className="text-brand" /> Letters of Recommendation</h1>
+          <h1 className="site-only flex items-center gap-2 text-xl font-bold tracking-tight"><FileSignature size={20} className="text-brand" /> Letters of Recommendation</h1>
           <p className="text-sm text-muted">{counts.open} open · {counts.disputes} disputes waiting</p>
         </div>
       </div>

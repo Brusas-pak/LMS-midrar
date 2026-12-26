@@ -23,7 +23,7 @@ export function PullRefresh() {
   useEffect(() => {
     const blocked = (t: EventTarget | null) => {
       if (!document.documentElement.dataset.app) return true;
-      if (/^\/learn\/[^/]+\/(live|exam)\//.test(location.pathname)) return true;
+      if (/^\/(learn|admin\/batches)\/[^/]+\/(live|exam)\//.test(location.pathname)) return true;
       const el = t instanceof Element ? t : null;
       if (el?.closest('.class-dock')) return true;
       if (!el || el.closest('input, textarea, select, [contenteditable="true"], [role="dialog"], dialog, [data-no-pull]')) return true;

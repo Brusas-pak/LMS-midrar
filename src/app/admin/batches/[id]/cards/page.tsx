@@ -23,11 +23,11 @@ async function Content({ params, searchParams }: { params: Promise<{ id: string 
   const cards = current ? await deckCards(Number(current.id)) : [];
   return (
     <div className="space-y-4">
-      <Link href={`/admin/batches/${id}`} className="inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
+      <Link href={`/admin/batches/${id}`} className="site-only inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> {batch.course} · {batch.title}
       </Link>
       <div>
-        <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight"><Layers size={20} className="text-brand" /> Flashcards</h1>
+        <h1 className="site-only flex items-center gap-2 text-xl font-bold tracking-tight"><Layers size={20} className="text-brand" /> Flashcards</h1>
         <p className="text-sm text-muted">A deck for each subject. Students flip each card and say whether they knew it; cards they know come back later (1, 3, 7, 14, 30 days).</p>
       </div>
       {subjects.length === 0 ? (
