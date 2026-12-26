@@ -10,22 +10,21 @@ import { BADGE } from './badge';
 export const metadata = { title: 'Letters of Recommendation' };
 
 const TABS = [
+  ['all', 'All'],
   ['open', 'To do'],
   ['viva', 'Viva set'],
   ['disputes', 'Disputes'],
   ['approved', 'Approved'],
   ['rejected', 'Not approved'],
   ['withdrawn', 'Withdrawn'],
-  ['all', 'All'],
 ] as const;
-
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Karachi' });
 
 async function Content({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
   await requireUser('admin');
-  const raw = String((await searchParams).show ?? 'open');
-  const show = TABS.some(([k]) => k === raw) ? raw : 'open';
+  const raw = String((await searchParams).show ?? 'all');
+  const show = TABS.some(([k]) => k === raw) ? raw : 'all';
   const [rows, counts] = await Promise.all([listLors(show), lorCounts()]);
   return (
     <>

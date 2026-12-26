@@ -227,7 +227,8 @@ export async function listLors(filter: string): Promise<LorRow[]> {
     `SELECT r.id, r.ref, r.full_name AS name, u.email, c.title AS course, b.title AS batch, r.status, r.copy, r.viva_at, r.created_at, d.status AS d_status
        FROM lor_requests r JOIN users u ON u.id = r.user_id JOIN batches b ON b.id = r.batch_id JOIN courses c ON c.id = b.course_id
        LEFT JOIN lor_disputes d ON d.request_id = r.id
-      WHERE ${where} ORDER BY (r.status = 'viva') DESC, r.viva_at NULLS LAST, r.created_at DESC LIMIT 300`,
+      WHERE ${where} ORDER BY (r.status = 'viva') DESC, CASE WHEN r.status = 'viva' THEN r.viva_at END NULLS LAST,
+               (r.status = 'pending' OR d.status IS NOT DISTINCT FROM 'open') DESC, r.created_at DESC LIMIT 300`,
     where.includes('$1') ? [filter] : []
   );
   return rows.map((r) => ({

@@ -333,6 +333,8 @@ Then run `npm install`.
    - Privacy: a teacher no longer receives students' emails on the result sheet or the exam page.
    - Back button: `components/AppBack.tsx` sets `window.__appBack()`, which closes what is open or goes one page back. The Android app (1.3.0, `MainActivity.handleBack`) asks it; on the first page a second press leaves. **Older APKs close on Back**, so phones need 1.3.0. The rules can change on the site without a new APK.
 
+82. **LoR requests open on All** (26 Dec 2026): the All tab comes first and is the default; vivas and requests still waiting stay on top, decided ones below. Not moved from the old LoR portal yet: letter designs, signers, print and one-time download, search, Excel export.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.
