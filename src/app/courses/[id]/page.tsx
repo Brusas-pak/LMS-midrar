@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { BookOpen, CalendarDays, Check, ChevronDown, ChevronLeft, Clock, Languages, PlayCircle, Radio, Signal } from 'lucide-react';
 import { DemoLessons } from './DemoLessons';
+import { DemoVideo } from './DemoVideo';
 import { EnrolPanel } from './EnrolPanel';
 import { publicDemos } from '@/lib/demo';
 import { query, queryOne } from '@/lib/db';
@@ -110,7 +111,9 @@ async function Content({ params }: PageProps<'/courses/[id]'>) {
     [b.qualification_id]
   );
   // Only a real programme (diploma in semesters) lists its other parts; groups like 'Individual Courses' never do.
-  const demos = await publicDemos(id);
+  const allDemos = await publicDemos(id);
+  const demoVideos = allDemos.filter((d) => d.kind === 'video'); // these play in place of the poster
+  const demos = allDemos.filter((d) => d.kind !== 'video');
   const instructors = await publicInstructors(id); // this batch's teachers only, never the whole course's
   const teachers = await query<{ name: string }>(
     `SELECT u.name FROM batch_trainers t JOIN users u ON u.id = t.user_id WHERE t.batch_id = $1 AND t.active AND u.active
@@ -152,14 +155,18 @@ async function Content({ params }: PageProps<'/courses/[id]'>) {
       </Link>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div>
-          <div className="overflow-hidden rounded-2xl">
-            <CoverImage b={{ id: Number(b.id), course: b.course, hasCover: !!b.cover_key }} className="aspect-[16/8] w-full" />
-          </div>
+          {demoVideos.length > 0 ? (
+            <DemoVideo videos={demoVideos} poster={b.cover_key ? `/api/cover/${b.id}` : undefined} />
+          ) : (
+            <div className="overflow-hidden rounded-2xl">
+              <CoverImage b={{ id: Number(b.id), course: b.course, hasCover: !!b.cover_key }} className="aspect-[16/8] w-full" />
+            </div>
+          )}
           <p className="mt-6 text-xs font-bold uppercase tracking-wider text-brand-dark">{b.qualification}</p>
           <h1 className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">{b.course}</h1>
           <p className="mt-1 text-lg text-muted">{b.title}</p>
           {intro && <p className="mt-4 max-w-2xl text-muted">{intro}</p>}
-          {demos.length > 0 && <DemoLessons demos={demos} />}
+          {demos.length > 0 && <DemoLessons demos={demos} more={demoVideos.length > 0} />}
 
           {about.length > 0 && (
             <section className="mt-8">
@@ -294,7 +301,7 @@ async function Content({ params }: PageProps<'/courses/[id]'>) {
               </div>
             ))}
           </dl>
-          {demos.length > 0 && (
+          {allDemos.length > 0 && (
             <a href="#demo" className="btn-ghost mt-5 w-full justify-center"><PlayCircle size={16} /> Watch the free demo</a>
           )}
           <div className="mt-6 border-t border-line pt-5">

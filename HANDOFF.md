@@ -360,13 +360,22 @@ Then run `npm install`.
 88. **Bell number clears once read; three missing phone notifications; staff Help (2026-12-26).**
     - The bell and the app's Reminders tab show only reminders not seen yet. Opening the Reminders page marks what is on it as seen (`reminders_read`, a 16-character hash per reminder, so it holds on every device). A reminder whose words change counts as new again; flashcards count once a day. Code: `lib/reminders.ts` (`unreadMarks`), `components/waiting.tsx`, `actions/reminders.ts`. The reminder itself stays in the list until it is done. `ver` on a note makes a second answer or another lesson count as new. "For you" is a filter button beside All (app and website).
     - `pushReminders.ts` now also sends new lessons, unpaid or late fees and office answers (8 am to 10 pm), so every "For you" line reaches the phone. A new kind of reminder must be added in both files.
-    - `/admin/help` (side menu, app More and Profile) and the page after the password explain two-step sign-in step by step: `components/TwoStepGuide.tsx`.
+    - `/admin/help` (side menu, app More and Profile) and the page after the password explain two-step sign-in step by step: `components/TwoStepGuide.tsx`. It ends with WhatsApp and Call buttons for the coordinator (`components/HelpContact.tsx`, also in the students' Help center). The guide fits students too, if they are ever asked for codes.
 
 89. **Every office change reaches the student at once (2026-12-26).** `lib/studentUpdates.ts` `tellStudents()` sends the phone notification and keeps the line 3 days under "For you" (`student_updates`, newest per `about`).
     - Covered: new invoice, payment, corrected payment, invoice cancelled; added to a course (one or bulk), access stopped or opened, more time, batch published; class added, moved or cancelled on the course page; exam time; every printed-copy status, certificate renamed, taken back or restored; ticket answer, closed, reopened; review approved; attendance; LoR copy; password request. LoR statuses already did.
     - A new staff action that changes something for a student must call it (or `notifyOnce` when the dashboard has its own line for it). Reasons and secrets stay out of the words.
     - The invoice's "How to pay" WhatsApp message now has the invoice title, course, batch, amount and student name.
     - A phone that is signed out gets nothing; its reminders are not marked as sent and come after the next sign-in (`DEVICE_ON`, `notifyOnce(..., keep)`).
+
+90. **Videos: one place at a time, and only new pieces count (2026-12-26).** `lib/watching.ts`, `api/progress`, `Player.tsx`.
+    - Sign-in stays at 2 devices. Starting a video claims `now_playing`; a player elsewhere (device or tab) stops at its next report, within 15 seconds, with "Play here". A changed client could still show the picture, but it counts nothing.
+    - `watch_progress.seen` keeps the different pieces seen (int4multirange) and `seconds_watched` is their length, so a repeat adds nothing. Older rows keep their percentage: their seconds are taken as the stretch up to where the student stopped. Completed is never taken back.
+    - A report counts at most twice the real time since the last one (up to 120 seconds). Failed reports are sent again with the next.
+
+91. **Home page reviews (2026-12-26).** The student videos row moves by itself every 3.5 seconds and waits while the pointer is on it or a video plays. A learner's video review is now a "Watch video" button that opens over the page: inside the card it made every card in the row as tall and left them empty.
+
+92. **Demo video in place of the course poster (2026-12-26).** `courses/[id]/DemoVideo.tsx`: a video with Demo turned on plays (without sound until tapped) where the poster was, with its title from the LMS; several demos get a button each. Same access rule as before (`lib/demo.ts`): turning Demo off, hiding the item or unpublishing the batch brings the poster back and closes the file.
 
 ## Next steps (in order)
 

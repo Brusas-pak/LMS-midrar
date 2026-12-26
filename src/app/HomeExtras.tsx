@@ -72,11 +72,13 @@ export async function HomeExtras() {
                 {[...reviews.map((r) => (
                   <li key={r.id} className="relative flex w-full shrink-0 snap-start flex-col rounded-2xl bg-night p-6 text-white shadow-xl shadow-black/15 sm:w-[calc(50%-10px)] lg:w-[calc(33.333%-14px)]">
                     <Quote size={34} className="absolute right-5 top-5 text-brand/40" aria-hidden />
-                    {r.hasVideo && <ReviewVideo id={r.id} name={r.name} />}
-                    <span className="flex gap-0.5" aria-label={`${r.rating} out of 5 stars`}>
+                    <span className="flex items-center gap-4 pr-10">
+                    <span className="flex gap-0.5" role="img" aria-label={`${r.rating} out of 5 stars`}>
                       {[1, 2, 3, 4, 5].map((n) => (
                         <Star key={n} size={16} className={n <= r.rating ? 'fill-brand text-brand' : 'text-white/20'} aria-hidden />
                       ))}
+                    </span>
+                    {r.hasVideo && <ReviewVideo id={r.id} name={r.name} />}
                     </span>
                     <div className="mt-3 flex-1">
                       <ReviewText text={r.body} dark />
@@ -118,7 +120,7 @@ export async function HomeExtras() {
             </div>}
             {voiceVideos.length > 0 && (
               <div className="text-white [&_button]:text-ink">
-                <Slider title="Hear it from our students" auto={0}>
+                <Slider title="Hear it from our students" auto={3500}>
                   {voiceVideos.map((v) => <VoiceVideo key={v.id} id={Number(v.id)} course={v.extra} poster={v.poster} />)}
                 </Slider>
               </div>

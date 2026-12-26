@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Plus } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
 import { listTickets } from '@/lib/tickets';
+import { HelpContact } from '@/components/HelpContact';
 import { StudentShell } from '@/components/StudentShell';
 import { TicketTable } from '@/components/support/TicketTable';
 
@@ -29,6 +30,7 @@ export default function SupportPage(props: PageProps<'/dashboard/support'>) {
       <Suspense fallback={<p className="mt-6 text-sm text-muted">Loading…</p>}>
         <List searchParams={props.searchParams} />
       </Suspense>
+      <div className="mt-6"><HelpContact message="Assalam u alaikum, I need help with the LMS." /></div>
     </StudentShell>
   );
 }

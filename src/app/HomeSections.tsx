@@ -1,8 +1,10 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
-import { ArrowRight, CalendarDays, Radio } from 'lucide-react';
+import { ArrowRight, CalendarDays, CirclePlay, Radio } from 'lucide-react';
+import { GlassDialog } from '@/components/GlassDialog';
 import { CoverImage } from './HomeCourses';
 
 /** Shows the real number; if it starts out of view, it counts up from 0 when scrolled to. */
@@ -290,61 +292,25 @@ export function ReviewText({ text, dark = false }: { text: string; dark?: boolea
 }
 
 /**
- * A learner's video review: plays by itself without sound while on screen (stops when scrolled away, to save
- * data); a tap turns the sound on and shows the controls. Only then does the slider stop for it.
+ * A learner's video review: a small button in the card, and the video opens over the page. The card stays as low
+ * as the written ones (a video inside it made every card in the row as tall), and nothing loads until it is asked for.
  */
 export function ReviewVideo({ id, name }: { id: number; name: string }) {
-  const ref = useRef<HTMLVideoElement>(null);
-  const [sound, setSound] = useState(false);
-  useEffect(() => {
-    const v = ref.current;
-    if (!v || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver(
-      ([e]) => {
-        if (e.isIntersecting) v.play().catch(() => {});
-        else v.pause();
-      },
-      { threshold: 0.5 }
-    );
-    io.observe(v);
-    return () => io.disconnect();
-  }, []);
+  const [on, setOn] = useState(false);
+  const close = useCallback(() => setOn(false), []);
   return (
-    <div className="relative -mx-6 -mt-6 mb-4 aspect-video overflow-hidden rounded-t-2xl bg-night">
-      <video
-        ref={ref}
-        src={`/api/review-video/${id}`}
-        muted={!sound}
-        loop={!sound}
-        playsInline
-        preload="metadata"
-        controls={sound}
-        data-playing={sound ? '' : undefined}
-        aria-label={`${name}'s video review`}
-        className="absolute inset-0 h-full w-full object-contain"
-      />
-      {!sound && (
-        <button
-          type="button"
-          onClick={() => {
-            setSound(true);
-            const v = ref.current;
-            if (v) {
-              v.muted = false;
-              v.currentTime = 0;
-              v.play().catch(() => {});
-            }
-          }}
-          className="group absolute inset-0"
-          aria-label={`Play ${name}'s video review with sound`}
-        >
-          <span className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-full bg-black/65 px-3 py-1.5 text-xs font-semibold text-white transition group-hover:bg-brand">
-            <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0014 8v8a4.5 4.5 0 002.5-4zM14 3.2v2.1a7 7 0 010 13.4v2.1a9 9 0 000-17.6z" /></svg>
-            Tap for sound
-          </span>
-        </button>
-      )}
-    </div>
+    <>
+      <button type="button" onClick={() => setOn(true)} className="-my-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-brand hover:underline" aria-label={`Play ${name}'s video review`}>
+        <CirclePlay size={18} aria-hidden /> Watch video
+      </button>
+      {on &&
+        createPortal(
+          <GlassDialog label={`${name}'s video review`} title={name} onClose={close}>
+            <video src={`/api/review-video/${id}`} controls autoPlay playsInline className="max-h-[62vh] w-full rounded-2xl bg-black object-contain" />
+          </GlassDialog>,
+          document.body
+        )}
+    </>
   );
 }
 
@@ -377,7 +343,7 @@ export function TestimonialSlider({ children, every = 5000 }: { children: React.
     if (hold || pages < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const t = setInterval(() => {
       const el = track.current;
-      if (!el || Date.now() < holdUntil.current || el.querySelector('video[data-playing]')) return; // swiping, or watching a video review
+      if (!el || Date.now() < holdUntil.current) return; // swiping
       const at = Math.round(el.scrollLeft / el.clientWidth);
       go(at + 1 >= pages ? 0 : at + 1);
     }, every);

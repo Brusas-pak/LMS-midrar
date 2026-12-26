@@ -143,6 +143,16 @@ CREATE TABLE IF NOT EXISTS watch_progress (
   PRIMARY KEY (user_id, activity_id)
 );
 
+-- The different pieces of the video this student has seen, in seconds (null = counted before pieces were kept).
+ALTER TABLE watch_progress ADD COLUMN IF NOT EXISTS seen int4multirange;
+-- The one open player a student may play in at a time: the last one that started.
+CREATE TABLE IF NOT EXISTS now_playing (
+  user_id     bigint      PRIMARY KEY REFERENCES users(id),
+  play        text        NOT NULL CHECK (length(play) = 36),
+  activity_id bigint      NOT NULL REFERENCES activities(id),
+  at          timestamptz NOT NULL DEFAULT now()
+);
+
 -- Item types grow over time; replace the type rule so old databases pick up new kinds.
 ALTER TABLE activities DROP CONSTRAINT IF EXISTS activities_kind_check;
 ALTER TABLE activities ADD CONSTRAINT activities_kind_check

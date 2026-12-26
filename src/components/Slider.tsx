@@ -25,7 +25,11 @@ export function Slider({ children, title, subtitle, auto = 6000 }: { children: R
   useEffect(() => {
     if (!auto || paused || children.length < 2) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const t = setInterval(() => step(1), auto);
+    const t = setInterval(() => {
+      // Someone is watching a video in one of the cards: it must not slide away.
+      if (document.hidden || [...(track.current?.querySelectorAll('video') ?? [])].some((v) => !v.paused && !v.ended)) return;
+      step(1);
+    }, auto);
     return () => clearInterval(t);
   }, [auto, paused, children.length]);
 
