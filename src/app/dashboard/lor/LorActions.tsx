@@ -1,9 +1,11 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Video } from 'lucide-react';
+import { Download, Video } from 'lucide-react';
 import { askNewVivaTimeAction, disputeLorRequest } from '@/app/actions/lor';
+import { saveFile } from '@/lib/appNative';
 
 /** Asks the server for the Zoom link at the moment of joining, then opens Zoom. Used by students and staff. */
 export function VivaButton({ id, label = 'Join viva', open = true }: { id: number; label?: string; open?: boolean }) {
@@ -112,6 +114,58 @@ export function DisputeBox({ id, until }: { id: number; until: string }) {
         <button type="button" className="btn-ghost text-sm" onClick={() => setOpen(false)}>Cancel</button>
       </div>
       <p className="text-xs text-muted">At least 20 characters. You can only do this once.</p>
+    </div>
+  );
+}
+
+/**
+ * The signed letter: one download. The file stays in this page's memory, so if the phone did not keep it the
+ * student can save it again without asking the office (until they leave the page).
+ */
+export function LetterBox({ id, name, left, printed }: { id: number; name: string; left: number; printed: boolean }) {
+  const router = useRouter();
+  const [file, setFile] = useState<Blob | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const get = async () => {
+    if (!confirm('Download your letter now? It can be downloaded once, so keep the file safe.')) return;
+    setBusy(true);
+    setError('');
+    try {
+      const r = await fetch(`/api/lor/${id}/letter`, { method: 'POST', cache: 'no-store' });
+      if (!r.ok) {
+        const d = (await r.json().catch(() => ({}))) as { error?: string };
+        setError(d.error || 'Could not download. Try again.');
+      } else {
+        const blob = await r.blob();
+        setFile(blob);
+        await saveFile(blob, `${name}.pdf`);
+      }
+      router.refresh();
+    } catch {
+      setError('No connection. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 dark:border-emerald-200/30">
+      {file ? (
+        <>
+          <p className="text-sm font-semibold text-emerald-800">Your letter is downloaded</p>
+          <p className="mt-0.5 text-xs text-emerald-800">Check your downloads and keep the file safe. If it is not there, save it again before you leave this page.</p>
+          <button type="button" className="btn-ghost mt-2 min-h-11" onClick={() => void saveFile(file, `${name}.pdf`)}><Download size={16} /> Save again</button>
+        </>
+      ) : left > 0 ? (
+        <>
+          <p className="text-sm font-semibold text-emerald-800">Signed letter (PDF)</p>
+          <p className="mt-0.5 text-xs text-emerald-800">You can download it once.{printed ? ' The office will send your printed copy separately.' : ''}</p>
+          <button type="button" className="btn-primary mt-2 min-h-11" disabled={busy} onClick={get}><Download size={16} /> {busy ? 'Downloading…' : 'Download letter'}</button>
+        </>
+      ) : (
+        <p className="text-xs text-emerald-800">You have downloaded this letter. Lost the file? <Link href="/dashboard/support/new" className="font-semibold underline">Ask us for another copy</Link>.</p>
+      )}
+      {error && <p role="alert" className="mt-2 text-xs text-red-600">{error}</p>}
     </div>
   );
 }

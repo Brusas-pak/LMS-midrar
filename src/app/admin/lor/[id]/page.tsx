@@ -6,9 +6,11 @@ import { ChevronLeft, MapPin } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
 import { query } from '@/lib/db';
 import { formatClassTime } from '@/lib/live';
-import { lorDetail } from '@/lib/lor';
+import { lorDetail, lorStaff } from '@/lib/lor';
+import { letterFor } from '@/lib/lorLetters';
 import { zoomConfigured } from '@/lib/zoom';
 import { BADGE } from '../badge';
+import { LetterPanel, RequestSettings } from './LetterPanel';
 import { DecisionPanel, DisputePanel, VivaPanel } from './StaffActions';
 
 export const metadata = { title: 'LoR request' };
@@ -26,6 +28,7 @@ function Stat({ label, value, sub }: { label: string; value: string; sub?: strin
   );
 }
 
+const today = () => new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Karachi' });
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '—');
 
 async function Content({ params }: { params: Promise<{ id: string }> }) {
@@ -34,7 +37,13 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   if (!Number.isInteger(id) || id <= 0) notFound();
   const r = await lorDetail(id);
   if (!r) notFound();
-  const accounts = (await query<{ id: string; label: string }>('SELECT id, label FROM zoom_accounts WHERE active ORDER BY id')).map((a) => ({ id: Number(a.id), label: a.label }));
+  const [zoomRows, staff, letter] = await Promise.all([
+    query<{ id: string; label: string }>('SELECT id, label FROM zoom_accounts WHERE active ORDER BY id'),
+    lorStaff(),
+    r.status === 'approved' ? letterFor(id, r.courseId, r.course) : null,
+  ]);
+  const accounts = zoomRows.map((a) => ({ id: Number(a.id), label: a.label }));
+  const handler = r.handledBy === null || staff.some((s) => s.id === r.handledBy) ? null : ((await query<{ name: string }>('SELECT name FROM users WHERE id = $1', [r.handledBy]))[0]?.name ?? null);
   const [label, tone] = BADGE[r.status];
   const rec = r.record;
   return (
@@ -51,6 +60,14 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
         </div>
         <span className={`rounded-full px-3 py-1 text-sm font-semibold ${tone}`}>{label}</span>
       </div>
+
+      {letter && (
+        <LetterPanel id={r.id} ref_={r.ref} kind={letter.kind} design={letter.design} signers={letter.signers} saved={letter.letter}
+          first={{
+            nameOn: r.fullName, courseOn: r.course, issueDate: today(), signerId: letter.courseSigner,
+            attendance: rec.held ? pct(rec.attended, rec.held) : '', marks: rec.result ? `${rec.result.obtained} / ${rec.result.total}` : '', grade: rec.result?.grade ?? '',
+          }} />
+      )}
 
       <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
         <div className="space-y-4">
@@ -119,6 +136,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
           )}
           <VivaPanel id={r.id} status={r.status} vivaAt={r.vivaAt} vivaMin={r.vivaMin} account={r.zoomAccount} accounts={accounts} zoomReady={zoomConfigured()} />
           <DecisionPanel id={r.id} status={r.status} />
+          <RequestSettings id={r.id} handledBy={r.handledBy} handler={handler} staff={staff} copy={r.copy} />
           <section className="card p-5">
             <h2 className="font-bold tracking-tight">History</h2>
             <ol className="mt-2 space-y-2 text-sm">

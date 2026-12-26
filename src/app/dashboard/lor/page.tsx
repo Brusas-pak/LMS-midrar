@@ -8,7 +8,7 @@ import { queryOne } from '@/lib/db';
 import { formatClassTime } from '@/lib/live';
 import { finishingCourse, lorCourses, myLors, vivaOpen, type MyLor } from '@/lib/lor';
 import { LorForm } from './LorForm';
-import { DisputeBox, MissedVivaBox, VivaButton } from './LorActions';
+import { DisputeBox, LetterBox, MissedVivaBox, VivaButton } from './LorActions';
 
 export const metadata = { title: 'Letter of Recommendation' };
 
@@ -34,10 +34,10 @@ function stepsOf(r: MyLor): Step[] {
       mark('Checking again', true),
       decided && !r.recheckViva ? mark('No viva', true, true) : mark('Viva', s === 'viva' || decided),
       mark('Final decision', decided),
-      mark('Letter', false),
+      mark('Letter', !!r.letter),
     ];
   }
-  const n = s === 'pending' ? 1 : s === 'viva' ? 2 : 3;
+  const n = s === 'pending' ? 1 : s === 'viva' ? 2 : r.letter ? 4 : 3;
   return ['Request sent', 'Viva', 'Decision', 'Letter'].map((label, i) => (i === 1 && i < n && !r.hadViva ? mark('No viva', true, true) : mark(label, i < n)));
 }
 /** Read once per request, outside render (the lint purity rule). */
@@ -103,9 +103,10 @@ function Request({ r, now }: { r: MyLor; now: number }) {
         {r.status === 'approved' && (
           <p className="flex items-start gap-2 text-emerald-700">
             <CheckCircle2 size={16} className="mt-0.5 shrink-0" />
-            <span>Approved. We are preparing your signed letter; it will appear here when it is ready.{r.note ? ` Note: ${r.note}` : ''}</span>
+            <span>{r.letter ? (r.letter.left > 0 ? 'Approved. Your signed letter is ready.' : 'Approved. You have your signed letter.') : 'Approved. We are preparing your signed letter; it will appear here when it is ready.'}{r.note ? ` Note: ${r.note}` : ''}</span>
           </p>
         )}
+        {r.status === 'approved' && r.letter && <LetterBox id={r.id} name={r.ref} left={r.letter.left} printed={r.copy === 'hard'} />}
         {r.status === 'rejected' && (
           <>
             <p className="text-red-700" dir="auto">Not approved.{r.note ? ` Reason: ${r.note}` : ''}</p>

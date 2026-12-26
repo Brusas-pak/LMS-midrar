@@ -333,7 +333,16 @@ Then run `npm install`.
    - Privacy: a teacher no longer receives students' emails on the result sheet or the exam page.
    - Back button: `components/AppBack.tsx` sets `window.__appBack()`, which closes what is open or goes one page back. The Android app (1.3.0, `MainActivity.handleBack`) asks it; on the first page a second press leaves. **Older APKs close on Back**, so phones need 1.3.0. The rules can change on the site without a new APK.
 
-82. **LoR requests open on All** (26 Dec 2026): the All tab comes first and is the default; vivas and requests still waiting stay on top, decided ones below. Not moved from the old LoR portal yet: letter designs, signers, print and one-time download, search, Excel export.
+82. **LoR requests open on All** (26 Dec 2026): the All tab comes first and is the default; vivas and requests still waiting stay on top, decided ones below.
+
+83. **LoR letters in the LMS** (26 Dec 2026), moved over from the old LoR portal, which stays as it is:
+    - `/admin/lor/letters` (admins): two designs (exam = Al Midrar + CEO; faculty = the course teacher), fields placed by dragging or arrow keys, signers with signature pictures, and per course which letter and signer. Every saved design is a new row in `lor_designs`; the newest is used. Rules in `lib/letters.ts`, drawing in `lib/letterDraw.ts`, server in `lib/lorLetters.ts`.
+    - `/admin/lor/[id]`: letter panel for approved requests (details filled from the LMS record, print signed or for a hand signature, make ready, PDF, allow one more download), coordinator and copy.
+    - The admin's browser draws the letter; `PUT /api/lor/[id]/letter` checks the picture, makes a one-page A4 PDF and stores it privately (`letters/…`). A later design change does not alter a letter already made; making it again gives the student one fresh download.
+    - Student: dashboard reminder, phone notification and email when ready; one download by POST on `/dashboard/lor` (counted in one SQL step; the file stays in the page so it can be saved again).
+    - List: search, coordinator, month and status filters; Excel holds the same rows. `/admin/lor/coordinators` groups requests by who handles them. "To do" and Waiting now include approved requests without a letter.
+    - Security: designs and signatures only through `/api/letterart` (admins, others get 404), never `/api/img`; students get only their own approved letter as a flat PDF; uploads checked by content; everything audited and rate limited; new tables have no-delete triggers.
+    - Still needed from the design team: the two real designs, the signature pictures, and the teacher for each course.
 
 ## Next steps (in order)
 

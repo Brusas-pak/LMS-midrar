@@ -60,3 +60,16 @@ export async function saveInApp(blob: Blob, name: string): Promise<boolean> {
     return false;
   }
 }
+
+/** Saves a file made or fetched by the page: through our phone app when there, else as a normal browser download. */
+export async function saveFile(blob: Blob, name: string) {
+  if (await saveInApp(blob, name)) return;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}

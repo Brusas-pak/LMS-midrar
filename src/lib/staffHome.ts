@@ -46,11 +46,12 @@ export type Waiting = { kind: WaitKind; id: string; name: string; what: string; 
 export const waitingForStaff = cache(() =>
   query<Waiting>(
     `(SELECT 'lor' AS kind, r.id::text, r.full_name AS name, c.title || ' · ' || b.title AS what,
-             CASE WHEN d.status = 'open' THEN 'Asked to check again' WHEN r.viva_missed_at IS NOT NULL AND r.status = 'viva' THEN 'Viva missed, new time asked' WHEN r.status = 'viva' THEN 'Viva set' ELSE 'New request' END AS step,
+             CASE WHEN d.status = 'open' THEN 'Asked to check again' WHEN r.viva_missed_at IS NOT NULL AND r.status = 'viva' THEN 'Viva missed, new time asked' WHEN r.status = 'viva' THEN 'Viva set' WHEN r.status = 'approved' THEN 'Approved, letter to make' ELSE 'New request' END AS step,
              COALESCE(d.created_at, r.updated_at) AS at
         FROM lor_requests r JOIN batches b ON b.id = r.batch_id JOIN courses c ON c.id = b.course_id
         LEFT JOIN lor_disputes d ON d.request_id = r.id
        WHERE r.status IN ('pending', 'viva') OR d.status = 'open'
+          OR (r.status = 'approved' AND NOT EXISTS (SELECT 1 FROM lor_letters l WHERE l.request_id = r.id))
        ORDER BY at LIMIT 50)
      UNION ALL
      (SELECT 'print', q.id::text, q.full_name, t.course_text, CASE WHEN q.status = 'printed' THEN 'Printed, to post' ELSE 'Printed copy asked' END, q.created_at

@@ -992,6 +992,67 @@ CREATE TABLE IF NOT EXISTS lor_disputes (
 );
 CREATE OR REPLACE TRIGGER lor_disputes_no_delete BEFORE DELETE ON lor_disputes FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 
+-- The letter itself. Each saved design is a new row, the newest of a kind is in use, older ones stay.
+CREATE TABLE IF NOT EXISTS lor_designs (
+  id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  kind       text        NOT NULL CHECK (kind IN ('exam', 'faculty')),
+  image_key  text        NOT NULL,
+  width      integer     NOT NULL CHECK (width BETWEEN 200 AND 10000),
+  height     integer     NOT NULL CHECK (height BETWEEN 200 AND 10000),
+  font       text        NOT NULL DEFAULT 'sans' CHECK (font IN ('sans', 'serif')),
+  color      text        NOT NULL DEFAULT '#2c221e' CHECK (color ~ '^#[0-9a-f]{6}$'),
+  fields     jsonb       NOT NULL,
+  created_by bigint      REFERENCES users(id),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS lor_designs_kind ON lor_designs (kind, id DESC);
+CREATE OR REPLACE TRIGGER lor_designs_no_delete BEFORE DELETE ON lor_designs FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+
+-- Who signs. One CEO (exam letters), any number of teachers (faculty letters). Hidden, never deleted.
+CREATE TABLE IF NOT EXISTS lor_signers (
+  id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  name          text        NOT NULL CHECK (length(name) BETWEEN 1 AND 80),
+  title         text        NOT NULL DEFAULT '' CHECK (length(title) <= 120),
+  ceo           boolean     NOT NULL DEFAULT false,
+  signature_key text,
+  active        boolean     NOT NULL DEFAULT true,
+  updated_by    bigint      REFERENCES users(id),
+  updated_at    timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS lor_signers_one_ceo ON lor_signers (ceo) WHERE ceo;
+INSERT INTO lor_signers (name, title, ceo) SELECT 'Shaykh Adeel', 'CEO, Al Midrar', true WHERE NOT EXISTS (SELECT 1 FROM lor_signers WHERE ceo);
+CREATE OR REPLACE TRIGGER lor_signers_no_delete BEFORE DELETE ON lor_signers FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+
+-- Which letter a course gets. No row = the default in lib/letters.ts.
+CREATE TABLE IF NOT EXISTS lor_course_letters (
+  course_id  bigint      PRIMARY KEY REFERENCES courses(id),
+  kind       text        NOT NULL CHECK (kind IN ('exam', 'faculty')),
+  signer_id  bigint      REFERENCES lor_signers(id),
+  updated_by bigint      REFERENCES users(id),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE OR REPLACE TRIGGER lor_course_letters_no_delete BEFORE DELETE ON lor_course_letters FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+
+-- The finished letter of one request: what is printed on it, its PDF, and how often the student may download it.
+CREATE TABLE IF NOT EXISTS lor_letters (
+  request_id        bigint      PRIMARY KEY REFERENCES lor_requests(id),
+  kind              text        NOT NULL CHECK (kind IN ('exam', 'faculty')),
+  name_on           text        NOT NULL CHECK (length(name_on) BETWEEN 2 AND 120),
+  course_on         text        NOT NULL DEFAULT '' CHECK (length(course_on) <= 200),
+  issue_date        text        NOT NULL DEFAULT '' CHECK (length(issue_date) <= 60),
+  attendance        text        NOT NULL DEFAULT '' CHECK (length(attendance) <= 40),
+  marks             text        NOT NULL DEFAULT '' CHECK (length(marks) <= 40),
+  grade             text        NOT NULL DEFAULT '' CHECK (length(grade) <= 40),
+  signer_id         bigint      NOT NULL REFERENCES lor_signers(id),
+  file_key          text        NOT NULL UNIQUE,
+  downloads_allowed integer     NOT NULL DEFAULT 1 CHECK (downloads_allowed BETWEEN 0 AND 100),
+  downloads_used    integer     NOT NULL DEFAULT 0 CHECK (downloads_used BETWEEN 0 AND downloads_allowed),
+  last_download_at  timestamptz,
+  made_by           bigint      REFERENCES users(id),
+  made_at           timestamptz NOT NULL DEFAULT now()
+);
+CREATE OR REPLACE TRIGGER lor_letters_no_delete BEFORE DELETE ON lor_letters FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+
 -- ── Stuck pooler connections ────────────────────────────────────────────────
 -- A query with parameters goes in two steps (describe, then run). If a serverless function is frozen between
 -- them, the transaction pooler keeps that server connection forever; once all of them are stuck every page

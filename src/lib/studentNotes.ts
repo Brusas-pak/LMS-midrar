@@ -78,7 +78,9 @@ export async function lorNotes(userId: number): Promise<{ notes: LorNote[]; batc
       else notes.push({ ...base, title: open ? 'Your LoR viva is now' : `LoR viva · ${pkTime(r.vivaAt)}`, cta: open ? 'Join viva' : 'See details' });
     } else if (r.status === 'pending' && recent(r.updatedAt, 30)) {
       notes.push({ ...base, title: r.dispute?.status === 'accepted' ? 'LoR being checked again' : 'LoR request being checked', cta: 'See status' });
-    } else if (r.status === 'approved' && recent(r.updatedAt, 30)) {
+    } else if (r.letter && r.letter.left > 0) {
+      notes.push({ ...base, title: 'Your signed LoR is ready', cta: 'Download letter' });
+    } else if (r.status === 'approved' && !r.letter && recent(r.updatedAt, 30)) {
       notes.push({ ...base, title: 'Your LoR is approved', cta: 'See details' });
     } else if (r.status === 'rejected' && r.dispute && r.dispute.status !== 'open' && recent(r.updatedAt, 14)) {
       notes.push({ ...base, title: 'Answer to your LoR dispute', cta: 'Read the answer' });

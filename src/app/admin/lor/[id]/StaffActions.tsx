@@ -8,7 +8,7 @@ import { VivaButton } from '@/app/dashboard/lor/LorActions';
 
 type Res = { ok: boolean; error?: string };
 
-function useRun() {
+export function useRun() {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
