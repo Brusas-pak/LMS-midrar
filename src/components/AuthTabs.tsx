@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { PublicFooter, PublicHeader } from '@/app/PublicFrame';
 
 /** Login / Register page in the style of the old LMS: two tabs over one narrow form, under the site header. */
-export function AuthTabs({ tab, heading, children }: { tab: 'login' | 'register'; heading: string; children: ReactNode }) {
+export function AuthTabs({ tab, heading, children }: { tab: 'login' | 'register' | null; heading: string; children: ReactNode }) {
   const t = (href: string, label: string, on: boolean) => (
     <Link
       href={href}
@@ -22,10 +22,10 @@ export function AuthTabs({ tab, heading, children }: { tab: 'login' | 'register'
         <div className="mx-auto w-full max-w-sm">
           {/* In the phone app the website header is hidden, so the logo sits here. */}
           <Image className="logo-img app-only mx-auto mb-8 block" src="/logo.png" alt="Al Midrar Institute" width={120} height={85} priority style={{ height: 'auto' }} />
-          <nav className="flex justify-center border-b border-line">
+          {tab && <nav className="flex justify-center border-b border-line">
             {t('/login', 'Login', tab === 'login')}
             {t('/signup', 'Register', tab === 'register')}
-          </nav>
+          </nav>}
           <h1 className="rise mt-8 text-center text-xl font-bold tracking-tight">{heading}</h1>
           <div className="rise mt-6">{children}</div>
         </div>

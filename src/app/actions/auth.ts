@@ -3,6 +3,7 @@
 import { normalizePhone, PHONE_ERROR } from '@/lib/phone';
 import { loginDeviceLimit, studentLoginAllowed } from '@/lib/limits';
 import { askPasswordChange, sendResetLink } from '@/lib/pwRequests';
+import { needsSecondStep } from '@/lib/twoStep';
 import { captchaPassed } from '@/lib/captcha';
 import { redirect } from 'next/navigation';
 import crypto from 'node:crypto';
@@ -79,6 +80,8 @@ export async function login(_prev: FormState, form: FormData): Promise<FormState
     return { error: `This account is already signed in on ${n} device${n === 1 ? '' : 's'}. Sign out on one of them first, or ask the Al Midrar office to sign it out.` };
   }
   await reset('loginEmail', email);
+  // Staff: no session yet, the authenticator code comes first (lib/twoStep.ts).
+  if (await needsSecondStep(Number(user.id), client)) redirect('/login/two-step');
   await startSession(Number(user.id), { client, email });
   redirect(homeFor(user.role));
 }
@@ -219,6 +222,8 @@ export async function resetPassword(_prev: FormState, form: FormData): Promise<F
   await query('UPDATE password_resets SET used_at = now() WHERE user_id = $1 AND used_at IS NULL', [id]);
   await query('DELETE FROM sessions WHERE user_id = $1', [id]);
   await audit(id, 'password_reset', 'user', id, {});
+  // A reset link alone (someone in the mailbox) must not get past two-step sign-in.
+  if (await needsSecondStep(id)) redirect('/login/two-step');
   await startSession(id);
   redirect(homeFor(user.role));
 }

@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: 'Not found', robots: { index: false, 
 
 const when = (d: Date | string | null) =>
   d ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Karachi' }).format(new Date(d)) : '—';
-const BAD = new Set(['login_failed', 'login_blocked', 'vault_wrong', 'ip_change', 'login_new_device']);
+const BAD = new Set(['login_failed', 'login_blocked', 'vault_wrong', 'ip_change', 'login_new_device', 'two_step_wrong', 'two_step_reset', 'backup_code_used']);
 
 async function Body({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await getCurrentUser();

@@ -48,5 +48,5 @@ If the WhatsApp API changes: only `src/lib/whatsapp.ts` changes; then relink fro
 
 ## 4. Later
 
-- 2FA for staff (login code already logs every device, ready for it).
+- 2FA for staff is done (HANDOFF 87). `DATA_KEY` must be copied exactly, or staff codes stop working.
 - Uptime check (cron-job.org or UptimeRobot, free) on the home page.

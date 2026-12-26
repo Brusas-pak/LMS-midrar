@@ -350,6 +350,13 @@ Then run `npm install`.
 
 86. **Course Management: full-height columns and a study texture** (26 Dec 2026): every column reaches the bottom of the window, however few its courses, with Add course on one line; the list scrolls inside. A `.study-bg` area (the empty part of a column) gets faint line drawings (`public/study-light.svg`, `study-dark.svg`, made from the lucide icons we already use).
 
+87. **Two-step sign-in for staff (2026-12-26).** After the password, admins and trainers type a 6-digit code from an authenticator app (TOTP) or a one-time backup code. Code: `src/lib/twoStep.ts`, `actions/twoStep.ts`, `/login/two-step`, profile card, reset on the user page.
+    - No session exists between the two steps: the browser holds only a 15-minute `lms_step` cookie (path /login). `needsSecondStep()` runs in `login` and in `resetPassword`; any new way to sign in must call it too.
+    - Setup is asked at the first sign-in, "Not now" works for 7 days (`two_step.due_at`), then it is needed. People already signed in see a line on Overview. Students are never asked.
+    - The key is sealed with `DATA_KEY` (losing or changing `DATA_KEY` locks every staff member out of their codes), backup codes are hashes, each code works once, 5 wrong tries per 10 minutes and 30 per day.
+    - "Do not ask on this device for 30 days" ends when the password changes, on reset, or from the profile.
+    - Lost phone: backup code, else the super admin resets it on the user's page (own password needed). The super admin who loses both needs the database: set `on_at`, `secret` to NULL in `two_step` for their row, so keep the backup codes safe.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

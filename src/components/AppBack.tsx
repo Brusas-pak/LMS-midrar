@@ -16,7 +16,7 @@ export function parentOf(path: string, role?: 'admin' | 'trainer') {
   if (path.startsWith('/admin/certificates/')) return '/admin/certificates';
   if (/^\/(dashboard|admin)\/(support|invoices|lor|users)\/./.test(path)) return path.replace(/\/[^/]+$/, '');
   if (path === '/admin/waiting') return '/admin';
-  if (path === '/admin/profile/password') return '/admin/profile';
+  if (path === '/admin/profile/password' || path === '/admin/profile/two-step') return '/admin/profile';
   if (path.startsWith('/admin/')) return role === 'trainer' ? '/admin/profile' : '/admin/more';
   if (path.startsWith('/dashboard/initiatives')) return '/dashboard?view=explore';
   return path.startsWith('/dashboard/') ? '/dashboard/profile' : '/dashboard';

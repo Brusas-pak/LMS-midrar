@@ -1214,6 +1214,37 @@ CREATE TABLE IF NOT EXISTS organizations (
 INSERT INTO organizations (id, name, slug) VALUES (1, 'Al Midrar Institute', 'almidrar') ON CONFLICT (id) DO NOTHING;
 SELECT setval(pg_get_serial_sequence('organizations', 'id'), GREATEST((SELECT max(id) FROM organizations), 1));
 CREATE OR REPLACE TRIGGER organizations_no_delete BEFORE DELETE ON organizations FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+-- ── Two-step sign-in for staff ──────────────────────────────────────────────
+-- The authenticator key is sealed with DATA_KEY and backup codes are stored only as hashes.
+CREATE TABLE IF NOT EXISTS two_step (
+  user_id   bigint      PRIMARY KEY REFERENCES users(id),
+  secret    text,
+  on_at     timestamptz,
+  last_step bigint      NOT NULL DEFAULT 0,
+  codes     jsonb       NOT NULL DEFAULT '[]'::jsonb,
+  due_at    timestamptz
+);
+CREATE OR REPLACE TRIGGER two_step_no_delete BEFORE DELETE ON two_step FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+-- Short-lived, like sessions: old rows are cleared.
+CREATE TABLE IF NOT EXISTS login_steps (
+  token_hash text        PRIMARY KEY,
+  user_id    bigint      NOT NULL REFERENCES users(id),
+  purpose    text        NOT NULL CHECK (purpose IN ('code', 'setup', 'change')),
+  secret     text,
+  client     text        NOT NULL DEFAULT '',
+  pw_tag     text        NOT NULL,
+  done       boolean     NOT NULL DEFAULT false,
+  expires_at timestamptz NOT NULL
+);
+CREATE TABLE IF NOT EXISTS trusted_devices (
+  token_hash text        PRIMARY KEY,
+  user_id    bigint      NOT NULL REFERENCES users(id),
+  pw_tag     text        NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS trusted_devices_user_idx ON trusted_devices(user_id);
+
 -- org_id on every other table (also tables added later, since this runs on every start). Kept near the end.
 DO $$
 DECLARE t record;

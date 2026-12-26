@@ -17,6 +17,8 @@ export const RULES = {
   loginIp: { limit: 30, windowSec: 600 }, // per IP: stops trying many emails from one place
   loginEmailDay: { limit: 20, windowSec: 86400 }, // per email per day: many IPs, each trying a little, still stop here
   loginAll: { limit: 100, windowSec: 600 }, // wrong passwords on the whole site: above this the site is under attack
+  twoStep: { limit: 5, windowSec: 600 }, // authenticator codes, per account (reset by a right one)
+  twoStepDay: { limit: 30, windowSec: 86400 },
   setup: { limit: 10, windowSec: 600 }, // first-admin form, per IP
   signup: { limit: 5, windowSec: 3600 }, // new student accounts, per IP
   resetEmail: { limit: 3, windowSec: 3600 }, // reset emails, per address

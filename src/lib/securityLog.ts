@@ -26,7 +26,11 @@ export type SecurityKind =
   | 'room_open'
   | 'room_export'
   | 'devices_viewed'
-  | 'reveal_wrong';
+  | 'reveal_wrong'
+  | 'two_step_on'
+  | 'two_step_wrong'
+  | 'two_step_reset'
+  | 'backup_code_used';
 
 /** The device id from the cookie; makes one when `make` is set (only in actions and route handlers). */
 export async function deviceId(make = false): Promise<string> {

@@ -10,6 +10,8 @@ import { listInvoices, METHOD_LABEL, dateText, money } from '@/lib/invoices';
 import { InvoiceTable } from '@/components/invoices/InvoiceTable';
 import { ActiveToggle } from '../UserControls';
 import { Devices } from './Devices';
+import { TwoStepReset } from './TwoStepReset';
+import { twoStepState } from '@/lib/twoStep';
 import { EnrollmentAction, EnrollPanel, InfoPanel, PasswordPanel, type Avail } from './ProfileParts';
 
 export const metadata = { title: 'User profile' };
@@ -124,6 +126,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/users/[id]'>)
               {!self && <PasswordPanel userId={id} />}
             </div>
           </section>
+          {me.superAdmin && u.role !== 'student' && <TwoStepReset userId={id} on={(await twoStepState(id)).on} self={self} />}
           <Devices userId={id} canSignOut={u.role !== 'admin' || self || me.superAdmin} />
         </>
       )}

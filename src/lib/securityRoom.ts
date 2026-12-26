@@ -17,6 +17,10 @@ export const KINDS: Record<string, string> = {
   room_export: 'Security log exported',
   devices_viewed: 'Devices viewed by admin',
   reveal_wrong: 'Wrong password to view devices',
+  two_step_on: 'Two-step sign-in set up',
+  two_step_wrong: 'Wrong two-step code',
+  two_step_reset: 'Two-step reset by super admin',
+  backup_code_used: 'Signed in with a backup code',
 };
 
 export type RoomFilter = { period: Period; from: string; to: string; kind: string; q: string };

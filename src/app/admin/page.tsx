@@ -1,7 +1,7 @@
 import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import Link from 'next/link';
-import { Award, BookOpen, CalendarPlus, FileText, GraduationCap, PlayCircle, Video } from 'lucide-react';
+import { ShieldCheck, Award, BookOpen, CalendarPlus, FileText, GraduationCap, PlayCircle, Video } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
 import { query } from '@/lib/db';
 import { dailyActivity, liveAttendance, overviewNumbers, studentsByCourse } from '@/lib/overview';
@@ -16,6 +16,7 @@ import { AppClasses, AppClassesWait, AppHead, AppNumbers, AppWaiting, ToMark } f
 import { WAIT } from './waitingLook';
 import { closeEndedBatches } from '@/lib/batchClose';
 import { RecordingsAutoSync } from './RecordingsAutoSync';
+import { twoStepState } from '@/lib/twoStep';
 
 export const metadata = { title: 'Overview' };
 
@@ -38,6 +39,19 @@ function ago(d: Date | string) {
   if (s < 3600) return `${Math.floor(s / 60)} min ago`;
   if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
   return `${Math.floor(s / 86400)} d ago`;
+}
+
+/** Staff who signed in before two-step sign-in existed: one line that leads to setting it up. */
+async function TwoStepNudge({ userId }: { userId: number }) {
+  const s = await twoStepState(userId);
+  if (s.on || !s.ready) return null;
+  return (
+    <Link href="/admin/profile/two-step" className="card tap mb-4 flex items-center gap-3 px-4 py-3">
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand-dark"><ShieldCheck size={19} /></span>
+      <span className="min-w-0 flex-1 text-sm"><b className="block">Protect your account</b><span className="text-muted">Set up two-step sign-in. It takes about 2 minutes.</span></span>
+      <span className="shrink-0 text-sm font-semibold text-brand-dark">Set up</span>
+    </Link>
+  );
 }
 
 /** Asks Zoom which classes are on, so it loads by itself and never holds up the numbers. */
@@ -100,6 +114,7 @@ async function Overview() {
   return (
     <>
     <RecordingsAutoSync />
+    <Suspense fallback={null}><TwoStepNudge userId={user.id} /></Suspense>
     <div className="app-only">
       <AppHead user={user} title={isAdmin ? 'Overview' : 'Today'} sub={today} />
       <Suspense fallback={<AppClassesWait />}><AppClasses user={user} /></Suspense>
