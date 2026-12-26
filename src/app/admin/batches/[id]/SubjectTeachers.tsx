@@ -25,11 +25,11 @@ export function SubjectTeachers({ subjectId, subject, all, chosen, closed, alone
         {names.length ? (
           <span className="font-semibold">{names.join(', ')}</span>
         ) : closed ? (
-          <span className="text-red-700 dark:text-red-300">The teacher&rsquo;s login is off. Choose another teacher.</span>
+          <span className="text-red-700">The teacher&rsquo;s login is off. Choose another teacher.</span>
         ) : alone ? (
           <span className="text-muted">Open to this batch&rsquo;s teachers.</span>
         ) : (
-          <span className="text-amber-800 dark:text-amber-200">No teacher chosen yet, so every teacher of this batch sees this subject.</span>
+          <span className="text-amber-800">No teacher chosen yet, so every teacher of this batch sees this subject.</span>
         )}
       </p>
       <button type="button" className="btn-ghost min-h-11 border border-line bg-surface sm:min-h-9" onClick={() => setOpen(true)}>
