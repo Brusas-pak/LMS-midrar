@@ -348,6 +348,8 @@ Then run `npm install`.
 
 85. **Daily schedule cards end on one line** (26 Dec 2026): on a computer the three cards (`Board.tsx`) share one height set by today's classes, with a least height that follows the side lists (at most 30rem); reminders and Done today scroll inside their card. Rows are shorter (Hide beside the time, the kind under the subject) and reminders follow the class time. Phone unchanged: one list at a time.
 
+86. **Course Management: full-height columns and a study texture** (26 Dec 2026): every column reaches the bottom of the window, however few its courses, with Add course on one line; the list scrolls inside. A `.study-bg` area (the empty part of a column) gets faint line drawings (`public/study-light.svg`, `study-dark.svg`, made from the lucide icons we already use).
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

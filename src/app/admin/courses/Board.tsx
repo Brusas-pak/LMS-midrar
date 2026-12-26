@@ -190,7 +190,7 @@ function Column({ q, canEdit }: { q: BoardQualification; canEdit: boolean }) {
   const [filter, setFilter] = useState('');
   const courses = q.courses.filter((c) => c.title.toLowerCase().includes(filter.toLowerCase()));
   return (
-    <section className="card flex max-h-[calc(100vh-11rem)] w-80 shrink-0 flex-col">
+    <section className="card flex h-[calc(100dvh-13.75rem)] min-h-[24rem] w-80 shrink-0 flex-col">
       <div className="border-b border-line p-4">
         <EditableTitle kind="qualification" id={q.id} title={q.title} canEdit={canEdit}>
           <h2 className="font-bold leading-snug tracking-tight break-words">{q.title}</h2>
@@ -205,7 +205,7 @@ function Column({ q, canEdit }: { q: BoardQualification; canEdit: boolean }) {
           />
         </div>
       </div>
-      <div className="flex-1 overflow-y-auto p-3 pl-4">
+      <div className="study-bg min-h-0 flex-1 overflow-y-auto p-3 pl-4 [scrollbar-width:thin]">
         <Sortable kind="course" parentId={q.id} ids={courses.map((c) => c.id)} disabled={!canEdit || !!filter} className="space-y-2">
           {courses.map((c) => (
             <CourseRow key={c.id} c={c} canEdit={canEdit} />

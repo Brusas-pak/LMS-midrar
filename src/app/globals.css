@@ -303,6 +303,11 @@ html[data-menu='open'] .menu-shade { opacity: 1; pointer-events: auto; }
 @keyframes page-next2 { from { opacity: 0; transform: translateX(30px); } 65% { opacity: 1; transform: translateX(-3px); } }
 @keyframes page-back2 { from { opacity: 0; transform: translateX(-30px); } 65% { opacity: 1; transform: translateX(3px); } }
 .dash-main { overflow-x: clip; }
+/* Faint study drawings (books, pens, a lamp): in the empty part of a column (.study-bg). */
+.study-bg { background-image: url('/study-light.svg'); background-size: 600px; }
+.dark .study-bg { background-image: url('/study-dark.svg'); }
+/* Neighbouring columns show different parts of the drawing. */
+:nth-child(3n + 2) > .card > .study-bg { background-position: -300px -150px; } :nth-child(3n) > .card > .study-bg { background-position: -150px -300px; }
 /* A wide table inside a grid scrolls in its own box instead of pushing the page wider than a phone. */
 .dash-main .grid > * { min-width: 0; }
 .dash-main[data-move='next0'] > :not([hidden]) { animation: page-next 0.4s var(--glide) backwards; }
