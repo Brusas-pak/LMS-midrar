@@ -16,7 +16,7 @@ export type ParsedClass = {
 export type ParsedMessage = {
   course: string; // "Diploma Islamic Studies"
   semester: number | null; // 2 for (Sem-II)
-  kind: 'new' | 'revised' | 'cancelled' | 'not_live' | 'note';
+  kind: 'new' | 'revised' | 'cancelled' | 'postponed' | 'not_live' | 'note';
   classes: ParsedClass[];
   topic: string; // for notices: the subject named in the text ("Grammar")
   text: string; // the message without WhatsApp * and _ marks, for a notice
@@ -69,6 +69,11 @@ function time(s: string): string {
 
 const field = (block: string, name: string) => new RegExp(`^${name}\\s*:\\s*(.+)$`, 'im').exec(block)?.[1].trim() ?? '';
 
+const NOT_LIVE = /not\s+be\s+held\s+live|will\s+be\s+recorded|uploaded|made\s+available\s+on/i;
+// The office's rule: a cancelled class is off for this week (each subject meets once a week); a postponed one is held a day or two later.
+const POSTPONED = /postpon\w*|re-?schedul\w*|(?:shifted|moved|delayed)\s+to/i;
+const CANCELLED = /cancel|will\s+not\s+(?:be\s+(?:held|conducted)|take\s+place)|\bno\s+class|off\s+today/i;
+
 /** The course line: the first line after the greeting that is not a heading, a semester or empty. */
 function course(lines: string[]): string {
   for (const l of lines) {
@@ -106,13 +111,15 @@ export function parseMessage(raw: string): ParsedMessage | null {
   let kind: ParsedMessage['kind'] = isRevised ? 'revised' : 'new';
   let topic = '';
   if (isNotice || classes.length === 0) {
-    kind = /not\s+be\s+held\s+live|will\s+be\s+recorded|uploaded|made\s+available\s+on/i.test(text)
+    kind = NOT_LIVE.test(text)
       ? 'not_live'
-      : /cancel|postpone|will\s+not\s+be\s+held|off\s+today/i.test(text)
+      : /postpon/i.test(text) || (POSTPONED.test(text) && (!CANCELLED.test(text) || postponedTo(text, '2026-01-01').day))
+        ? 'postponed'
+      : CANCELLED.test(text)
         ? 'cancelled'
         : 'note';
-    // "today's scheduled Grammar Session" / "today's Reading Comprehension session"
-    topic = /today[’'`]?s\s+(?:scheduled\s+)?(.+?)\s+(?:session|class|lecture)\b/i.exec(text)?.[1].trim() ?? '';
+    // "today's scheduled Grammar Session" / "this week's Asma-wa-Sifaat class" / "Saturday's Reading Comprehension session"
+    topic = /(?:today|tonight|tomorrow|week|(?:mon|tues|wednes|thurs|fri|satur|sun)day)[’'`]?s\s+(?:scheduled\s+)?([^.\n]{1,60}?)\s+(?:session|class|lecture)(?:e?s)?\b/i.exec(text)?.[1].trim() ?? '';
   }
   if (!c && classes.length === 0 && !topic) return null;
   return { course: c, semester: sem, kind, classes, topic, text: text.slice(0, 2000) };
@@ -157,6 +164,76 @@ export function similarity(a: string, b: string) {
   }
   for (const v of B.values()) total += v;
   return (2 * both) / total;
+}
+
+/** The sentences of a notice that say a class is off (all of it, without the course and semester lines, when none does). */
+export function offWords(text: string): string {
+  const said = text.split(/[.!\n]+/).filter((s) => CANCELLED.test(s) || POSTPONED.test(s) || NOT_LIVE.test(s));
+  if (said.length) return said.join('. ');
+  return text.split('\n').slice(2).join('\n');
+}
+
+/**
+ * The batch's own subjects that a text names, whatever words stand around them ("this week's Asma-wa-Sifaat class",
+ * "the Hadith and Tafsir classes"). Each stretch of the text counts for its closest subject only.
+ */
+export function subjectsNamed<T extends { id: number; label: string }>(text: string, subjects: T[]): T[] {
+  const w = words(text);
+  const hits: { s: T; score: number; from: number; to: number }[] = [];
+  for (const s of subjects) {
+    const n = words(s.label).length;
+    for (const size of new Set([n, n - 1])) {
+      if (size < 1) continue;
+      for (let i = 0; i + size <= w.length; i++) {
+        const part = w.slice(i, i + size).join(' ');
+        const score = part.length >= 4 ? similarity(part, s.label) : 0;
+        if (score >= 0.8) hits.push({ s, score, from: i, to: i + size });
+      }
+    }
+  }
+  const out: typeof hits = [];
+  for (const h of hits.sort((a, b) => b.score - a.score)) if (!out.some((o) => o.s.id === h.s.id || (h.from < o.to && o.from < h.to))) out.push(h);
+  return out.sort((a, b) => a.from - b.from).map((h) => h.s);
+}
+
+const DAYS = ['sun', 'mon', 'tues', 'wednes', 'thurs', 'fri', 'satur'];
+
+/**
+ * Which days a notice is about. `today` is the Pakistan date. `day` = one named day; otherwise the coming week,
+ * where only the first class counts unless the text says "classes".
+ */
+export function noticeDays(text: string, today: string): { from: string; to: string; day: boolean; many: boolean } {
+  const plus = (n: number) => new Date(Date.parse(`${today}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+  const many = /\bclasses\b|\bsessions\b|\blectures\b/i.test(text);
+  const one = (d: string) => ({ from: d, to: d, day: true, many });
+  const d = date(text);
+  if (d) return one(d);
+  if (/\btomorrow/i.test(text)) return one(plus(1));
+  if (/\b(today|tonight)/i.test(text)) return one(today);
+  const now = new Date(`${today}T00:00:00Z`).getUTCDay();
+  if (/\bnext\s+week/i.test(text)) return { from: plus(((8 - now) % 7) || 7), to: plus((((8 - now) % 7) || 7) + 6), day: false, many };
+  const wd = DAYS.findIndex((x) => new RegExp(`\\b${x}day`, 'i').test(text));
+  if (wd >= 0) return one(plus((wd - now + 7) % 7));
+  return { from: today, to: plus(6), day: false, many };
+}
+
+/** The words before "postponed": they say which class it was, not when it will be. */
+export const beforePostponed = (s: string) => s.slice(0, POSTPONED.exec(s)?.index ?? s.length);
+
+/** The new day and time after "postponed": day '' or time '' when not said; `week` = the same day next week. */
+export function postponedTo(text: string, today: string): { day: string; time: string; week: boolean } {
+  const at = POSTPONED.exec(text);
+  const s = at ? text.slice(at.index + at[0].length) : '';
+  const plus = (n: number) => new Date(Date.parse(`${today}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+  const now = new Date(`${today}T00:00:00Z`).getUTCDay();
+  const wd = DAYS.findIndex((x) => new RegExp(`\\b${x}day`, 'i').test(s));
+  const day = date(s)
+    || (/\bday\s+after\s+tomorrow|\bparson?\b/i.test(s) ? plus(2)
+      : /\btomorrow|\bkal\b/i.test(s) ? plus(1)
+      : wd >= 0 ? plus((wd - now + 7) % 7 || 7)
+      : /\b(today|tonight)\b/i.test(s) ? today
+      : '');
+  return { day, time: time(s), week: !day && /\bnext\s+week/i.test(s) };
 }
 
 /** The semester written in a course or batch name: "Sem 02", "Semester II", "(Sem-II)". */

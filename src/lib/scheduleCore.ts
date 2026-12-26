@@ -2,7 +2,7 @@ import 'server-only';
 
 import { revalidatePath } from 'next/cache';
 import { audit, query, queryOne } from '@/lib/db';
-import { parseSchedule, semesterIn, similarity, type ParsedMessage } from '@/lib/scheduleParse';
+import { beforePostponed, noticeDays, offWords, postponedTo, parseSchedule, semesterIn, similarity, subjectsNamed, type ParsedMessage } from '@/lib/scheduleParse';
 import { changeLive, createLive, removeActivity } from '@/lib/liveCore';
 import { noticeFor, shortNote, KIND_LABEL, whenText, type NoticeKind } from '@/lib/noticeText';
 import { recordRun } from '@/lib/scheduleLog';
@@ -37,8 +37,11 @@ export type PlanRow = {
   lead?: number; // for show: how many minutes before the class the Zoom link (and Join) opens
 };
 
+/** A coming class, for "Which class?" on a cancel or notice line. */
+export type ClassOption = { id: number; batchId: number; subjectId: number; subject: string; label: string; when: string };
+
 export type Preview =
-  | { ok: true; rows: PlanRow[]; batches: Option[]; subjects: Record<string, Option[]>; accounts: Option[] }
+  | { ok: true; rows: PlanRow[]; batches: Option[]; subjects: Record<string, Option[]>; accounts: Option[]; classes: ClassOption[] }
   | { ok: false; error: string };
 
 type BatchRow = { id: string; label: string; qual: string; course: string; batch: string; status: string; start_date: string | null; end_date: string | null };
@@ -202,6 +205,62 @@ export async function upcomingClasses() {
 
 type Upcoming = Awaited<ReturnType<typeof upcomingClasses>>[number];
 
+const classOptions = (list: Upcoming[]): ClassOption[] =>
+  list.map((x) => ({ id: Number(x.id), batchId: Number(x.batch_id), subjectId: Number(x.subject_id), subject: x.subject, when: x.when, label: `${x.subject} · ${whenText(x.when, '')}` }));
+
+/**
+ * The office's note that a class is off ("this week's Asma-wa-Sifaat class has been cancelled"): the coming classes it means.
+ * Subjects are looked for in the batch's own list. When the words do not settle it, the lines come unticked for the admin to choose.
+ */
+function offRows(m: ParsedMessage, batchId: number, subs: Option[], list: Upcoming[]): PlanRow[] {
+  const said = offWords(m.text);
+  const days = noticeDays(m.kind === 'postponed' ? beforePostponed(said) : said, todayPk());
+  const near = list.filter((x) => Number(x.batch_id) === batchId && x.when.slice(0, 10) >= days.from && x.when.slice(0, 10) <= days.to);
+  const named = subjectsNamed(m.topic, subs).length ? subjectsNamed(m.topic, subs) : subjectsNamed(said, subs);
+  let hits: Upcoming[] = [];
+  let sure = true;
+  if (named.length) {
+    for (const s of named) {
+      const of = near.filter((x) => Number(x.subject_id) === s.id);
+      hits.push(...(days.day || days.many ? of : of.slice(0, 1)));
+    }
+  } else if (!m.topic) {
+    // No subject at all: the classes of that day (the next day with a class when no day is named).
+    hits = near.filter((x) => x.when.slice(0, 10) === near[0].when.slice(0, 10));
+    sure = hits.length === 1 || days.many;
+  }
+  if (m.kind === 'postponed') {
+    // Held on another day, not dropped: the same class moves, so its link and recordings stay one.
+    const to = postponedTo(m.text, todayPk());
+    return hits.map((x) => {
+      const old = x.when.slice(0, 10);
+      const day = to.day || (to.week ? new Date(Date.parse(`${old}T00:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10) : old);
+      const when = `${day}T${to.time || x.when.slice(11)}`;
+      const known = when !== x.when;
+      return {
+        ...orderRow(x, 'move', when, {
+          on: sure && known,
+          notify: true,
+          note: !known ? 'Postponed, but the message gives no new day: set the new day and time.' : !sure ? 'Which class is it? Tick the right one.' : 'Postponed: the class moves to the new time.',
+        }),
+        msgKind: m.kind,
+      };
+    });
+  }
+  return hits.map((x) => ({
+    ...orderRow(x, 'cancel', x.when, {
+      on: sure,
+      notify: true,
+      note: !sure
+        ? 'Which class is it? Tick the right one.'
+        : m.kind === 'not_live'
+          ? 'Not live: the Zoom class is removed; the recording comes later.'
+          : 'Cancelled: the Zoom class is removed.',
+    }),
+    msgKind: m.kind,
+  }));
+}
+
 /** The step that moves or cancels one class that exists. */
 export function orderRow(x: Upcoming, verb: 'move' | 'cancel', when: string, o: { on: boolean; notify: boolean; note?: string }): PlanRow {
   const name = `${x.course} · ${x.batch}`;
@@ -272,9 +331,10 @@ async function withLeads(rows: PlanRow[]): Promise<PlanRow[]> {
 export async function pickersFor(rows: PlanRow[]): Promise<Preview> {
   const batches = await allBatches();
   const ids = [...new Set(rows.map((r) => r.batchId).filter((id): id is number => Number.isSafeInteger(id) && (id as number) > 0))];
-  const [subjects, accounts] = await Promise.all([
+  const [subjects, accounts, coming] = await Promise.all([
     subjectsOfBatches(ids),
     query<{ id: string; label: string }>('SELECT id, label FROM zoom_accounts WHERE active ORDER BY id'),
+    upcomingClasses(),
   ]);
   return {
     ok: true,
@@ -282,6 +342,7 @@ export async function pickersFor(rows: PlanRow[]): Promise<Preview> {
     batches: batches.map((b) => ({ id: Number(b.id), label: b.label })),
     subjects,
     accounts: accounts.map((a) => ({ id: Number(a.id), label: a.label })),
+    classes: classOptions(coming),
   };
 }
 
@@ -301,7 +362,7 @@ export async function buildPlan(text: string, typed = false): Promise<Preview> {
     if (batchId) picked.add(batchId);
     plan.push({ m, batchId });
   }
-  const subjects = await subjectsOfBatches([...picked]);
+  const [subjects, coming] = await Promise.all([subjectsOfBatches([...picked]), upcomingClasses()]);
   const autoAdd = Boolean((await queryOne<{ value: { autoAdd?: boolean } }>("SELECT value FROM app_settings WHERE key = 'recordings'"))?.value?.autoAdd);
 
   let n = 0;
@@ -351,36 +412,37 @@ export async function buildPlan(text: string, typed = false): Promise<Preview> {
     }
 
     // Kindly note: cancelled / not live / other notes. A plain order ("change the time to 7 PM") is done, not sent as a note.
-    const order = typed && m.kind !== 'not_live' ? await orders(m.text) : null;
+    const off = m.kind === 'cancelled' || m.kind === 'postponed' || m.kind === 'not_live';
+    if (off && batchId && m.text.includes('\n')) {
+      const found = offRows(m, batchId, subs ?? [], coming);
+      if (found.length) {
+        rows.push(...found.filter((r) => !rows.some((x) => x.key === r.key)));
+        continue;
+      }
+    }
+    // The office's own message about a class that is off never falls back to other classes that only share some words.
+    const order = typed && m.kind !== 'not_live' && !(off && batchId && m.text.includes('\n')) ? await orders(m.text) : null;
     if (order?.length) {
       rows.push(...order.filter((r) => !rows.some((x) => x.key === r.key)));
       continue;
     }
     const subjectId = m.topic ? pickSubject(subs, m.topic) : null;
-    let existing: LiveRow | undefined;
-    if (subjectId) existing = (await liveOfSubject(subjectId)).find((l) => pkParts(l.start_at).date === today);
     rows.push({
       ...base,
       key: `r${n++}`,
-      action: existing && (m.kind === 'cancelled' || m.kind === 'not_live') ? 'cancel' : 'notice',
-      on: !order || !!existing,
+      action: 'notice',
+      on: !order,
       topic: m.topic || 'Notice',
       subjectId,
-      existingId: existing ? Number(existing.id) : null,
-      existingLabel: existing ? label(existing) : '',
       title: '',
       when: '',
-      // A free note keeps the office's words, made short; cancelled / not live get the short automatic text.
-      notice: m.kind === 'note' ? shortNote(m.text) : '',
-      note: existing
-        ? m.kind === 'not_live'
-          ? 'Not live today: the Zoom class is removed; the recording comes later.'
-          : 'Cancelled: the Zoom class is removed.'
-        : order
+      // A note keeps the office's words, made short; so does a class that is off when the automatic "today" text would be wrong.
+      notice: m.kind === 'note' || m.kind === 'postponed' || !m.topic || !/\btoday|\btonight/i.test(m.text) ? shortNote(m.text) : '',
+      note: order
           ? 'This asks to change a class, but no coming class fits. Use “Change time” beside the class, or write its subject and time. Tick this line only to send the words to the students as a reminder.'
         : m.kind === 'note'
           ? 'A note for the students.'
-          : `No class found today${m.topic ? ` for “${m.topic}”` : ''}: only the notice is shown.`,
+          : `No coming class found${m.topic ? ` for “${m.topic}”` : ''}: only a reminder goes to the students, no class is removed. If there is one, pick it in “Which class?”.`,
     });
   }
 
@@ -392,6 +454,7 @@ export async function buildPlan(text: string, typed = false): Promise<Preview> {
     // Orders can name a class of a batch the text itself was not matched to.
     subjects: { ...subjects, ...(await subjectsOfBatches(rows.flatMap((r) => (r.batchId && !subjects[String(r.batchId)] ? [r.batchId] : [])))) },
     accounts: accounts.map((a) => ({ id: Number(a.id), label: a.label })),
+    classes: classOptions(coming),
   };
 }
 

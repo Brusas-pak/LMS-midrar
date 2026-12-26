@@ -4,7 +4,8 @@ import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { CalendarClock, Check, Clock, Megaphone, Pencil, Trash2, Type, Video, X } from 'lucide-react';
 import { applySchedule, editClass, editWhatsAppPlan, hideNotice, previewSchedule, subjectsFor } from '@/app/actions/schedule';
-import type { Option, PlanRow } from '@/lib/scheduleCore';
+import { retitle } from '@/lib/agentCommands';
+import type { ClassOption, Option, PlanRow } from '@/lib/scheduleCore';
 import { noticeFor, type NoticeKind } from '@/lib/noticeText';
 
 const ACTION: Record<PlanRow['action'], { label: string; icon: typeof Video; cls: string }> = {
@@ -45,9 +46,12 @@ const pkToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi
 function preview(r: PlanRow, subjectLabel: string) {
   const kind: NoticeKind =
     r.action === 'create' ? 'new' : r.action === 'update' ? 'moved' : r.msgKind === 'not_live' ? 'not_live' : r.msgKind === 'cancelled' || r.action === 'cancel' ? 'cancelled' : 'note';
-  const when = r.action === 'create' || r.action === 'update' ? r.when : '';
+  const when = r.action === 'notice' ? '' : r.when;
   return noticeFor(kind, subjectLabel || r.topic, when, pkToday());
 }
+
+/** A postponed class without a new day opens with its day and time ready to set. */
+const needDay = (rows: PlanRow[]) => Object.fromEntries(rows.filter((r) => r.msgKind === 'postponed' && r.action === 'update' && !r.on).map((r) => [r.key, 'time' as EditPart]));
 
 export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: () => void }) {
   const router = useRouter();
@@ -57,6 +61,7 @@ export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: 
   const [batches, setBatches] = useState<Option[]>([]);
   const [subjects, setSubjects] = useState<Record<string, Option[]>>({});
   const [accounts, setAccounts] = useState<Option[]>([]);
+  const [classes, setClasses] = useState<ClassOption[]>([]);
   const [error, setError] = useState('');
   const [result, setResult] = useState<Record<string, { ok: boolean; text: string }>>({});
   // Which part of a line is open for changing: Zoom account, time, or class name.
@@ -82,6 +87,8 @@ export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: 
         setBatches(res.batches);
         setSubjects(res.subjects);
         setAccounts(res.accounts);
+        setClasses(res.classes);
+        setOpen(needDay(res.rows));
         document.getElementById('schedule-desk')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
     };
@@ -101,6 +108,8 @@ export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: 
           setBatches(res.batches);
           setSubjects(res.subjects);
           setAccounts(res.accounts);
+          setClasses(res.classes);
+          setOpen(needDay(res.rows));
           setOpen({ [res.rows[0].key]: 'time' });
         }
         document.getElementById('schedule-desk')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -131,7 +140,21 @@ export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: 
       setBatches(res.batches);
       setSubjects(res.subjects);
       setAccounts(res.accounts);
+      setClasses(res.classes);
+      setOpen(needDay(res.rows));
     });
+
+  // "Which class?" on a cancel or notice line: a class makes it a cancel, none makes it only a reminder.
+  const pickClass = (r: PlanRow, id: number | null) => {
+    const c = id ? classes.find((x) => x.id === id) : undefined;
+    if (!c) set(r.key, { action: 'notice', existingId: null, existingLabel: '', when: '', note: 'Only a reminder for the students: no class is removed.' });
+    else
+      set(r.key, {
+        action: 'cancel', on: true, existingId: c.id, existingLabel: '', subjectId: c.subjectId, topic: c.subject, when: c.when, notice: '',
+        msgKind: r.msgKind === 'not_live' ? 'not_live' : 'cancelled',
+        note: r.msgKind === 'not_live' ? 'Not live: the Zoom class is removed; the recording comes later.' : 'Cancelled: the Zoom class is removed.',
+      });
+  };
 
   // Another batch: the matched class and subject no longer apply.
   const pickBatch = (key: string, batchId: number | null) =>
@@ -191,7 +214,7 @@ export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: 
         <>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-muted">
-              {fromWa ? 'The WhatsApp schedule: change the time, Zoom account or name, then confirm. ' : ''}Check each line. Untick what you do not want. Nothing has changed yet.
+              {fromWa ? 'The WhatsApp message: change what you need, then confirm. ' : ''}Check each line. Untick what you do not want. Nothing has changed yet.
             </p>
             <button
               type="button"
@@ -230,15 +253,20 @@ export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: 
                         <option key={b.id} value={b.id}>{b.label}</option>
                       ))}
                     </select>
-                    {r.action !== 'notice' || r.subjectId ? (
-                      <select className={input} value={r.subjectId ?? ''} disabled={locked || !r.batchId || r.action === 'cancel' || r.action === 'update'} onChange={(e) => set(r.key, { subjectId: e.target.value ? Number(e.target.value) : null, note: e.target.value ? '' : 'Subject not found: pick it.' })} aria-label="Subject">
+                    {r.action === 'notice' || r.action === 'cancel' ? (
+                      <select className={input} value={r.existingId ?? ''} disabled={locked || !r.batchId} onChange={(e) => pickClass(r, e.target.value ? Number(e.target.value) : null)} aria-label="Which class is off?">
+                        <option value="">Which class? (none: only a reminder)</option>
+                        {classes.filter((c) => c.batchId === r.batchId).map((c) => (
+                          <option key={c.id} value={c.id}>{c.label}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      <select className={input} value={r.subjectId ?? ''} disabled={locked || !r.batchId || r.action === 'update'} onChange={(e) => set(r.key, { subjectId: e.target.value ? Number(e.target.value) : null, note: e.target.value ? '' : 'Subject not found: pick it.' })} aria-label="Subject">
                         <option value="">Pick the subject…</option>
                         {subs.map((s) => (
                           <option key={s.id} value={s.id}>{s.label}</option>
                         ))}
                       </select>
-                    ) : (
-                      <span />
                     )}
                   </div>
 
@@ -297,8 +325,8 @@ export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: 
                         )}
                         {part === 'time' && (
                           <div className="flex flex-wrap items-center gap-2 text-xs">
-                            <input type="date" className={input} value={d} disabled={locked} onChange={(e) => set(r.key, { when: `${e.target.value}T${t || '19:00'}` })} aria-label="Class date" />
-                            <select className={input} value={t} disabled={locked} onChange={(e) => set(r.key, { when: `${d}T${e.target.value}` })} aria-label="Class time (Pakistan)">
+                            <input type="date" className={input} value={d} disabled={locked} onChange={(e) => set(r.key, { when: `${e.target.value}T${t || '19:00'}`, title: e.target.value ? retitle(r.title, e.target.value) : r.title, ...(r.msgKind === 'postponed' ? { on: true } : {}) })} aria-label="Class date" />
+                            <select className={input} value={t} disabled={locked} onChange={(e) => set(r.key, { when: `${d}T${e.target.value}`, ...(r.msgKind === 'postponed' ? { on: true } : {}) })} aria-label="Class time (Pakistan)">
                               {!TIMES.includes(t) && t && <option value={t}>{time12(t)}</option>}
                               {TIMES.map((x) => (
                                 <option key={x} value={x}>{time12(x)}</option>

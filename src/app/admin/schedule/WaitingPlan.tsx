@@ -19,7 +19,10 @@ export function WaitingPlan({ at, rows, accounts, choose }: { at: number; rows: 
   const router = useRouter();
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const usable = rows.some((r) => r.on);
+  const usable = choose || rows.some((r) => r.on);
+  const noDay = rows.length > 0 && rows.every((r) => r.msgKind === 'postponed');
+  const makes = rows.some((r) => r.action === 'create');
+  const timed = rows.some((r) => r.action === 'create' || r.action === 'update');
   const decide = (ok: boolean) =>
     start(async () => {
       const r = await decideWhatsAppPlan(at, ok);
@@ -32,26 +35,26 @@ export function WaitingPlan({ at, rows, accounts, choose }: { at: number; rows: 
       <h2 className="flex items-center gap-2 font-bold tracking-tight">
         <MessageCircle size={18} className="text-green-600" /> Waiting for your OK (from WhatsApp)
       </h2>
-      <p className="mt-1 text-sm text-muted">Nothing is created until you say yes, here or on WhatsApp.</p>
+      <p className="mt-1 text-sm text-muted">Nothing happens until you say yes, here or on WhatsApp.</p>
       <ol className="mt-4 divide-y divide-line rounded-xl border border-line">
         {rows.map((r, i) => (
-          <li key={r.key} className={`flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3 text-sm ${r.on ? '' : 'opacity-50 line-through'}`}>
+          <li key={r.key} className={`flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3 text-sm ${r.on || choose ? '' : 'opacity-50 line-through'}`}>
             <span className="w-5 font-semibold text-muted">{i + 1}.</span>
             <span className="rounded-full bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand-dark">{ACTION[r.action]}</span>
-            <span className="min-w-0 flex-1 font-semibold">{r.batchLabel || r.heading}{r.topic ? ` · ${r.topic}` : ''}</span>
+            <span className="min-w-0 basis-full font-semibold sm:flex-1 sm:basis-0">{r.batchLabel || r.heading}{r.topic ? ` · ${r.topic}` : ''}</span>
             {r.when && <span className="text-muted">{time12(r.when)}</span>}
             {r.action === 'create' && <span className="text-xs text-muted">Zoom: {accounts.find((a) => a.id === r.account)?.label ?? 'Main'}</span>}
           </li>
         ))}
       </ol>
       {!usable && <p className="mt-3 text-sm text-amber-700">Nothing in this message can be created (no class or batch was found). Drop it and send the schedule again.</p>}
-      {choose && <p className="mt-3 text-sm text-amber-700">First choose the classes on WhatsApp (for example: only 1, 1 and 2, or both).</p>}
+      {choose && <p className="mt-3 text-sm text-amber-700">{noDay ? 'The message says postponed but gives no new day. Press “Change time, Zoom or name” and set it, or answer on WhatsApp (for example: kal 8:30 baje).' : <>More than one class fits. Press “Choose the class” and tick the right one, or answer on WhatsApp (for example: only 1).</>}</p>}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <button type="button" disabled={pending || choose || !usable} onClick={() => decide(true)} className="btn-primary disabled:opacity-50">
-          <Check size={16} /> Yes, create it
+          <Check size={16} /> {makes ? 'Yes, create it' : 'Yes, do it'}
         </button>
-        <button type="button" disabled={pending || choose || !usable} onClick={() => window.dispatchEvent(new CustomEvent('wa-plan-edit', { detail: at }))} className="btn-ghost">
-          <Pencil size={16} /> Change time, Zoom or name
+        <button type="button" disabled={pending} onClick={() => window.dispatchEvent(new CustomEvent('wa-plan-edit', { detail: at }))} className="btn-ghost">
+          <Pencil size={16} /> {timed ? 'Change time, Zoom or name' : 'Choose the class'}
         </button>
         <button type="button" disabled={pending} onClick={() => decide(false)} className="btn-ghost">
           <X size={16} /> Drop it
