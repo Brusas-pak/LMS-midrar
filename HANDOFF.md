@@ -315,6 +315,8 @@ Then run `npm install`.
 
 78. **Cancelled and postponed messages are understood in the office's own words (2026-12-26).** `scheduleParse.ts`: `offWords`, `subjectsNamed` (finds the batch's own subjects anywhere in the text), `noticeDays`, `postponedTo`. Office's rule: each subject meets once a week, so "this week's X class is cancelled" = the coming X class (within 7 days) is off and next week's stays; "postponed" = the same class moves to the new day (new kind `postponed`, an `update` row), never a cancel. Postponed without a day: WhatsApp asks for it ("kal", "parson 9 baje"), the desk opens with the time ready. No subject named: the classes of that day are offered unticked. Nothing found: only a reminder, and it says so. The Change panel has "Which class?" on cancel and notice lines (`Preview.classes`); changing the date also changes the date in the class name. Nothing runs without yes; `runPlan` still checks batch and class.
 
+79. **Daily schedule page redesigned (2026-12-26).** `admin/schedule/Board.tsx`: "Today's classes" (grouped by time, next slot marked, Zoom state only once its time has come), "Students see now" (reminders by kind, Hide from students) and "Done today" (the day log) stand side by side from `xl`; below that they are three tabs. The message box is on top, small, and grows with the text. No charts on this page, by the owner's wish.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

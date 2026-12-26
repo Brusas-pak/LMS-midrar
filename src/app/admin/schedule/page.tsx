@@ -1,21 +1,90 @@
 import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import Link from 'next/link';
+import { Bell, CalendarPlus, ChevronRight, CircleX, Clock, PlayCircle, type LucideIcon } from 'lucide-react';
 import { query } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { todaysClasses } from '@/lib/scheduleToday';
+import { classStatus } from '@/lib/live';
+import { KIND_LABEL, type NoticeKind } from '@/lib/noticeText';
+import { pkTime as clock, todaysClasses } from '@/lib/scheduleToday';
 import { todayLog } from '@/lib/scheduleLog';
-import { MessageCircle, MonitorSmartphone } from 'lucide-react';
+import { Board, Until } from './Board';
 import { ScheduleDesk, ChangeTimeButton, HideNoticeButton } from './ScheduleDesk';
 import { WaitingPlan } from './WaitingPlan';
 import { waitingPlan } from '@/lib/whatsappAgent';
 
 export const metadata = { title: 'Daily schedule' };
 
-type Notice = { id: string; body: string; batch: string; course: string; until: Date | string };
+type Notice = { id: string; body: string; kind: NoticeKind; batch: string; course: string; until: Date | string };
+type Today = Awaited<ReturnType<typeof todaysClasses>>[number];
 
-const pkTime = (d: Date | string) =>
-  new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(d));
+const pkTime = (d: Date | string) => clock(d).toUpperCase();
+const ms = (d: Date | string) => new Date(d).getTime();
+const nowMs = () => Date.now();
+const endOf = (c: Today) => ms(c.start_at) + c.duration_min * 60_000;
+
+const LOOK: Record<NoticeKind, { icon: LucideIcon; cls: string }> = {
+  new: { icon: CalendarPlus, cls: 'bg-emerald-50 text-emerald-700' },
+  moved: { icon: Clock, cls: 'bg-blue-50 text-blue-700' },
+  cancelled: { icon: CircleX, cls: 'bg-red-50 text-red-700' },
+  not_live: { icon: PlayCircle, cls: 'bg-violet-50 text-violet-700' },
+  note: { icon: Bell, cls: 'bg-brand-soft text-amber-800' },
+};
+const kindOf = (label: string) => (Object.keys(KIND_LABEL) as NoticeKind[]).find((k) => KIND_LABEL[k] === label) ?? 'note';
+
+function Mark({ kind }: { kind: NoticeKind }) {
+  const { icon: Icon, cls } = LOOK[kind] ?? LOOK.note;
+  return <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${cls}`}><Icon size={18} /></span>;
+}
+
+const Empty = ({ children }: { children: string }) => <p className="px-5 py-10 text-center text-sm text-muted">{children}</p>;
+
+/** Asks Zoom only for a class whose time has come, so it loads by itself and never holds up the page. */
+async function State({ c }: { c: Today }) {
+  const s = await classStatus(c.start_at, c.duration_min, c.zoom_meeting_id, c.zoom_account_id === null ? null : Number(c.zoom_account_id));
+  if (s === 'live') return <span className="shrink-0 rounded-full bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white dark:text-[#1d1b19]">Live now</span>;
+  if (s === 'waiting') return <span className="shrink-0 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800">Not started</span>;
+  return null;
+}
+
+/** The day by the clock: every class of one time stands beside that time. */
+function Classes({ list, now }: { list: Today[]; now: number }) {
+  if (!list.length) return <Empty>No class today yet. Paste the schedule above.</Empty>;
+  const slots = new Map<number, Today[]>();
+  for (const c of list) slots.set(ms(c.start_at), [...(slots.get(ms(c.start_at)) ?? []), c]);
+  const next = list.find((c) => endOf(c) > now);
+  return (
+    <ol className="divide-y divide-line">
+      {[...slots].map(([at, cs]) => {
+        const on = !!next && ms(next.start_at) === at;
+        const end = Math.max(...cs.map(endOf));
+        return (
+          <li key={at} className={`grid grid-cols-[5.75rem_minmax(0,1fr)] py-3 pr-2 sm:pr-4 ${end <= now ? 'opacity-60' : ''}`}>
+            <p className="pr-3.5 pt-1 text-right">
+              <b className={`block whitespace-nowrap text-[15px] tabular-nums ${on ? 'text-[#a8500c] dark:text-brand' : ''}`}>{pkTime(cs[0].start_at)}</b>
+              <span className="text-xs text-muted"><Until at={at} end={end} now={now} /></span>
+            </p>
+            <ul className="space-y-2">
+              {cs.map((c) => (
+                <li key={c.id} className={`flex min-h-12 items-center gap-1.5 border-l-[3px] pl-3 sm:gap-2 ${on ? 'border-brand' : 'border-line'}`}>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold"><bdi>{c.subject}</bdi></p>
+                    <p className="text-xs text-muted">{c.course} · {c.batch} · {c.duration_min} min</p>
+                  </div>
+                  <Suspense fallback={null}><State c={c} /></Suspense>
+                  {c.movable && <ChangeTimeButton id={Number(c.id)} name={c.subject} />}
+                  <Link href={`/admin/batches/${c.batch_id}`} aria-label={`Open the batch of ${c.subject}`} className="tap grid h-11 w-8 shrink-0 place-items-center rounded-full text-muted hover:text-ink sm:h-9 sm:w-auto sm:border sm:border-line sm:px-3.5 sm:text-xs sm:font-semibold sm:text-ink sm:hover:border-brand">
+                    <span className="hidden sm:inline">Open</span><ChevronRight size={18} className="sm:hidden" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
 
 async function Body() {
   await requireUser('admin');
@@ -23,90 +92,85 @@ async function Body() {
     todaysClasses(),
     todayLog(),
     query<Notice>(
-      `SELECT n.id, n.body, b.title AS batch, c.title AS course, n.until
+      `SELECT n.id, n.body, n.kind, b.title AS batch, c.title AS course, n.until
          FROM notices n JOIN batches b ON b.id = n.batch_id JOIN courses c ON c.id = b.course_id
         WHERE NOT n.archived AND n.until > now()
         ORDER BY n.created_at DESC LIMIT 50`
     ),
     waitingPlan(),
   ]);
+  const now = nowMs();
+  const next = today.find((c) => ms(c.start_at) > now);
+  const day = new Date(now).toLocaleDateString('en-GB', { timeZone: 'Asia/Karachi', weekday: 'long', day: 'numeric', month: 'long' });
+  const done = [...log].reverse().flatMap((r) => r.lines.map((line) => {
+    const [label, subject, ...rest] = line.split(' · ');
+    return { r, label, subject, rest: rest.join(' · ') };
+  }));
+
   return (
-    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted">{day} · {today.length === 0 ? 'no class yet' : `${today.length} ${today.length === 1 ? 'class' : 'classes'} today`}</p>
+        {next && (
+          <p className="flex min-w-0 max-w-full items-center gap-2.5 rounded-full bg-[#1d1b19] py-2 pl-2.5 pr-4 text-sm font-semibold text-white dark:bg-[#232a35]">
+            <span className="shrink-0 rounded-full bg-brand px-2.5 py-0.5 text-xs text-[#1d1b19]">Next</span>
+            <span className="truncate">{pkTime(next.start_at)} · <bdi>{next.subject}</bdi></span>
+          </p>
+        )}
+      </div>
       {waiting && <WaitingPlan at={waiting.at} rows={waiting.rows} accounts={waiting.accounts} choose={waiting.choose} />}
       <ScheduleDesk />
-      <div className="space-y-5">
-        <section className={`card p-5 ${log.length ? '' : 'border-amber-300 dark:border-amber-700'}`}>
-          <h2 className="font-bold tracking-tight">Today&apos;s schedule</h2>
-          {log.length === 0 ? (
-            <p className="mt-2 text-sm text-amber-800 dark:text-amber-800">Not sent yet, here or on WhatsApp.</p>
-          ) : (
-            <ul className="mt-3 space-y-3 text-sm">
-              {log.map((r, i) => (
-                <li key={i} className="rounded-xl border border-line p-3">
-                  <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
-                    {r.via === 'whatsapp' ? <MessageCircle size={13} className="text-emerald-600" /> : <MonitorSmartphone size={13} className="text-brand" />}
-                    {r.via === 'whatsapp' ? 'From WhatsApp' : 'From the LMS'} · {r.by} · {pkTime(r.at)}
-                  </p>
-                  <ul className="mt-1.5 flex flex-wrap gap-1.5">
-                    {r.lines.map((l, j) => (
-                      <li key={j} className="rounded-lg bg-slate-900/5 px-2.5 py-1 text-xs dark:bg-white/10">{l}</li>
-                    ))}
-                  </ul>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-        <section className="card p-5">
-          <h2 className="font-bold tracking-tight">Today&apos;s classes</h2>
-          {today.length === 0 ? (
-            <p className="mt-2 text-sm text-muted">No class today yet.</p>
-          ) : (
-            <ul className="mt-3 divide-y divide-line text-sm">
-              {today.map((c) => (
-                <li key={c.id} className="py-2">
-                  <Link href={`/admin/batches/${c.batch_id}`} className="font-medium hover:text-brand-dark">
-                    {pkTime(c.start_at)} · {c.subject}
-                  </Link>
-                  <p className="text-xs text-muted">
-                    {c.course} · {c.batch} · {c.title} · {c.duration_min} min
-                  </p>
-                  {c.movable && <ChangeTimeButton id={Number(c.id)} name={c.subject} />}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-        <section className="card p-5">
-          <h2 className="font-bold tracking-tight">Reminders students see now</h2>
-          {notices.length === 0 ? (
-            <p className="mt-2 text-sm text-muted">None.</p>
-          ) : (
-            <ul className="mt-3 space-y-3 text-sm">
-              {notices.map((n) => (
-                <li key={n.id} className="rounded-xl border border-line p-3">
-                  <p className="text-xs font-semibold text-muted">
-                    {n.course} · {n.batch} · until {pkTime(n.until)}
-                  </p>
-                  <p className="mt-1 line-clamp-4 whitespace-pre-line">{n.body}</p>
-                  <HideNoticeButton id={Number(n.id)} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
+      <Board
+        panels={[
+          { tab: 'Classes', title: "Today's classes", count: today.length, body: <Classes list={today} now={now} /> },
+          {
+            tab: 'Reminders', title: 'Students see now', count: notices.length,
+            body: notices.length === 0 ? <Empty>Students see no reminder now.</Empty> : (
+              <ul className="divide-y divide-line">
+                {notices.map((n) => (
+                  <li key={n.id} className="flex gap-3 px-4 py-3.5 sm:px-5">
+                    <Mark kind={n.kind} />
+                    <div className="min-w-0 flex-1">
+                      <p className="line-clamp-4 whitespace-pre-line break-words text-sm font-medium" dir="auto">{n.body}</p>
+                      <p className="mt-0.5 text-xs text-muted">{n.course} · {n.batch}</p>
+                      <p className="text-xs text-muted">Shown until {pkTime(n.until)}</p>
+                      <HideNoticeButton id={Number(n.id)} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ),
+          },
+          {
+            tab: 'Done', title: 'Done today', count: done.length,
+            body: done.length === 0 ? <Empty>Today&apos;s schedule is not sent yet, here or on WhatsApp.</Empty> : (
+              <ul className="divide-y divide-line">
+                {done.map(({ r, label, subject, rest }, i) => (
+                  <li key={i} className="flex gap-3 px-4 py-3.5 sm:px-5">
+                    <Mark kind={kindOf(label)} />
+                    <div className="min-w-0 flex-1">
+                      <p className="break-words text-sm font-semibold"><bdi>{subject || label}</bdi></p>
+                      {rest && <p className="mt-0.5 text-xs text-muted">{rest}</p>}
+                      <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+                        <span className={`rounded-full px-2.5 py-0.5 font-semibold ${LOOK[kindOf(label)].cls}`}>{label}</span>
+                        {r.via === 'whatsapp' ? 'WhatsApp' : 'LMS'} · {r.by} · {pkTime(r.at)}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ),
+          },
+        ]}
+      />
     </div>
   );
 }
 
 export default function SchedulePage() {
   return (
-    <div className="mx-auto max-w-6xl">
-      <h1 className="text-xl font-bold tracking-tight">Daily schedule</h1>
-      <p className="mb-5 mt-1 text-sm text-muted">
-        Paste the office&apos;s WhatsApp schedule as it is, or write what to change. Nothing changes until you check the list and press Confirm.
-      </p>
+    <div className="mx-auto max-w-[1280px]">
+      <h1 className="mb-1 text-xl font-bold tracking-tight">Daily schedule</h1>
       <Suspense fallback={<Skeleton />}>
         <Body />
       </Suspense>

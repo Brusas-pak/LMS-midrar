@@ -15,7 +15,7 @@ const ACTION: Record<PlanRow['action'], { label: string; icon: typeof Video; cls
   notice: { label: 'Notice only', icon: Megaphone, cls: 'bg-sky-50 text-sky-800 dark:bg-sky-950 dark:text-sky-200' },
 };
 
-const input = 'min-w-0 max-w-full rounded-lg border border-line bg-white px-2 py-1.5 text-sm dark:bg-slate-900';
+const input = 'min-w-0 max-w-full rounded-lg border border-line bg-white px-3 py-2 text-sm dark:bg-paper';
 
 /** "19:30" -> "7:30 PM": the office reads 12-hour time, whatever the phone's own setting. */
 function time12(hhmm: string) {
@@ -189,26 +189,30 @@ export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: 
   const ticked = rows?.filter((r) => r.on && !result[r.key]?.ok).length ?? 0;
 
   return (
-    <section id="schedule-desk" className={compact ? 'min-w-0 scroll-mt-4' : 'card min-w-0 scroll-mt-4 p-5'}>
+    <section id="schedule-desk" className={compact ? 'min-w-0 scroll-mt-4' : 'card min-w-0 scroll-mt-24 p-4 sm:p-5'}>
       {!rows ? (
         <>
-          <label className="mb-1.5 flex items-center gap-2 text-sm font-semibold">
+          <label htmlFor="office-message" className="mb-2 flex items-center gap-2 text-sm font-semibold">
             <CalendarClock size={16} className="text-brand-dark" /> Office message
           </label>
+          <div className={compact ? '' : 'grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end'}>
           <textarea
+            id="office-message"
             value={text}
             onChange={(e) => setText(e.target.value)}
             maxLength={40000}
-            rows={compact ? 8 : 14}
-            placeholder={'Paste one or more messages: "Class Notification", "Revised Timetable", "Kindly Note…"\n\nOr write what to change:\nArabic-I class: change the time to 7:00 PM\nHadith class cancel'}
-            className={`${input} w-full font-mono text-xs leading-relaxed`}
+            rows={compact ? 8 : 4}
+            placeholder={'Paste the WhatsApp message as it is.\n\nOr write what to change: Hadith class cancel'}
+            className={`${input} w-full leading-relaxed ${compact ? '' : 'max-h-96 min-h-28 resize-y rounded-xl! [field-sizing:content]'}`}
           />
-          <div className="mt-3 flex items-center gap-3">
-            <button type="button" className="btn-primary" disabled={pending || text.trim().length < 10} onClick={read}>
+          <div className={compact ? 'mt-3 flex items-center gap-3' : ''}>
+            <button type="button" className={`btn-primary ${compact ? '' : 'min-h-11 w-full lg:w-auto'}`} disabled={pending || text.trim().length < 10} onClick={read}>
               {pending ? 'Reading…' : 'Read the schedule'}
             </button>
-            {error && <p className="text-sm text-red-600">{error}</p>}
+            {error && compact && <p role="alert" className="text-sm text-red-600">{error}</p>}
           </div>
+          </div>
+          {error && !compact && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
         </>
       ) : (
         <>
@@ -390,9 +394,9 @@ export function ChangeTimeButton({ id, name }: { id: number; name: string }) {
       type="button"
       aria-label={`Change the time of ${name}`}
       onClick={() => window.dispatchEvent(new CustomEvent('class-time-edit', { detail: id }))}
-      className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-line px-2.5 py-1 text-xs font-semibold hover:border-brand"
+      className="tap inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line text-xs font-semibold hover:border-brand sm:h-9 sm:w-auto sm:px-3.5"
     >
-      <Clock size={12} /> Change time
+      <Clock size={17} className="sm:hidden" /><span className="hidden sm:inline">Change time</span>
     </button>
   );
 }
@@ -404,10 +408,10 @@ export function HideNoticeButton({ id }: { id: number }) {
     <button
       type="button"
       disabled={pending}
-      className="mt-2 text-xs font-semibold text-red-600 hover:underline"
+      className="mt-1 min-h-9 text-xs font-semibold text-muted hover:text-red-600"
       onClick={() => start(async () => { await hideNotice(id); router.refresh(); })}
     >
-      {pending ? 'Hiding…' : 'Hide this notice'}
+      {pending ? 'Hiding…' : 'Hide from students'}
     </button>
   );
 }
