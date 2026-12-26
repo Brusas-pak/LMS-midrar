@@ -15,7 +15,7 @@ async function Ticket({ params }: { params: PageProps<'/dashboard/support/[id]'>
   if (!t || t.userId !== user.id) return <p className="mt-6 text-sm text-muted">This ticket could not be found.</p>;
   return (
     <>
-      <h1 className="text-2xl font-bold tracking-tight">#{t.id} · {t.subject}</h1>
+      <h1 className="app-h text-2xl font-bold tracking-tight">#{t.id} · {t.subject}</h1>
       <TicketThread t={t} staff={false} />
     </>
   );
@@ -24,7 +24,7 @@ async function Ticket({ params }: { params: PageProps<'/dashboard/support/[id]'>
 export default function TicketPage(props: PageProps<'/dashboard/support/[id]'>) {
   return (
     <StudentShell>
-      <Link href="/dashboard/support" className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
+      <Link href="/dashboard/support" className="site-only mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> Help center
       </Link>
       <Suspense fallback={<p className="mt-6 text-sm text-muted">Loading…</p>}>

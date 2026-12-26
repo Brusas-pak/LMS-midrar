@@ -12,6 +12,7 @@ import { cardsToReview, deckSizes } from '@/lib/flashcards';
 import { forBatch, studentReminders, waitingCount } from '@/lib/reminders';
 import { Reminders } from '@/components/Reminders';
 import { query, queryOne } from '@/lib/db';
+import { WaitingCount } from '@/components/waiting';
 import { StudentShell } from '@/components/StudentShell';
 import { BatchCover } from '@/components/BatchCover';
 import { KindIcon, KIND_LABEL, formatSize } from '@/components/kinds';
@@ -68,7 +69,8 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
   // Exams in any subject of this course, so a student on another subject tab still sees them.
   const upcomingExams = user.role === 'student' ? await examsToTake(user.id, [Number(id)]) : [];
   const lorHere = user.role === 'student' ? (await lorNotes(user.id)).notes.filter((n) => n.batchId === Number(id)) : [];
-  const mine = user.role === 'student' ? forBatch(await studentReminders(user.id), Number(id)) : null;
+  const all = user.role === 'student' ? await studentReminders(user.id) : null;
+  const mine = all && forBatch(all, Number(id));
   const wait = mine ? waitingCount(mine) : 0;
   const current = subjects.find((s) => Number(s.id) === Number(sp.subject)) ?? subjects[0];
   const deckSize = current ? ((await deckSizes(id)).get(Number(current.id)) ?? 0) : 0;
@@ -130,11 +132,19 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
       <Link href="/dashboard" className="site-only mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> My courses
       </Link>
+      {all && <WaitingCount n={waitingCount(all)} />}
       <Notices batchIds={[Number(batch.id)]} />
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_310px]">
       <div className="min-w-0">
-      <section className="rise relative overflow-hidden rounded-3xl text-white">
+      {/* Phone app: the cover as it is, the name and the progress under it. */}
+      <section className="app-only">
+        <div className="rise aspect-[16/8] overflow-hidden rounded-[1.25rem]"><BatchCover id={batch.id} title={batch.course} coverKey={batch.cover_key} className="h-full w-full" /></div>
+        <h1 dir="auto" className="mt-3 text-left text-xl font-bold leading-tight tracking-tight">{batch.course}</h1>
+        <p className="mt-0.5 text-[13px] text-muted">{batch.title}{recordings.length > 0 && ` · ${watched} of ${recordings.length} recordings watched`}</p>
+        {recordings.length > 0 && <span className="ap-bar"><i className="progress-fill" style={{ '--w': `${Math.round((watched / recordings.length) * 100)}%` } as React.CSSProperties} /></span>}
+      </section>
+      <section className="site-only rise relative overflow-hidden rounded-3xl text-white">
         <BatchCover id={batch.id} title={batch.course} coverKey={batch.cover_key} initials={false} className="absolute inset-0 h-full w-full" />
         <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/40 to-transparent" />
         <div className="relative px-6 py-8 sm:px-8">
@@ -187,7 +197,7 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
             </Link>
           )}
           {lorHere.map((n) => (
-            <Link key={n.key} href="/dashboard/lor" className="card flex items-center gap-3 border-brand/40 p-4 transition hover:border-brand lg:hidden">
+            <Link key={n.key} href="/dashboard/lor" className="site-only card flex items-center gap-3 border-brand/40 p-4 transition hover:border-brand lg:hidden">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand"><FileSignature size={18} /></span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-bold tracking-tight">{n.title}</span>
@@ -213,13 +223,14 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
 
       {/* Subjects first (like the old LMS), then what is inside the chosen subject */}
       {subjects.length > 0 && (
-        <nav className="mt-5 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line [scrollbar-width:none]">
+        <nav aria-label="Subjects" className="subject-tabs mt-5 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line [scrollbar-width:none]">
           {subjects.map((s) => {
             const active = current && s.id === current.id;
             return (
               <Link
                 key={s.id}
                 href={href({ subject: s.id })}
+                aria-current={active ? 'true' : undefined}
                 className={`-mb-px shrink-0 border-b-2 px-4 py-2.5 text-sm font-semibold transition ${
                   active ? 'border-brand text-brand-dark' : 'border-transparent text-muted hover:text-ink'
                 }`}
@@ -232,7 +243,7 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
       )}
 
       {/* Type tabs */}
-      <nav className="mt-3 flex gap-1 overflow-x-auto rounded-2xl border border-line bg-surface p-1 [scrollbar-width:none] sm:grid sm:grid-cols-5">
+      <nav aria-label="Course" className="type-tabs mt-3 flex gap-1 overflow-x-auto rounded-2xl border border-line bg-surface p-1 [scrollbar-width:none] sm:grid sm:grid-cols-5">
         {TABS.map((t) => {
           const active = t.key === tab;
           const Icon = t.icon;
@@ -241,6 +252,7 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
               key={t.key}
               href={href({ tab: t.key })}
               scroll={false}
+              aria-current={active ? 'true' : undefined}
               className={`flex shrink-0 items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
                 active ? 'bg-brand text-white shadow-sm' : 'text-muted hover:bg-paper hover:text-ink'
               }`}
@@ -305,14 +317,24 @@ function LiveList({ batchId, rows }: { batchId: number; rows: { it: Row; state: 
       ? order[a.state] - order[b.state]
       : (new Date(a.it.start_at!).getTime() - new Date(b.it.start_at!).getTime()) * (a.state === 'ended' ? -1 : 1)
   );
+  const on = withState.filter((r) => r.state === 'live' || r.state === 'waiting');
   return (
+    <>
+    {on.map(({ it, state }) => (
+      <section key={it.id} className="app-only ap-hero rise mb-3">
+        <span className={`ap-pill ${state === 'live' ? 'bg-[#c02626] text-white' : 'bg-brand text-night'}`}>{state === 'live' ? <><span className="live-dot bg-white" /> Live now</> : 'Starting soon'}</span>
+        <h2 dir="auto">{it.title}</h2>
+        <p>{formatClassTime(it.start_at!)} · {it.duration_min} min</p>
+        <Link href={`/learn/${batchId}/live/${it.id}`} className="btn-primary mt-4 min-h-12 w-full justify-center text-[15px]"><Video size={19} /> Join class</Link>
+      </section>
+    ))}
     <ul className="space-y-2">
       {withState.map(({ it, state }, i) => {
         const d = new Date(it.start_at!);
         return (
           <li
             key={it.id}
-            className={`card rise flex items-center gap-4 p-4 ${state === 'live' ? 'border-red-400 bg-red-50 ring-1 ring-red-300' : state === 'waiting' ? 'border-amber-200' : ''} ${state === 'ended' ? 'opacity-60' : ''}`}
+            className={`${state === 'live' || state === 'waiting' ? 'site-only ' : ''}card rise flex items-center gap-4 p-4 ${state === 'live' ? 'border-red-400 bg-red-50 ring-1 ring-red-300' : state === 'waiting' ? 'border-amber-200' : ''} ${state === 'ended' ? 'opacity-60' : ''}`}
             style={{ animationDelay: `${i * 50}ms` }}
           >
             <div className={`grid w-14 shrink-0 place-items-center rounded-xl py-2 ${state === 'live' ? 'bg-red-50 text-red-600' : 'bg-paper text-ink'}`}>
@@ -342,6 +364,7 @@ function LiveList({ batchId, rows }: { batchId: number; rows: { it: Row; state: 
         );
       })}
     </ul>
+    </>
   );
 }
 
@@ -390,7 +413,7 @@ function ItemRow({ batchId, it, index }: { batchId: number; it: Row; index: numb
         >
           <span className="block truncate text-sm font-semibold">{it.title}</span>
           <span className="text-xs text-muted">
-            {KIND_LABEL[it.kind]}
+            {playable && !it.completed && pct ? `${Math.max(1, Math.ceil((it.duration_sec! - Math.min(it.duration_sec!, it.seconds_watched ?? 0)) / 60))} min left` : KIND_LABEL[it.kind]}
             {it.size_bytes && !playable ? ` · ${formatSize(it.size_bytes)}` : ''}
             {examState && ` · ${it.exam_minutes} min · ${examState}`}
           </span>

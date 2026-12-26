@@ -20,7 +20,7 @@ async function Initiative({ params }: PageProps<'/dashboard/initiatives/[id]'>) 
   if (!w) notFound();
   return (
     <article className="rise mx-auto max-w-3xl">
-      <Link href="/dashboard" className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
+      <Link href="/dashboard" className="site-only mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> My courses
       </Link>
       <div className="card overflow-hidden">

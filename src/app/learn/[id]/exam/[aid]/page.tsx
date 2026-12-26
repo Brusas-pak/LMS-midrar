@@ -34,13 +34,13 @@ async function Exam({ params }: PageProps<'/learn/[id]/exam/[aid]'>) {
 
   const header = (
     <>
-      <Link href={`/learn/${id}?tab=exams`} className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
+      <Link href={`/learn/${id}?tab=exams`} className="site-only mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> Back to course
       </Link>
       <h1 dir="auto" className="text-2xl font-bold tracking-tight">
         <RichText text={item.title} />
       </h1>
-      <div className="mb-6 mt-3 flex flex-wrap items-center gap-2 text-sm">
+      <div className="exam-facts mb-6 mt-3 flex flex-wrap items-center gap-2 text-sm">
         <span className="rounded-full bg-paper px-3 py-1 font-medium">
           {questions.length} question{questions.length === 1 ? '' : 's'} · {totalMarks} mark{totalMarks === 1 ? '' : 's'}
         </span>

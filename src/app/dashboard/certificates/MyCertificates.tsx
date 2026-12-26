@@ -34,7 +34,7 @@ export function MyCertificates({ certs }: { certs: MyCert[] }) {
       </div>
     );
   return (
-    <div className="mt-6 space-y-8">
+    <div className="cert-list mt-6 space-y-8">
       {certs.map((c) => (
         <CertCard key={c.id} c={c} />
       ))}
@@ -70,7 +70,7 @@ function CertCard({ c }: { c: MyCert }) {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <a href={`/verify/${c.code}`} target="_blank" rel="noreferrer" className="btn-ghost">
+            <a href={`/verify/${c.code}`} target="_blank" rel="noreferrer" className="cert-verify btn-ghost">
               <ShieldCheck size={16} /> Verify link
             </a>
             <button

@@ -54,6 +54,8 @@ export function ExamRunner({
   const [left, setLeft] = useState(() => Math.max(0, deadline - serverNow));
   const [status, setStatus] = useState<Record<number, 'saving' | 'saved' | 'error'>>({});
   const [msg, setMsg] = useState('');
+  // The phone app shows one question at a time (CSS hides the others); the website shows them all.
+  const [at, setAt] = useState(0);
   const [submitting, start] = useTransition();
   const finished = useRef(false);
 
@@ -127,17 +129,27 @@ export function ExamRunner({
     send(q.id, next);
   };
 
-  const answered = questions.filter((q) => {
+  const has = (q: Q) => {
     const v = answers[q.id];
     return typeof v === 'string' ? v.trim().length > 0 : (v ?? []).length > 0;
-  }).length;
+  };
+  const answered = questions.filter(has).length;
+  const go = (n: number) => {
+    setAt(n);
+    window.scrollTo(0, 0);
+  };
+  const ask = () => {
+    const blank = questions.length - answered;
+    if (blank > 0 && !confirm(`${blank} question(s) are unanswered. Submit anyway?`)) return;
+    finish();
+  };
   const mm = Math.floor(left / 60000);
   const ss = Math.floor((left % 60000) / 1000);
   const low = left < 60_000;
 
   return (
     <div className="pb-24">
-      <div className="sticky top-16 z-10 -mx-4 mb-4 flex items-center justify-between gap-3 border-b border-line bg-white/90 px-4 py-2.5 backdrop-blur sm:mx-0 sm:rounded-xl sm:border">
+      <div className="exam-bar sticky top-16 z-10 -mx-4 mb-4 flex items-center justify-between gap-3 border-b border-line bg-surface/95 px-4 py-2.5 backdrop-blur sm:mx-0 sm:rounded-xl sm:border">
         <span className="text-sm text-muted">
           {answered}/{questions.length} answered
         </span>
@@ -147,14 +159,18 @@ export function ExamRunner({
       </div>
       {msg && <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{msg}</p>}
 
-      <ol className="space-y-4">
+      <div className="app-only mb-3">
+        <p className="text-[13px] text-muted">Question {at + 1} of {questions.length}</p>
+        <span className="ap-bar"><i style={{ width: `${((at + 1) / questions.length) * 100}%`, transition: 'width 0.3s' }} /></span>
+      </div>
+      <ol className="exam-list space-y-4">
         {questions.map((q, n) => {
           const raw = answers[q.id];
           const mine = Array.isArray(raw) ? raw : [];
           const text = typeof raw === 'string' ? raw : '';
           const isText = q.kind === 'short' || q.kind === 'long';
           return (
-            <li key={q.id} className="card p-5">
+            <li key={q.id} data-now={n === at || undefined} className="card p-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p dir={q.style.dir} className={`whitespace-pre-line font-medium ${SIZE_CLASS[q.style.size]}`}>
@@ -229,21 +245,33 @@ export function ExamRunner({
         })}
       </ol>
 
-      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-white/95 px-4 py-3 backdrop-blur">
+      <div className="site-only fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface/95 px-4 py-3 backdrop-blur">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-3">
           <span className="text-sm text-muted">{questions.length - answered} unanswered</span>
           <button
             type="button"
             className="btn-primary"
             disabled={submitting}
-            onClick={() => {
-              const blank = questions.length - answered;
-              if (blank > 0 && !confirm(`${blank} question(s) are unanswered. Submit anyway?`)) return;
-              finish();
-            }}
+            onClick={ask}
           >
             {submitting ? 'Submitting…' : 'Submit exam'}
           </button>
+        </div>
+      </div>
+
+      <div className="app-only fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface px-4 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+        {at === questions.length - 1 && answered < questions.length && (
+          <button type="button" className="ap-ink mb-1 min-h-11 w-full text-center text-[13px] font-semibold" onClick={() => go(questions.findIndex((q) => !has(q)))}>
+            {questions.length - answered} not answered · go to the first one
+          </button>
+        )}
+        <div className="flex gap-2.5">
+          <button type="button" className="btn-ghost min-h-12 flex-1 justify-center border border-line" disabled={at === 0 || submitting} onClick={() => go(at - 1)}>Back</button>
+          {at < questions.length - 1 ? (
+            <button type="button" className="btn-primary min-h-12 flex-[2] justify-center" onClick={() => go(at + 1)}>Next question</button>
+          ) : (
+            <button type="button" className="btn-primary min-h-12 flex-[2] justify-center" disabled={submitting} onClick={ask}>{submitting ? 'Submitting…' : 'Submit exam'}</button>
+          )}
         </div>
       </div>
     </div>

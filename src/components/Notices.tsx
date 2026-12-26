@@ -12,8 +12,8 @@ const time = (at: Date | string | null) =>
  * Short class reminders for these batches (new class, time changed, cancelled, recorded only, a note), shown on their own day only.
  * The caller passes only batches the student may open, so a student never sees another batch's reminder.
  */
-export async function Notices({ batchIds }: { batchIds: number[] }) {
-  if (!batchIds.length) return null;
+export async function todayNotices(batchIds: number[]): Promise<NoticeItem[]> {
+  if (!batchIds.length) return [];
   const rows = await query<Row>(
     `SELECT n.id, n.body, n.kind, n.subject, n.at, c.title AS course
        FROM notices n JOIN batches b ON b.id = n.batch_id JOIN courses c ON c.id = b.course_id
@@ -23,16 +23,26 @@ export async function Notices({ batchIds }: { batchIds: number[] }) {
       ORDER BY n.created_at DESC LIMIT 10`,
     [batchIds]
   );
-  if (!rows.length) return null;
-  const list: NoticeItem[] = rows.map((r) => ({ id: Number(r.id), body: r.body, course: r.course, kind: r.kind, subject: r.subject, time: time(r.at) }));
+  return rows.map((r) => ({ id: Number(r.id), body: r.body, course: r.course, kind: r.kind, subject: r.subject, time: time(r.at) }));
+}
+
+export async function Notices({ batchIds }: { batchIds: number[] }) {
+  return <NoticeList list={await todayNotices(batchIds)} />;
+}
+
+/** The cards and the pop-up. In the phone app the cards are left out where the page lists them in its own way, so each can be asked for alone. */
+export function NoticeList({ list, only }: { list: NoticeItem[]; only?: 'cards' | 'popup' }) {
+  if (!list.length) return null;
   return (
     <>
-      <section className="mt-4 mb-5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] gap-3" aria-label="Class reminders">
-        {list.map((n) => (
-          <NoticeCard key={n.id} n={n} />
-        ))}
-      </section>
-      <NoticePopup notices={list} />
+      {only !== 'popup' && (
+        <section className="mt-4 mb-5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] gap-3" aria-label="Class reminders">
+          {list.map((n) => (
+            <NoticeCard key={n.id} n={n} />
+          ))}
+        </section>
+      )}
+      {only !== 'cards' && <NoticePopup notices={list} />}
     </>
   );
 }

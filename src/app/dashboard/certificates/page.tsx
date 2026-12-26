@@ -39,10 +39,10 @@ async function List() {
 export default function CertificatesPage() {
   return (
     <StudentShell>
-      <Link href="/dashboard" className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
+      <Link href="/dashboard" className="site-only mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> My courses
       </Link>
-      <h1 className="text-2xl font-bold tracking-tight">My certificates</h1>
+      <h1 className="site-only text-2xl font-bold tracking-tight">My certificates</h1>
       <p className="mt-1 text-sm text-muted">Download them as PDF, or ask for a printed copy to be posted to you.</p>
       <Suspense fallback={<p className="mt-6 text-sm text-muted">Loading…</p>}>
         <List />

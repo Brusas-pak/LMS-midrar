@@ -145,7 +145,7 @@ async function Content({ searchParams }: { searchParams: Promise<{ batch?: strin
   const busy = mine.some((r) => r.status === 'pending' || r.status === 'viva');
   return (
     <div className="mx-auto max-w-2xl space-y-4">
-      <Link href="/dashboard" className="inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
+      <Link href="/dashboard" className="site-only inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> My courses
       </Link>
       <header className="flex items-center gap-3">

@@ -14,12 +14,12 @@ export function ReplyBox({ id }: { id: number }) {
     return r;
   });
   return (
-    <form ref={ref} onSubmit={onSubmit} className="card mt-6 space-y-3 p-4">
+    <form ref={ref} onSubmit={onSubmit} className="reply-box card mt-6 space-y-3 p-4">
       <input type="hidden" name="id" value={id} />
-      <textarea name="body" required rows={4} maxLength={4000} dir="auto" placeholder="Write your reply…" className="input min-h-28" />
+      <textarea name="body" required rows={4} maxLength={4000} dir="auto" aria-label="Your reply" placeholder="Write your reply…" className="input min-h-28" />
       <FormError message={state?.error} />
       <div className="flex justify-end">
-        <SubmitButton className="btn-primary"><Send size={15} /> Send reply</SubmitButton>
+        <SubmitButton className="btn-primary"><Send size={15} /> <span>Send reply</span></SubmitButton>
       </div>
     </form>
   );

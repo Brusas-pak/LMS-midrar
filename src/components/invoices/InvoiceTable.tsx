@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ReceiptText } from 'lucide-react';
+import { ChevronRight, ReceiptText } from 'lucide-react';
 import { STATUS_LABEL, STATUS_TONE, dateText, money, type InvoiceRow } from '@/lib/invoices';
 
 export function InvoiceTable({ rows, base, staff }: { rows: InvoiceRow[]; base: string; staff?: boolean }) {
@@ -11,7 +11,20 @@ export function InvoiceTable({ rows, base, staff }: { rows: InvoiceRow[]; base: 
       </div>
     );
   return (
-    <div className="card overflow-x-auto">
+    <>
+    {!staff && (
+      <div className="app-only card divide-y divide-line overflow-hidden">
+        {rows.map((r) => (
+          <Link key={r.id} href={`${base}/${r.id}`} className="ap-row">
+            <span className="ap-ic bg-emerald-50 text-emerald-700"><ReceiptText size={20} /></span>
+            <span className="ap-text"><b dir="auto">{r.title}</b><small>{money(r.amount, r.currency)} · {dateText(r.date)}</small></span>
+            <span className={`ap-pill ${STATUS_TONE[r.status]}`}>{STATUS_LABEL[r.status]}</span>
+            <ChevronRight size={18} />
+          </Link>
+        ))}
+      </div>
+    )}
+    <div className={`${staff ? '' : 'site-only '}card overflow-x-auto`}>
       <table className="w-full min-w-[720px] text-sm">
         <thead className="bg-paper text-left text-xs uppercase tracking-wide text-muted">
           <tr>
@@ -39,5 +52,6 @@ export function InvoiceTable({ rows, base, staff }: { rows: InvoiceRow[]; base: 
         </tbody>
       </table>
     </div>
+    </>
   );
 }

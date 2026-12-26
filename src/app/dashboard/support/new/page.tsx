@@ -17,10 +17,10 @@ export default function NewTicketPage() {
   return (
     <StudentShell>
       <div className="mx-auto max-w-2xl">
-        <Link href="/dashboard/support" className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
+        <Link href="/dashboard/support" className="site-only mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
           <ChevronLeft size={16} /> Help center
         </Link>
-        <h1 className="mb-5 text-2xl font-bold tracking-tight">New ticket</h1>
+        <h1 className="site-only mb-5 text-2xl font-bold tracking-tight">New ticket</h1>
         <Suspense fallback={<Skeleton />}>
           <Form />
         </Suspense>

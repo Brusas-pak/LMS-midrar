@@ -5,14 +5,14 @@ import { BellRing } from 'lucide-react';
 import { testAppPush } from '@/app/actions/push';
 
 /** App Profile menu: sends a notification to this account's phones, to check they arrive. */
-export function TestPushRow({ className }: { className: string }) {
+export function TestPushRow() {
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState('');
   return (
     <button
       type="button"
       disabled={pending}
-      className={`${className} w-full text-left`}
+      className="ap-row"
       onClick={() =>
         start(async () => {
           const r = await testAppPush();
@@ -20,10 +20,10 @@ export function TestPushRow({ className }: { className: string }) {
         })
       }
     >
-      <BellRing size={19} className="shrink-0 text-brand" />
-      <span className="flex-1">
-        {pending ? 'Sending…' : 'Send a test notification'}
-        {msg && <span role="status" className="block text-xs font-normal text-muted">{msg}</span>}
+      <span className="ap-ic bg-paper text-ink"><BellRing size={20} /></span>
+      <span className="ap-text">
+        <b>Notifications</b>
+        <small role="status" className="!whitespace-normal">{pending ? 'Sending…' : msg || 'Send a test to this phone'}</small>
       </span>
     </button>
   );

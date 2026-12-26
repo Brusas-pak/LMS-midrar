@@ -21,7 +21,7 @@ export default function SupportPage(props: PageProps<'/dashboard/support'>) {
     <StudentShell>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Help center</h1>
+          <h1 className="site-only text-2xl font-bold tracking-tight">Help center</h1>
           <p className="mt-1 text-sm text-muted">Ask Al Midrar for help and follow the answer here.</p>
         </div>
         <Link href="/dashboard/support/new" className="btn-primary"><Plus size={16} /> New ticket</Link>

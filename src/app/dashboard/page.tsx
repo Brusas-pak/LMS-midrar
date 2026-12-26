@@ -1,9 +1,10 @@
 import { Skeleton } from '@/components/Skeleton';
-import { Notices } from '@/components/Notices';
+import { NoticeList, todayNotices } from '@/components/Notices';
+import { WaitingCount } from '@/components/waiting';
 import { Greeting } from '@/components/Greeting';
 import { Suspense } from 'react';
 import Link from 'next/link';
-import { CalendarDays, ChevronRight, HeartHandshake, Lock, PlayCircle, Sparkles, Star, Video } from 'lucide-react';
+import { CalendarDays, ChevronRight, HeartHandshake, Lock, PlayCircle, Star, Video } from 'lucide-react';
 import { Slider } from '@/components/Slider';
 import { requireUser } from '@/lib/auth';
 import { myBatches, type MyBatch } from '@/lib/access';
@@ -14,18 +15,15 @@ import { StudentShell } from '@/components/StudentShell';
 import { BatchCover } from '@/components/BatchCover';
 import { query } from '@/lib/db';
 import { latestPosts } from '@/lib/blog';
-import { formatPrice } from '@/lib/price';
 import { formatClassTime } from '@/lib/live';
 import { MoreTime } from './MoreTime';
+import { JoinCard, day, type JoinBatch } from './JoinCard';
+import { AppCourses, AppExplore, AppHome, type Progress, type View } from './AppViews';
+import { AppReminders } from './AppReminders';
 import { studentReminders, waitingCount } from '@/lib/reminders';
 import { Reminders } from '@/components/Reminders';
 
 export const metadata = { title: 'My Courses' };
-
-const day = (d: string | Date | null) =>
-  d ? new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
-
-type Progress = { done: number; total: number };
 
 function BatchCard({ b, progress, index }: { b: MyBatch; progress?: Progress; index: number }) {
   // 'private' here only means the batch ended and this student was given more time (myBatches).
@@ -92,7 +90,7 @@ function BatchCard({ b, progress, index }: { b: MyBatch; progress?: Progress; in
   return open ? <Link href={`/learn/${b.id}`}>{body}</Link> : body;
 }
 
-async function Courses({ reminders = false }: { reminders?: boolean }) {
+async function Courses({ view }: { view: View }) {
   const user = await requireUser('student');
   await closeEndedBatches();
   const all = await myBatches(user.id);
@@ -102,6 +100,27 @@ async function Courses({ reminders = false }: { reminders?: boolean }) {
 
   const reminder = await studentReminders(user.id);
   const { live: liveNow, upcoming } = reminder;
+  const notices = await todayNotices(openIds);
+  const waiting = waitingCount(reminder);
+
+  // The Reminders page (a tab in the phone app): everything, with filters.
+  if (view === 'reminders')
+    return (
+      <div className="mx-auto max-w-3xl">
+        <WaitingCount n={waiting} />
+        <NoticeList list={notices} only="popup" />
+        <div className="app-only"><AppReminders r={reminder} notices={notices} /></div>
+        <div className="site-only">
+          <div className="mb-5">
+            <h1 className="text-xl font-bold tracking-tight">Reminders</h1>
+            <p className="text-sm text-muted">{waiting ? `${waiting} for you now` : 'Nothing waiting for you'}</p>
+          </div>
+          <NoticeList list={notices} only="cards" />
+          <Reminders r={reminder} wide />
+          <ReviewCard />
+        </div>
+      </div>
+    );
 
   // Recordings watched per course.
   const progressRows = openIds.length
@@ -146,24 +165,17 @@ async function Courses({ reminders = false }: { reminders?: boolean }) {
     `SELECT id, title, summary, image_key FROM initiatives WHERE visible AND NOT archived ORDER BY sort, id LIMIT 12`
   );
 
-  // The Reminders page (a tab in the phone app): everything, with filters.
-  if (reminders) {
-    const n = waitingCount(reminder);
-    return (
-      <div className="mx-auto max-w-3xl">
-        <div className="site-only mb-5">
-          <h1 className="text-xl font-bold tracking-tight">Reminders</h1>
-          <p className="text-sm text-muted">{n ? `${n} for you now` : 'Nothing waiting for you'}</p>
-        </div>
-        <Notices batchIds={openIds} />
-        <Reminders r={reminder} wide />
-        <ReviewCard />
-      </div>
-    );
-  }
-
   return (
     <>
+      <WaitingCount n={waiting} />
+      <NoticeList list={notices} only="popup" />
+      {/* The phone app has its own Home, Courses and Explore; everything after this block is the website. */}
+      <div className="app-only">
+        {view === 'home' && <AppHome user={user} r={reminder} notices={notices} current={current} progress={progress} />}
+        {view === 'courses' && <AppCourses current={current} expired={expired} progress={progress} />}
+        {view === 'explore' && <AppExplore soon={comingSoon} more={more} initiatives={initiatives} posts={posts} />}
+      </div>
+      <div className="site-only">
       {/* Greeting */}
       <Greeting name={user.name}>
           <span className="rounded-full bg-white/20 px-3 py-1">
@@ -176,7 +188,7 @@ async function Courses({ reminders = false }: { reminders?: boolean }) {
           )}
           {upcoming.length > 0 && <span className="rounded-full bg-white/20 px-3 py-1">{upcoming.length} upcoming today</span>}
       </Greeting>
-      <Notices batchIds={openIds} />
+      <NoticeList list={notices} only="cards" />
 
       {/* Live now: the most important thing on the page */}
       {liveNow.map((c, i) => (
@@ -212,7 +224,7 @@ async function Courses({ reminders = false }: { reminders?: boolean }) {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_310px]">
         <div className="min-w-0">
-      <div className="site-only mt-6 space-y-3 empty:hidden">
+      <div className="mt-6 space-y-3 empty:hidden">
         <InstallAppCard />
         <PushCard />
       </div>
@@ -307,48 +319,15 @@ async function Courses({ reminders = false }: { reminders?: boolean }) {
         </>
       )}
         </div>
-        {/* In the phone app this panel is its own tab. */}
-        <div className="site-only">
+        <div>
           <div className="lg:sticky lg:top-20 lg:mt-6 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto [scrollbar-width:none]">
             <Reminders r={reminder} />
             <ReviewCard />
           </div>
         </div>
       </div>
+      </div>
     </>
-  );
-}
-
-type JoinBatch = { id: string; title: string; course: string; start_date: Date | string | null; short_desc: string; cover_key: string | null; price: string };
-
-/** A course the student is not in yet: opens its public page, where they can enroll. */
-function JoinCard({ b, soon = false }: { b: JoinBatch; soon?: boolean }) {
-  const fee = formatPrice(b.price);
-  return (
-    <Link href={`/courses/${b.id}`} className="card group flex w-[min(17rem,80vw)] shrink-0 snap-start flex-col overflow-hidden transition hover:-translate-y-0.5 hover:shadow-md">
-      <div className="relative h-36 overflow-hidden">
-        <BatchCover id={b.id} title={b.course} coverKey={b.cover_key} className="h-full w-full transition duration-500 group-hover:scale-105" />
-        {soon && (
-          <span className="absolute left-3 top-3 flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-semibold text-brand-dark">
-            <Sparkles size={12} /> Coming soon
-          </span>
-        )}
-      </div>
-      <div className="flex flex-1 flex-col p-4">
-        <p className="font-bold leading-snug tracking-tight">{b.course}</p>
-        <p className="mt-0.5 text-xs font-semibold text-muted">{b.title}</p>
-        {b.short_desc && <p className="mt-1 line-clamp-2 text-xs text-muted">{b.short_desc}</p>}
-        {soon && b.start_date && (
-          <p className="mt-3 flex items-center gap-1 text-xs text-muted">
-            <CalendarDays size={13} /> Starts {day(b.start_date)}
-          </p>
-        )}
-        <p className="mt-auto flex items-center justify-between gap-2 pt-3">
-          <span className="font-extrabold tracking-tight">{fee}</span>
-          <span className="flex items-center gap-0.5 text-xs font-semibold text-brand-dark">View course <ChevronRight size={14} /></span>
-        </p>
-      </div>
-    </Link>
   );
 }
 
@@ -365,16 +344,17 @@ function ReviewCard() {
   );
 }
 
-async function View({ searchParams }: { searchParams: PageProps<'/dashboard'>['searchParams'] }) {
-  const view = (await searchParams).view;
-  return <Courses reminders={view === 'reminders'} />;
+async function DashboardView({ searchParams }: { searchParams: PageProps<'/dashboard'>['searchParams'] }) {
+  const asked = (await searchParams).view;
+  // The website shows the same page for home, courses and explore; the phone app shows three.
+  return <Courses view={asked === 'reminders' || asked === 'courses' || asked === 'explore' ? asked : 'home'} />;
 }
 
 export default function Dashboard(props: PageProps<'/dashboard'>) {
   return (
     <StudentShell>
       <Suspense fallback={<Skeleton />}>
-        <View searchParams={props.searchParams} />
+        <DashboardView searchParams={props.searchParams} />
       </Suspense>
     </StudentShell>
   );

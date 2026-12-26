@@ -19,7 +19,7 @@ async function Content({ params, searchParams }: { params: Promise<{ id: string 
   const deck = await studyDeck(user.id, subject.id);
   return (
     <div className="mx-auto max-w-xl space-y-4">
-      <Link href={`/learn/${id}?subject=${subject.id}`} className="inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
+      <Link href={`/learn/${id}?subject=${subject.id}`} className="site-only inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> Back to course
       </Link>
       <div>

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { MessageSquare } from 'lucide-react';
+import { ChevronRight, MessageCircle, MessageSquare } from 'lucide-react';
 import { SERVICE_LABEL, when, type TicketRow } from '@/lib/tickets';
 
 const chip = (on: boolean) =>
@@ -16,8 +16,8 @@ export function TicketTable({ base, rows, service, status, staff }: { base: stri
   };
   return (
     <>
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2">
+      <div className="ticket-filters mt-6 flex flex-wrap items-center justify-between gap-3">
+        <div className={`${staff ? '' : 'site-only '}flex flex-wrap gap-2`}>
           <Link href={href('', status)} className={chip(!service)}>All</Link>
           {Object.entries(SERVICE_LABEL).map(([k, v]) => (
             <Link key={k} href={href(k, status)} className={chip(service === k)}>{v}</Link>
@@ -36,7 +36,19 @@ export function TicketTable({ base, rows, service, status, staff }: { base: stri
           <p className="mt-2 font-semibold">No tickets here</p>
         </div>
       ) : (
-        <div className="card mt-5 overflow-x-auto">
+        <>
+        {!staff && (
+          <div className="app-only card mt-4 divide-y divide-line overflow-hidden">
+            {rows.map((t) => (
+              <Link key={t.id} href={`${base}/${t.id}`} className="ap-row">
+                <span className={`ap-ic ${t.status === 'open' ? 'ap-soft' : 'bg-emerald-50 text-emerald-700'}`}><MessageCircle size={20} /></span>
+                <span className="ap-text"><b dir="auto">{t.subject}</b><small>{t.status === 'open' ? 'Open' : 'Closed'} · {t.lastBy} · {when(t.lastAt)}</small></span>
+                <ChevronRight size={18} />
+              </Link>
+            ))}
+          </div>
+        )}
+        <div className={`${staff ? '' : 'site-only '}card mt-5 overflow-x-auto`}>
           <table className="w-full min-w-[720px] text-sm">
             <thead className="bg-paper text-left text-xs uppercase tracking-wide text-muted">
               <tr>
@@ -70,6 +82,7 @@ export function TicketTable({ base, rows, service, status, staff }: { base: stri
             </tbody>
           </table>
         </div>
+        </>
       )}
     </>
   );

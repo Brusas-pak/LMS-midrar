@@ -33,7 +33,7 @@ async function Watch({ params }: PageProps<'/learn/[id]/watch/[aid]'>) {
   );
   return (
     <>
-      <Link href={`/learn/${id}`} className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
+      <Link href={`/learn/${id}`} className="site-only mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> Back to course
       </Link>
       <h1 className="mb-4 text-xl font-bold tracking-tight">{item.title}</h1>

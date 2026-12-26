@@ -317,6 +317,14 @@ Then run `npm install`.
 
 79. **Daily schedule page redesigned (2026-12-26).** `admin/schedule/Board.tsx`: "Today's classes" (grouped by time, next slot marked, Zoom state only once its time has come), "Students see now" (reminders by kind, Hide from students) and "Done today" (the day log) stand side by side from `xl`; below that they are three tabs. The message box is on top, small, and grows with the text. No charts on this page, by the owner's wish.
 
+80. **New look of the student phone app** (26 Dec 2026, from the approved mockup; the website pages keep their look). Only `html[data-app]` shows it (`.app-only` / `.site-only`), so no new APK is needed.
+   - Bottom menu (`AppBars.tsx`): Home, Courses, Reminders (with the number waiting, passed on by `components/waiting.tsx` so no extra query runs), Profile. Certificates moved into Profile. Light top bar with one Back button; pages hide their own back links in the app.
+   - `/dashboard` = Home (next class with Join or the time joining opens, shortcuts, continue watching, today), `?view=courses`, `?view=explore`, `?view=reminders`. The website shows its one long page for the first three. Files: `dashboard/AppViews.tsx`, `AppRows.tsx`, `AppReminders.tsx`, `JoinCard.tsx`.
+   - Course page: clean cover, progress, subjects as chips, five equal tabs, big Join card. Exam: one question at a time (CSS hides the others; saving and the server deadline are unchanged). Help center as a chat; tickets and invoices as lists.
+   - Profile: short lists; `profile/card` (attendance QR on demand), `profile/edit`, `profile/password`, each checks `requireUser('student')`.
+   - Reminders for an ended course now open `/dashboard?view=courses#expired`.
+   - Next: the same for teacher and admin in the app (mockup approved).
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

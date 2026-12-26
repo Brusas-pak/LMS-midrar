@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-/** "Starts in 1:05:09", ticking each second; at zero the page reloads its data so Join appears. */
-export function StartsIn({ at }: { at: string }) {
+/** "Starts in 1:05:09" (or another `label`), ticking each second; at zero the page reloads its data so Join appears. */
+export function StartsIn({ at, label = 'Starts in', className = 'mt-1.5 bg-brand/10 text-brand-dark' }: { at: string; label?: string; className?: string }) {
   const router = useRouter();
   const target = Date.parse(at);
   const [now, setNow] = useState<number | null>(null);
@@ -29,8 +29,8 @@ export function StartsIn({ at }: { at: string }) {
   const s = left % 60;
   const pad = (n: number) => String(n).padStart(2, '0');
   return (
-    <span className="mt-1.5 inline-flex rounded-md bg-brand/10 px-2 py-0.5 text-xs font-semibold tabular-nums text-brand-dark" role="timer" aria-label="Time until the class starts">
-      {left === 0 ? 'Starting…' : `Starts in ${h > 0 ? `${h}:${pad(m)}` : m}:${pad(s)}`}
+    <span className={`inline-flex rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums ${className}`} role="timer" aria-label="Time until the class starts">
+      {left === 0 ? (label.startsWith('Join') ? 'Opening…' : 'Starting…') : `${label} ${h > 0 ? `${h}:${pad(m)}` : m}:${pad(s)}`}
     </span>
   );
 }

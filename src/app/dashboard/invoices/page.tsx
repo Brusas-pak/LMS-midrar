@@ -28,7 +28,7 @@ async function List() {
 export default function MyInvoicesPage() {
   return (
     <StudentShell>
-      <h1 className="text-2xl font-bold tracking-tight">My invoices</h1>
+      <h1 className="site-only text-2xl font-bold tracking-tight">My invoices</h1>
       <p className="mb-5 mt-1 text-sm text-muted">Your fees and the payments Al Midrar has received.</p>
       <Suspense fallback={<Skeleton />}>
         <List />

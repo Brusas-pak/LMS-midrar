@@ -1,11 +1,10 @@
 import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
-import { AppMenu } from '@/components/AppMenu';
-import QRCode from 'qrcode';
+import { AppProfile } from './AppProfile';
 import { Mail, MapPin, Phone } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
 import { queryOne } from '@/lib/db';
-import { cardCodeFor } from '@/lib/card';
+import { cardQr } from './cardQr';
 import { StudentShell } from '@/components/StudentShell';
 import { ProfileForms } from './ProfileForms';
 import { openRequestOf } from '@/lib/pwRequests';
@@ -21,14 +20,14 @@ async function Profile() {
     [user.id]
   );
   if (!u) return null;
-  const code = await cardCodeFor(user.id);
-  // Drawn on the server as SVG: the code never needs a third-party QR service.
-  const qr = await QRCode.toString(code, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#1d1b19', light: '#ffffff' } });
+  const { code, svg: qr } = await cardQr(user.id);
   const place = [u.city, u.country].filter(Boolean).join(', ');
   const since = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(new Date(u.created_at));
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[360px_1fr]">
+    <>
+    <AppProfile user={user} since={since} />
+    <div className="site-only grid gap-6 lg:grid-cols-[360px_1fr]">
       {/* Student card */}
       <section className="rise h-fit overflow-hidden rounded-3xl border border-line bg-surface shadow-sm">
         <div className="relative h-28 bg-gradient-to-br from-brand to-[#c2410c]">
@@ -50,11 +49,11 @@ async function Profile() {
       </section>
 
       <div className="space-y-6">
-        <AppMenu />
-        <div className="site-only"><PushCard variant="row" /></div>
+        <PushCard variant="row" />
         <ProfileForms name={u.name} phone={u.phone} city={u.city} country={u.country} asked={!!(await openRequestOf(user.id))} />
       </div>
     </div>
+    </>
   );
 }
 

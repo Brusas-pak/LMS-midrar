@@ -4,14 +4,14 @@ import { myBatches } from '@/lib/access';
 import { query } from '@/lib/db';
 import { cardsToReview } from '@/lib/flashcards';
 import { listInvoices, money } from '@/lib/invoices';
-import { classStatus } from '@/lib/live';
+import { classStatus, opensAt } from '@/lib/live';
 import { LIVE_TODAY } from '@/lib/liveToday';
 import { examsToTake, lorNotes, markedExams, newResults, pkTime } from '@/lib/studentNotes';
 
 /** What a reminder is about; the panel shows them in this order. */
 export type Cat = 'class' | 'exam' | 'new' | 'study' | 'result' | 'letter' | 'access' | 'fees' | 'help';
 export type Note = { key: string; cat: Cat; title: string; text: string; href: string; cta: string; batchId: number | null };
-export type Ev = { id: string; title: string; batch_id: string; batch: string; start_at: string; duration_min: number; status: 'live' | 'waiting' | 'upcoming' | 'ended' };
+export type Ev = { id: string; title: string; batch_id: string; batch: string; start_at: string; opens_at: string; duration_min: number; status: 'live' | 'waiting' | 'upcoming' | 'ended' };
 export type StudentReminders = { live: Ev[]; upcoming: Ev[]; past: Ev[]; notes: Note[] };
 
 /** A day in Pakistan time as YYYY-MM-DD, `days` from today. */
@@ -66,8 +66,8 @@ export const studentReminders = cache(async (userId: number): Promise<StudentRem
     ),
     // Live classes in open courses, today only (Pakistan time).
     openIds.length
-      ? query<{ id: string; title: string; batch_id: string; batch: string; start_at: Date | string; duration_min: number; zoom_meeting_id: string; zoom_account_id: string | null }>(
-          `SELECT a.id, a.title, s.batch_id, b.title AS batch, l.start_at, l.duration_min, l.zoom_meeting_id, l.zoom_account_id
+      ? query<{ id: string; title: string; batch_id: string; batch: string; start_at: Date | string; duration_min: number; zoom_meeting_id: string; zoom_account_id: string | null; lead_min: number | null }>(
+          `SELECT a.id, a.title, s.batch_id, b.title AS batch, l.start_at, l.duration_min, l.lead_min, l.zoom_meeting_id, l.zoom_account_id
              FROM live_classes l
              JOIN activities a ON a.id = l.activity_id AND NOT a.archived AND a.visible
              JOIN sections x ON x.id = a.section_id AND NOT x.archived
@@ -103,7 +103,7 @@ export const studentReminders = cache(async (userId: number): Promise<StudentRem
       key: `l${b.id}`, cat: 'letter', batchId: Number(b.id), title: (b.end_date ?? '') >= today ? 'Your course is finishing' : 'Course finished',
       text: `Need a Letter of Recommendation for ${b.course}? Ask for it here.`, href: `/dashboard/lor?batch=${b.id}`, cta: 'Ask for an LoR',
     })),
-    ...all.filter((b) => b.enrollment === 'expired' && b.ask !== 'pending').map((b): Note => ({ key: `x${b.id}`, cat: 'access', batchId: Number(b.id), title: 'Course access ended', text: `${b.course} · ${b.title}`, href: '/dashboard#expired', cta: 'Ask for more time' })),
+    ...all.filter((b) => b.enrollment === 'expired' && b.ask !== 'pending').map((b): Note => ({ key: `x${b.id}`, cat: 'access', batchId: Number(b.id), title: 'Course access ended', text: `${b.course} · ${b.title}`, href: '/dashboard?view=courses#expired', cta: 'Ask for more time' })),
     ...invoices.filter((i) => i.status !== 'paid' && i.status !== 'cancelled' && i.amount > i.paid).slice(0, 3).map((i): Note => ({
       key: `i${i.id}`, cat: 'fees', batchId: null, title: i.due !== null && i.due < today ? 'Payment is late' : 'Payment due', text: `${i.title} · ${money(i.amount - i.paid, i.currency)}`, href: `/dashboard/invoices/${i.id}`, cta: 'See the invoice',
     })),
@@ -112,7 +112,7 @@ export const studentReminders = cache(async (userId: number): Promise<StudentRem
 
   const evs = await Promise.all(
     classes.map(async (c): Promise<Ev> => ({
-      id: c.id, title: c.title, batch_id: String(c.batch_id), batch: c.batch, start_at: new Date(c.start_at).toISOString(), duration_min: c.duration_min,
+      id: c.id, title: c.title, batch_id: String(c.batch_id), batch: c.batch, start_at: new Date(c.start_at).toISOString(), opens_at: opensAt(c.start_at, Number(c.lead_min ?? 15)).toISOString(), duration_min: c.duration_min,
       status: await classStatus(c.start_at, c.duration_min, c.zoom_meeting_id, c.zoom_account_id === null ? null : Number(c.zoom_account_id)),
     }))
   );

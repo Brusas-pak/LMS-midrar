@@ -36,7 +36,7 @@ async function List() {
 export default function ReviewPage() {
   return (
     <StudentShell>
-      <h1 className="text-2xl font-bold tracking-tight">Share your experience</h1>
+      <h1 className="site-only text-2xl font-bold tracking-tight">Share your experience</h1>
       <p className="mt-1 max-w-2xl text-sm text-muted">
         How was your course? Your words, and a short video if you like, can help others start learning. After the office approves it,
         your review appears on our website with your first name only.

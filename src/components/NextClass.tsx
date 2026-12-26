@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import Link from 'next/link';
 import type { CurrentUser } from '@/lib/auth';
 import { myBatches } from '@/lib/access';
@@ -5,10 +6,10 @@ import { query } from '@/lib/db';
 import { formatClassTime } from '@/lib/live';
 import { LIVE_TODAY } from '@/lib/liveToday';
 
-/** The next class of this person (admins: of the institute), at the bottom of the menu. Nothing when none is coming in a week. */
-export async function NextClass({ user }: { user: CurrentUser }) {
-  const student = user.role === 'student';
-  const mine = student ? (await myBatches(user.id)).filter((b) => b.enrollment === 'open' && b.status !== 'coming_soon').map((b) => Number(b.id)) : null;
+/** The next class of this person (admins: of the institute) within a week, asked once per request. */
+export const nextClassOf = cache(async (userId: number, role: CurrentUser['role']) => {
+  const student = role === 'student';
+  const mine = student ? (await myBatches(userId)).filter((b) => b.enrollment === 'open' && b.status !== 'coming_soon').map((b) => Number(b.id)) : null;
   if (mine && !mine.length) return null;
   const [c] = await query<{ id: string; batch_id: string; title: string; batch: string; start_at: Date | string; now: boolean; today: boolean }>(
     `SELECT a.id, s.batch_id, a.title, b.title AS batch, l.start_at, (l.start_at <= now()) AS now, (${LIVE_TODAY}) AS today
@@ -20,8 +21,15 @@ export async function NextClass({ user }: { user: CurrentUser }) {
         AND ($1::bigint[] IS NULL OR b.id = ANY($1::bigint[]))
         AND ($2::bigint IS NULL OR EXISTS (SELECT 1 FROM batch_trainers t WHERE t.batch_id = b.id AND t.user_id = $2 AND t.active))
       ORDER BY l.start_at, a.id LIMIT 1`,
-    [mine, user.role === 'trainer' ? user.id : null, student]
+    [mine, role === 'trainer' ? userId : null, student]
   );
+  return c ?? null;
+});
+
+/** The next class, at the bottom of the menu. Nothing when none is coming in a week. */
+export async function NextClass({ user }: { user: CurrentUser }) {
+  const student = user.role === 'student';
+  const c = await nextClassOf(user.id, user.role);
   if (!c) return null;
   return (
     <div className="rounded-2xl bg-white/[0.07] p-4 text-white">

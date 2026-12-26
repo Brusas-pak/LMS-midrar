@@ -33,7 +33,7 @@ export async function LiveView({ user, batchId, activityId, backHref, backLabel 
 
   return (
     <>
-      <Link href={backHref} className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
+      <Link href={backHref} className="site-only mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> {backLabel}
       </Link>
       {student && canJoin(state) ? (

@@ -10,7 +10,8 @@ import { askNewPassword } from '@/app/actions/pwRequests';
 import { FormError } from '@/components/forms';
 import { PhoneInput } from '@/components/PhoneInput';
 
-export function ProfileForms(p: { name: string; phone: string; city: string; country: string; asked: boolean }) {
+/** `only`: one of the two forms on its own page (the phone app); without it both (the website). */
+export function ProfileForms(p: { name: string; phone: string; city: string; country: string; asked: boolean; only?: 'info' | 'password' }) {
   const { state: info, onSubmit: saveInfo, pending: infoPending } = useKeepForm(updateProfile);
   const phone = usePhoneCheck(info);
   const [asked, setAsked] = useState(p.asked);
@@ -19,8 +20,8 @@ export function ProfileForms(p: { name: string; phone: string; city: string; cou
   const formRef = useRef<HTMLFormElement>(null);
   return (
     <div className="space-y-6">
-      <form ref={formRef} onSubmit={saveInfo} className="card rise p-6">
-        <h2 className="flex items-center gap-2 text-lg font-bold tracking-tight"><UserRoundPen size={19} className="text-brand" /> Edit profile</h2>
+      {p.only !== 'password' && <form ref={formRef} onSubmit={saveInfo} className="card rise p-6">
+        <h2 className={`${p.only ? 'sr-only' : 'flex items-center gap-2'} text-lg font-bold tracking-tight`}><UserRoundPen size={19} className="text-brand" /> Edit profile</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <Field label="Full name" name="name" defaultValue={p.name} required className="sm:col-span-2" />
           <div>
@@ -48,14 +49,14 @@ export function ProfileForms(p: { name: string; phone: string; city: string; cou
         </div>
         <p className="mt-3 text-xs text-muted">To change your email, open a ticket in the Help center.</p>
         <div className="mt-4 flex items-center gap-3">
-          <button className="btn-primary" disabled={infoPending}>{infoPending ? 'Please wait…' : 'Save'}</button>
+          <button className={`btn-primary ${p.only ? 'min-h-12 flex-1 justify-center' : ''}`} disabled={infoPending}>{infoPending ? 'Please wait…' : 'Save'}</button>
           {info?.ok && <span className="text-sm font-semibold text-emerald-600">{info.ok}</span>}
         </div>
         <div className="mt-3"><FormError message={phone.isPhoneError ? '' : info?.error} /></div>
-      </form>
+      </form>}
 
-      <section className="card rise p-6" style={{ animationDelay: '80ms' }}>
-        <h2 className="flex items-center gap-2 text-lg font-bold tracking-tight"><KeyRound size={19} className="text-brand" /> Password</h2>
+      {p.only !== 'info' && <section className="card rise p-6" style={{ animationDelay: '80ms' }}>
+        <h2 className={`${p.only ? 'sr-only' : 'flex items-center gap-2'} text-lg font-bold tracking-tight`}><KeyRound size={19} className="text-brand" /> Password</h2>
         {asked ? (
           <p className="mt-3 text-sm text-muted">
             Your request is with the Al Midrar office. Once they approve it, a link to choose a new password comes to your email (look in Spam too).
@@ -80,7 +81,7 @@ export function ProfileForms(p: { name: string; phone: string; city: string; cou
             <div className="mt-3"><FormError message={pwMsg} /></div>
           </>
         )}
-      </section>
+      </section>}
     </div>
   );
 }

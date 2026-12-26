@@ -140,7 +140,7 @@ async function dueFor(userId: number, hour: number, date: string): Promise<Due[]
   }
   for (const b of all) {
     if (b.enrollment === 'expired' && b.ask !== 'pending') {
-      due.push({ key: `ended-${b.id}`, title: 'Course access ended', body: `${b.course} · ${b.title}. You can ask for more time.`, url: '/dashboard#expired' });
+      due.push({ key: `ended-${b.id}`, title: 'Course access ended', body: `${b.course} · ${b.title}. You can ask for more time.`, url: '/dashboard?view=courses#expired' });
     } else if (b.enrollment === 'open' && b.end_date && b.end_date >= date && b.end_date <= new Date(Date.now() + 5 * 3600_000 + 14 * 86400_000).toISOString().slice(0, 10) && !lor.batches.includes(Number(b.id))) {
       due.push({ key: `finish-${b.id}`, title: 'Your course is finishing', body: `Need a Letter of Recommendation for ${b.course}? Ask for it in the app.`, url: `/dashboard/lor?batch=${b.id}` });
     }
