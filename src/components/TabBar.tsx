@@ -88,6 +88,7 @@ export function TabBar({ tabs, active }: { tabs: Tab[]; active: string }) {
     return () => {
       window.removeEventListener('scroll', onScroll);
       setSmall(false); // the next page starts with all tabs
+      setGoing(null); // this bar may be shown again later (Next keeps left pages): it must not remember the old tap
     };
   }, [url]);
 

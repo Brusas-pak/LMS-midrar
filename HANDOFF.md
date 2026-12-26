@@ -379,6 +379,7 @@ Then run `npm install`.
 
 93. **App bottom tabs: gliding pill, scroll bubble, swipe (2026-12-26).** `components/TabBar.tsx`, styles under "Phone app: the bottom tabs" in `globals.css`.
     - The pill glides to the tapped tab at once. Scrolling down closes the bar to one bubble in the middle (with a red dot when something waits); scrolling up, the top of the page or a tap on it opens it.
+    - Next keeps left pages in memory, so a bar can be shown again: it forgets its last tap when its page is left (it once lit the wrong tab).
     - On a tab's own page a sideways swipe goes to the tab beside it. It leaves alone: the screen's edges (the phone's Back), anything that scrolls sideways, text boxes, videos, dialogs, the class window, and a page with text typed in a large box. Add `data-no-swipe` where a new control needs sideways touches.
 
 ## Next steps (in order)
