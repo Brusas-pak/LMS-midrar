@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { audit, query, queryOne } from '@/lib/db';
 import { beforePostponed, noticeDays, offWords, postponedTo, parseSchedule, semesterIn, similarity, subjectsNamed, type ParsedMessage } from '@/lib/scheduleParse';
 import { changeLive, createLive, removeActivity } from '@/lib/liveCore';
-import { noticeFor, shortNote, KIND_LABEL, whenText, type NoticeKind } from '@/lib/noticeText';
+import { noticeFor, offText, shortNote, KIND_LABEL, whenText, type NoticeKind, type OffHow } from '@/lib/noticeText';
 import { recordRun } from '@/lib/scheduleLog';
 import { newWhen, parseOrder, pickClasses, retitle } from '@/lib/agentCommands';
 import { pkTime } from '@/lib/scheduleToday';
@@ -279,6 +279,21 @@ export async function classRow(id: number): Promise<PlanRow | null> {
   return x ? orderRow(x, 'move', x.when, { on: true, notify: true, note: 'Set the new day or time, then confirm.' }) : null;
 }
 
+/** Takes one class off its time from the schedule page: dropped, moved to a known time, or off until a time is known. */
+export async function takeOff(adminId: number, id: number, how: OffHow, when: string, note: string): Promise<{ ok: boolean; error?: string }> {
+  const x = (await upcomingClasses()).find((r) => Number(r.id) === id);
+  if (!x) return { ok: false, error: 'This class is over or was removed. Reload the page.' };
+  if (how === 'postponed') {
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(when)) return { ok: false, error: 'Choose the new day and time.' };
+    if (when === x.when) return { ok: false, error: 'This is the time it already has. Choose the new one.' };
+  }
+  const row = orderRow(x, how === 'postponed' ? 'move' : 'cancel', how === 'postponed' ? when : x.when, { on: true, notify: true });
+  const res = await runPlan(adminId, [{ ...row, msgKind: how === 'cancelled' ? 'cancelled' : 'postponed', notice: offText(how, x.subject, x.when, when, todayPk(), note) }]);
+  if (!res.ok) return res;
+  const d = res.done[0];
+  return d?.ok ? { ok: true } : { ok: false, error: d?.text || 'Not done. Try again.' };
+}
+
 /**
  * "Arabic-I class at 7:30 PM, change the time to 7:00 PM" typed on the schedule page: the steps that do it.
  * null = the text is not such an order; [] = it is one, but no coming class fits.
@@ -511,6 +526,9 @@ export async function runPlan(adminId: number, rows: PlanRow[], via: 'lms' | 'wh
       }
     }
 
+    // Where the class stood before this step, for the reminders about its old time.
+    const before = existingId === null ? null : await queryOne<{ start_at: Date | string }>('SELECT start_at FROM live_classes WHERE activity_id = $1', [existingId]);
+
     let res: { ok: boolean; error?: string; id?: number } = { ok: true };
     let madeId: number | undefined;
     let text = '';
@@ -556,6 +574,7 @@ export async function runPlan(adminId: number, rows: PlanRow[], via: 'lms' | 'wh
     // A short reminder for the students of this batch (once per batch and text).
     const kind: NoticeKind =
       r.action === 'create' ? 'new'
+      : r.msgKind === 'postponed' && (r.action === 'update' || r.action === 'cancel') ? 'postponed'
       : r.action === 'update' ? 'moved'
       : r.msgKind === 'not_live' ? 'not_live'
       : r.msgKind === 'cancelled' || r.action === 'cancel' ? 'cancelled'
@@ -569,7 +588,17 @@ export async function runPlan(adminId: number, rows: PlanRow[], via: 'lms' | 'wh
       if (l) when = pkParts(l.start_at).local;
     }
     log.push([KIND_LABEL[kind], subject.slice(0, 80), String(r.batchLabel || r.heading || '').slice(0, 80), when ? whenText(when, today) : ''].filter(Boolean).join(' · '));
-    const body = (String(r.notice ?? '').trim() || noticeFor(kind, subject, when, today)).slice(0, 2000);
+    // Students must not read "class at 8:30, join" beside "cancelled": reminders of the old time are put away (kept, not deleted).
+    if (before && (r.action === 'cancel' || r.action === 'update')) {
+      const old = await query<{ id: string }>(
+        `UPDATE notices SET archived = true
+          WHERE batch_id = $1 AND subject = $2 AND NOT archived AND until > now() AND kind IN ('new', 'moved', 'postponed')
+            AND (at = $3::timestamptz OR (at IS NULL AND kind <> 'new')) RETURNING id`,
+        [batchId, subject.slice(0, 120), new Date(before.start_at).toISOString()]
+      );
+      for (const o of old) await audit(adminId, 'update', 'notice', Number(o.id), { archived: true, replaced: true });
+    }
+    const body = (String(r.notice ?? '').trim() || noticeFor(kind, subject, r.action === 'cancel' && kind === 'postponed' ? '' : when, today)).slice(0, 2000);
     if (r.notify === true && body.length >= 2 && !noticed.has(`${batchId}:${body}`)) {
       noticed.add(`${batchId}:${body}`);
       const at = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(when) ? `${when}:00+05:00` : null;
@@ -581,6 +610,15 @@ export async function runPlan(adminId: number, rows: PlanRow[], via: 'lms' | 'wh
         [batchId, body, kind, subject.slice(0, 120), at, adminId]
       );
       await audit(adminId, 'create', 'notice', Number(row!.id), { batch: batchId, kind });
+      // Today's class went to another day: that reminder shows on the new day, so the students are told today as well.
+      if (r.action === 'update' && before && pkParts(before.start_at).local.slice(0, 10) === today && when.slice(0, 10) !== today) {
+        const now = await queryOne<{ id: string }>(
+          `INSERT INTO notices (batch_id, body, kind, subject, until, created_by)
+           VALUES ($1, $2, $3, $4, (date_trunc('day', now() AT TIME ZONE 'Asia/Karachi') + interval '1 day') AT TIME ZONE 'Asia/Karachi', $5) RETURNING id`,
+          [batchId, body, kind, subject.slice(0, 120), adminId]
+        );
+        await audit(adminId, 'create', 'notice', Number(now!.id), { batch: batchId, kind });
+      }
       text = text ? `${text} Students reminded.` : 'Students reminded.';
       revalidatePath(`/learn/${batchId}`);
     }

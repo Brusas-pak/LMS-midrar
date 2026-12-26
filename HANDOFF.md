@@ -344,6 +344,8 @@ Then run `npm install`.
     - Security: designs and signatures only through `/api/letterart` (admins, others get 404), never `/api/img`; students get only their own approved letter as a flat PDF; uploads checked by content; everything audited and rate limited; new tables have no-delete triggers.
     - Still needed from the design team: the two real designs, the signature pictures, and the teacher for each course.
 
+84. **Cancel or postpone from Today's classes** (26 Dec 2026): a Cancel button beside Change time opens a window with three choices: cancelled this week, postponed to a new time (the same class moves, in Zoom too), postponed with no time yet (the Zoom class is removed). An optional note takes a reason or the whole WhatsApp message; greetings and sign-off are cut and the exact student text is shown first. `takeOff` in `lib/scheduleCore.ts` uses the same steps as the office message. New reminder kind `postponed`. Any cancel or move now puts away (archives) the old "class at 8:30, join" reminder, and a class moved to another day is also announced today. Admins only, audited; if Zoom refuses, nothing changes.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

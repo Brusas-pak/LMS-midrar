@@ -21,6 +21,7 @@ const NOTE: Record<Exclude<Cat, 'class'>, { icon: typeof Video; tone: string }> 
 const NOTICE: Record<NoticeKind, { icon: typeof Video; tone: string }> = {
   new: { icon: CalendarPlus, tone: 'bg-emerald-50 text-emerald-700' },
   moved: { icon: Clock3, tone: 'bg-blue-50 text-blue-700' },
+  postponed: { icon: Clock3, tone: 'bg-amber-50 text-amber-800' },
   cancelled: { icon: CalendarX2, tone: 'bg-red-50 text-red-700' },
   not_live: { icon: VideoOff, tone: 'bg-violet-50 text-violet-700' },
   note: { icon: Megaphone, tone: 'bg-amber-50 text-amber-800' },

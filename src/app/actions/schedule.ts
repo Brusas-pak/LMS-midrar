@@ -3,8 +3,9 @@
 import { revalidatePath } from 'next/cache';
 import { audit, queryOne } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
+import type { OffHow } from '@/lib/noticeText';
 import { decideWaitingPlan, takeWaitingPlan, tellOwner, waitingRows } from '@/lib/whatsappAgent';
-import { buildPlan, classRow, pickersFor, runPlan, subjectsOfBatches, type ApplyResult, type Option, type PlanRow, type Preview } from '@/lib/scheduleCore';
+import { buildPlan, classRow, pickersFor, runPlan, subjectsOfBatches, takeOff, type ApplyResult, type Option, type PlanRow, type Preview } from '@/lib/scheduleCore';
 
 /** Reads pasted schedule messages and proposes what to do. Changes nothing. */
 export async function previewSchedule(text: string): Promise<Preview> {
@@ -44,6 +45,16 @@ export async function editClass(id: number): Promise<Preview> {
   const n = Number(id);
   const row = Number.isSafeInteger(n) && n > 0 ? await classRow(n) : null;
   return row ? pickersFor([row]) : { ok: false, error: 'This class is over or was removed. Reload the page.' };
+}
+
+/** Admin: cancel or postpone one class from the list, and tell its students. */
+export async function takeClassOff(id: number, how: OffHow, when: string, note: string): Promise<{ ok: boolean; error?: string }> {
+  const admin = await requireUser('admin');
+  const n = Number(id);
+  if (!Number.isSafeInteger(n) || n <= 0 || !['cancelled', 'postponed', 'undecided'].includes(how)) return { ok: false, error: 'Bad request.' };
+  const res = await takeOff(admin.id, n, how, String(when ?? ''), String(note ?? '').slice(0, 3000));
+  revalidatePath('/admin/schedule');
+  return res;
 }
 
 /** Subjects of one batch, for the picker. */

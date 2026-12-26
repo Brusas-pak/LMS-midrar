@@ -812,7 +812,11 @@ ALTER TABLE notices ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'note';
 ALTER TABLE notices ADD COLUMN IF NOT EXISTS subject text NOT NULL DEFAULT '';
 ALTER TABLE notices ADD COLUMN IF NOT EXISTS at timestamptz;
 DO $$ BEGIN
-  ALTER TABLE notices ADD CONSTRAINT notices_kind_chk CHECK (kind IN ('new', 'moved', 'cancelled', 'not_live', 'note'));
+  -- Swapped once for the wider list ('postponed' came later); after that nothing is touched.
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'notices_kind_chk' AND conrelid = 'notices'::regclass AND pg_get_constraintdef(oid) LIKE '%postponed%') THEN
+    ALTER TABLE notices DROP CONSTRAINT IF EXISTS notices_kind_chk;
+    ALTER TABLE notices ADD CONSTRAINT notices_kind_chk CHECK (kind IN ('new', 'moved', 'postponed', 'cancelled', 'not_live', 'note'));
+  END IF;
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 

@@ -45,7 +45,7 @@ const pkToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi
 /** The short reminder students will get for this line (same text the server makes). */
 function preview(r: PlanRow, subjectLabel: string) {
   const kind: NoticeKind =
-    r.action === 'create' ? 'new' : r.action === 'update' ? 'moved' : r.msgKind === 'not_live' ? 'not_live' : r.msgKind === 'cancelled' || r.action === 'cancel' ? 'cancelled' : 'note';
+    r.action === 'create' ? 'new' : r.action === 'update' ? (r.msgKind === 'postponed' ? 'postponed' : 'moved') : r.msgKind === 'not_live' ? 'not_live' : r.msgKind === 'cancelled' || r.action === 'cancel' ? 'cancelled' : 'note';
   const when = r.action === 'notice' ? '' : r.when;
   return noticeFor(kind, subjectLabel || r.topic, when, pkToday());
 }
@@ -394,9 +394,9 @@ export function ChangeTimeButton({ id, name }: { id: number; name: string }) {
       type="button"
       aria-label={`Change the time of ${name}`}
       onClick={() => window.dispatchEvent(new CustomEvent('class-time-edit', { detail: id }))}
-      className="tap inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line text-xs font-semibold hover:border-brand sm:h-9 sm:w-auto sm:px-3.5"
+      className="tap inline-flex h-11 shrink-0 items-center justify-center rounded-full border border-line px-3 text-xs font-semibold sm:h-9 sm:px-3.5 hover:border-brand"
     >
-      <Clock size={17} className="sm:hidden" /><span className="hidden sm:inline">Change time</span>
+      Change time
     </button>
   );
 }

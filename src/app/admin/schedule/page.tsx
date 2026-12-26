@@ -1,7 +1,7 @@
 import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import Link from 'next/link';
-import { Bell, CalendarPlus, ChevronRight, CircleX, Clock, PlayCircle, type LucideIcon } from 'lucide-react';
+import { Bell, CalendarPlus, CircleX, Clock, PlayCircle, type LucideIcon } from 'lucide-react';
 import { query } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { classStatus } from '@/lib/live';
@@ -10,12 +10,13 @@ import { pkTime as clock, todaysClasses } from '@/lib/scheduleToday';
 import { todayLog } from '@/lib/scheduleLog';
 import { Board, Until } from './Board';
 import { ScheduleDesk, ChangeTimeButton, HideNoticeButton } from './ScheduleDesk';
+import { CancelClassButton } from './CancelClass';
 import { WaitingPlan } from './WaitingPlan';
 import { waitingPlan } from '@/lib/whatsappAgent';
 
 export const metadata = { title: 'Daily schedule' };
 
-type Notice = { id: string; body: string; kind: NoticeKind; batch: string; course: string; until: Date | string };
+type Notice = { id: string; body: string; kind: NoticeKind; batch: string; course: string; until: Date | string; later: string | null };
 type Today = Awaited<ReturnType<typeof todaysClasses>>[number];
 
 const pkTime = (d: Date | string) => clock(d).toUpperCase();
@@ -26,6 +27,7 @@ const endOf = (c: Today) => ms(c.start_at) + c.duration_min * 60_000;
 const LOOK: Record<NoticeKind, { icon: LucideIcon; cls: string }> = {
   new: { icon: CalendarPlus, cls: 'bg-emerald-50 text-emerald-700' },
   moved: { icon: Clock, cls: 'bg-blue-50 text-blue-700' },
+  postponed: { icon: Clock, cls: 'bg-amber-50 text-amber-800' },
   cancelled: { icon: CircleX, cls: 'bg-red-50 text-red-700' },
   not_live: { icon: PlayCircle, cls: 'bg-violet-50 text-violet-700' },
   note: { icon: Bell, cls: 'bg-brand-soft text-amber-800' },
@@ -66,15 +68,16 @@ function Classes({ list, now }: { list: Today[]; now: number }) {
             </p>
             <ul className="space-y-2">
               {cs.map((c) => (
-                <li key={c.id} className={`flex min-h-12 items-center gap-1.5 border-l-[3px] pl-3 sm:gap-2 ${on ? 'border-brand' : 'border-line'}`}>
-                  <div className="min-w-0 flex-1">
+                <li key={c.id} className={`flex min-h-12 flex-wrap items-center gap-1.5 border-l-[3px] sm:flex-nowrap pl-3 sm:gap-2 ${on ? 'border-brand' : 'border-line'}`}>
+                  <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
                     <p className="text-sm font-semibold"><bdi>{c.subject}</bdi></p>
                     <p className="text-xs text-muted">{c.course} · {c.batch} · {c.duration_min} min</p>
                   </div>
                   <Suspense fallback={null}><State c={c} /></Suspense>
                   {c.movable && <ChangeTimeButton id={Number(c.id)} name={c.subject} />}
-                  <Link href={`/admin/batches/${c.batch_id}`} aria-label={`Open the batch of ${c.subject}`} className="tap grid h-11 w-8 shrink-0 place-items-center rounded-full text-muted hover:text-ink sm:h-9 sm:w-auto sm:border sm:border-line sm:px-3.5 sm:text-xs sm:font-semibold sm:text-ink sm:hover:border-brand">
-                    <span className="hidden sm:inline">Open</span><ChevronRight size={18} className="sm:hidden" />
+                  {endOf(c) > now && <CancelClassButton id={Number(c.id)} subject={c.subject} batch={`${c.course} · ${c.batch}`} startAt={ms(c.start_at)} movable={c.movable} />}
+                  <Link href={`/admin/batches/${c.batch_id}`} aria-label={`Open the batch of ${c.subject}`} className="tap inline-flex h-11 shrink-0 items-center justify-center rounded-full border border-line px-3 text-xs font-semibold sm:h-9 sm:px-3.5 hover:border-brand">
+                    Open
                   </Link>
                 </li>
               ))}
@@ -92,10 +95,11 @@ async function Body() {
     todaysClasses(),
     todayLog(),
     query<Notice>(
-      `SELECT n.id, n.body, n.kind, b.title AS batch, c.title AS course, n.until
+      `SELECT n.id, n.body, n.kind, b.title AS batch, c.title AS course, n.until,
+              CASE WHEN (n.at AT TIME ZONE 'Asia/Karachi')::date > (now() AT TIME ZONE 'Asia/Karachi')::date THEN to_char(n.at AT TIME ZONE 'Asia/Karachi', 'FMDD Mon') END AS later
          FROM notices n JOIN batches b ON b.id = n.batch_id JOIN courses c ON c.id = b.course_id
         WHERE NOT n.archived AND n.until > now()
-        ORDER BY n.created_at DESC LIMIT 50`
+        ORDER BY (COALESCE(n.at, n.created_at) AT TIME ZONE 'Asia/Karachi')::date, n.created_at DESC LIMIT 50`
     ),
     waitingPlan(),
   ]);
@@ -124,7 +128,7 @@ async function Body() {
         panels={[
           { tab: 'Classes', title: "Today's classes", count: today.length, body: <Classes list={today} now={now} /> },
           {
-            tab: 'Reminders', title: 'Students see now', count: notices.length,
+            tab: 'Reminders', title: 'Students see now', count: notices.filter((n) => !n.later).length,
             body: notices.length === 0 ? <Empty>Students see no reminder now.</Empty> : (
               <ul className="divide-y divide-line">
                 {notices.map((n) => (
@@ -133,7 +137,7 @@ async function Body() {
                     <div className="min-w-0 flex-1">
                       <p className="line-clamp-4 whitespace-pre-line break-words text-sm font-medium" dir="auto">{n.body}</p>
                       <p className="mt-0.5 text-xs text-muted">{n.course} · {n.batch}</p>
-                      <p className="text-xs text-muted">Shown until {pkTime(n.until)}</p>
+                      <p className="text-xs text-muted">{n.later ? `Shows on ${n.later}, the day of the class` : `Shown until ${pkTime(n.until)}`}</p>
                       <HideNoticeButton id={Number(n.id)} />
                     </div>
                   </li>

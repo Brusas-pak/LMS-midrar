@@ -22,7 +22,7 @@ export function Board({ panels }: { panels: Panel[] }) {
           </button>
         ))}
       </div>
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
         {panels.map((p, i) => (
           <section key={p.tab} className={`card min-w-0 overflow-hidden ${at === i ? '' : 'hidden xl:block'}`}>
             <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3.5 sm:px-5">
