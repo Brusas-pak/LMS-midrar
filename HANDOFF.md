@@ -346,6 +346,8 @@ Then run `npm install`.
 
 84. **Cancel or postpone from Today's classes** (26 Dec 2026): a Cancel button beside Change time opens a window with three choices: cancelled this week, postponed to a new time (the same class moves, in Zoom too), postponed with no time yet (the Zoom class is removed). An optional note takes a reason or the whole WhatsApp message; greetings and sign-off are cut and the exact student text is shown first. `takeOff` in `lib/scheduleCore.ts` uses the same steps as the office message. New reminder kind `postponed`. Any cancel or move now puts away (archives) the old "class at 8:30, join" reminder, and a class moved to another day is also announced today. Admins only, audited; if Zoom refuses, nothing changes.
 
+85. **Daily schedule cards end on one line** (26 Dec 2026): on a computer the three cards (`Board.tsx`) share one height set by today's classes, with a least height that follows the side lists (at most 30rem); reminders and Done today scroll inside their card. Rows are shorter (Hide beside the time, the kind under the subject) and reminders follow the class time. Phone unchanged: one list at a time.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

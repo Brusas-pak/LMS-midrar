@@ -408,10 +408,12 @@ export function HideNoticeButton({ id }: { id: number }) {
     <button
       type="button"
       disabled={pending}
-      className="mt-1 min-h-9 text-xs font-semibold text-muted hover:text-red-600"
+      aria-label="Hide from students"
+      title="Hide from students"
+      className="tap -my-2 -mr-2 inline-flex h-11 shrink-0 items-center rounded-full px-3 text-xs font-semibold text-muted hover:text-red-600 xl:h-9"
       onClick={() => start(async () => { await hideNotice(id); router.refresh(); })}
     >
-      {pending ? 'Hiding…' : 'Hide from students'}
+      {pending ? 'Hiding…' : 'Hide'}
     </button>
   );
 }

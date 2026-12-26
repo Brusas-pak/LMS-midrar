@@ -1,12 +1,17 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 
-type Panel = { tab: string; title: string; count: number; body: ReactNode };
+type Panel = { tab: string; title: string; count: number; rows: number; body: ReactNode };
 
-/** Three lists side by side on a computer; on a phone one at a time, chosen with the buttons on top. */
+/**
+ * Three lists side by side on a computer; on a phone one at a time, chosen with the buttons on top.
+ * On a computer the cards always end on one line: the classes decide the height (with a least height
+ * that grows with the side lists, up to 30rem) and the side lists scroll inside their own card.
+ */
 export function Board({ panels }: { panels: Panel[] }) {
   const [at, setAt] = useState(0);
+  const least = `${Math.min(30, 9 + 5 * Math.max(...panels.slice(1).map((p) => p.rows)))}rem`;
   return (
     <div>
       <div className="mb-3 grid grid-cols-3 gap-1 rounded-2xl border border-line bg-surface p-1 xl:hidden">
@@ -22,14 +27,18 @@ export function Board({ panels }: { panels: Panel[] }) {
           </button>
         ))}
       </div>
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+      <div style={{ '--least': least } as CSSProperties} className="grid gap-4 xl:min-h-[var(--least)] xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
         {panels.map((p, i) => (
-          <section key={p.tab} className={`card min-w-0 overflow-hidden ${at === i ? '' : 'hidden xl:block'}`}>
+          <section key={p.tab} className={`card min-w-0 flex-col overflow-hidden ${at === i ? 'flex' : 'hidden xl:flex'}`}>
             <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3.5 sm:px-5">
               <h2 className="font-bold tracking-tight">{p.title}</h2>
               <span className="grid h-6 min-w-6 place-items-center rounded-full bg-brand-soft px-1.5 text-xs font-bold text-amber-800">{p.count}</span>
             </div>
-            {p.body}
+            {i === 0 ? p.body : (
+              <div className="relative min-h-0 flex-1">
+                <div role="region" aria-label={p.title} tabIndex={0} className="[scrollbar-width:thin] xl:absolute xl:inset-0 xl:overflow-y-auto xl:overscroll-contain">{p.body}</div>
+              </div>
+            )}
           </section>
         ))}
       </div>

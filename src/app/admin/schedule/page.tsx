@@ -99,7 +99,7 @@ async function Body() {
               CASE WHEN (n.at AT TIME ZONE 'Asia/Karachi')::date > (now() AT TIME ZONE 'Asia/Karachi')::date THEN to_char(n.at AT TIME ZONE 'Asia/Karachi', 'FMDD Mon') END AS later
          FROM notices n JOIN batches b ON b.id = n.batch_id JOIN courses c ON c.id = b.course_id
         WHERE NOT n.archived AND n.until > now()
-        ORDER BY (COALESCE(n.at, n.created_at) AT TIME ZONE 'Asia/Karachi')::date, n.created_at DESC LIMIT 50`
+        ORDER BY (COALESCE(n.at, n.created_at) AT TIME ZONE 'Asia/Karachi')::date, COALESCE(n.at, n.created_at), n.created_at DESC LIMIT 50`
     ),
     waitingPlan(),
   ]);
@@ -126,9 +126,9 @@ async function Body() {
       <ScheduleDesk />
       <Board
         panels={[
-          { tab: 'Classes', title: "Today's classes", count: today.length, body: <Classes list={today} now={now} /> },
+          { tab: 'Classes', title: "Today's classes", count: today.length, rows: today.length, body: <Classes list={today} now={now} /> },
           {
-            tab: 'Reminders', title: 'Students see now', count: notices.filter((n) => !n.later).length,
+            tab: 'Reminders', title: 'Students see now', count: notices.filter((n) => !n.later).length, rows: notices.length,
             body: notices.length === 0 ? <Empty>Students see no reminder now.</Empty> : (
               <ul className="divide-y divide-line">
                 {notices.map((n) => (
@@ -137,8 +137,10 @@ async function Body() {
                     <div className="min-w-0 flex-1">
                       <p className="line-clamp-4 whitespace-pre-line break-words text-sm font-medium" dir="auto">{n.body}</p>
                       <p className="mt-0.5 text-xs text-muted">{n.course} · {n.batch}</p>
-                      <p className="text-xs text-muted">{n.later ? `Shows on ${n.later}, the day of the class` : `Shown until ${pkTime(n.until)}`}</p>
-                      <HideNoticeButton id={Number(n.id)} />
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs text-muted">{n.later ? `Shows on ${n.later}, the day of the class` : `Shown until ${pkTime(n.until)}`}</p>
+                        <HideNoticeButton id={Number(n.id)} />
+                      </div>
                     </div>
                   </li>
                 ))}
@@ -146,17 +148,19 @@ async function Body() {
             ),
           },
           {
-            tab: 'Done', title: 'Done today', count: done.length,
+            tab: 'Done', title: 'Done today', count: done.length, rows: done.length,
             body: done.length === 0 ? <Empty>Today&apos;s schedule is not sent yet, here or on WhatsApp.</Empty> : (
               <ul className="divide-y divide-line">
                 {done.map(({ r, label, subject, rest }, i) => (
                   <li key={i} className="flex gap-3 px-4 py-3.5 sm:px-5">
                     <Mark kind={kindOf(label)} />
                     <div className="min-w-0 flex-1">
-                      <p className="break-words text-sm font-semibold"><bdi>{subject || label}</bdi></p>
+                      <p className="flex flex-col items-start gap-1 text-sm font-semibold">
+                        <bdi className="max-w-full break-words">{subject || label}</bdi>
+                        <span className={`rounded-full px-2.5 py-0.5 text-xs ${LOOK[kindOf(label)].cls}`}>{label}</span>
+                      </p>
                       {rest && <p className="mt-0.5 text-xs text-muted">{rest}</p>}
-                      <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-                        <span className={`rounded-full px-2.5 py-0.5 font-semibold ${LOOK[kindOf(label)].cls}`}>{label}</span>
+                      <p className="mt-0.5 text-xs text-muted">
                         {r.via === 'whatsapp' ? 'WhatsApp' : 'LMS'} · {r.by} · {pkTime(r.at)}
                       </p>
                     </div>
