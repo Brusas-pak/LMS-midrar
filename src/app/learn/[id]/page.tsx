@@ -324,7 +324,7 @@ function LiveList({ batchId, rows }: { batchId: number; rows: { it: Row; state: 
       <section key={it.id} className="app-only ap-hero rise mb-3">
         <span className={`ap-pill ${state === 'live' ? 'bg-[#c02626] text-white' : 'bg-brand text-night'}`}>{state === 'live' ? <><span className="live-dot bg-white" /> Live now</> : 'Starting soon'}</span>
         <h2 dir="auto">{it.title}</h2>
-        <p>{formatClassTime(it.start_at!)} · {it.duration_min} min</p>
+        <p>{formatClassTime(it.start_at!)}</p>
         <Link href={`/learn/${batchId}/live/${it.id}`} className="btn-primary mt-4 min-h-12 w-full justify-center text-[15px]"><Video size={19} /> Join class</Link>
       </section>
     ))}
@@ -350,7 +350,7 @@ function LiveList({ batchId, rows }: { batchId: number; rows: { it: Row; state: 
               {state === 'waiting' && <p className="text-xs font-semibold text-amber-700">Starting soon</p>}
               <p className="truncate font-semibold">{it.title}</p>
               <p className="text-xs text-muted">
-                {formatClassTime(it.start_at!)} · {it.duration_min} min
+                {formatClassTime(it.start_at!)}
               </p>
             </div>
             {state === 'live' || state === 'waiting' ? (

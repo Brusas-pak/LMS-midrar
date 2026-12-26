@@ -2,6 +2,7 @@ import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import { query } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
+import { teachesBatch, teachesSubject } from '@/lib/access';
 import { Board, type BoardQualification } from './Board';
 
 export const metadata = { title: 'Courses' };
@@ -14,10 +15,10 @@ async function loadBoard(trainerId: number | null): Promise<BoardQualification[]
     query<R>('SELECT id, title, qualification_id AS parent FROM courses WHERE NOT archived ORDER BY sort, id'),
     query<R>(
       `SELECT b.id, b.title, b.course_id AS parent, b.status, b.start_date::text, b.end_date::text, b.cover_key,
-              (SELECT count(*) FROM subjects s WHERE s.batch_id = b.id AND NOT s.archived) AS subjects,
+              (SELECT count(*) FROM subjects s WHERE s.batch_id = b.id AND NOT s.archived AND ($1::bigint IS NULL OR ${teachesSubject()})) AS subjects,
               (SELECT count(*) FROM enrollments e WHERE e.batch_id = b.id AND e.status = 'allowed') AS students
          FROM batches b
-        WHERE NOT b.archived AND ($1::bigint IS NULL OR b.id IN (SELECT batch_id FROM batch_trainers WHERE user_id = $1 AND active))
+        WHERE NOT b.archived AND ($1::bigint IS NULL OR ${teachesBatch()})
         ORDER BY b.sort, b.id`,
       [trainerId]
     ),

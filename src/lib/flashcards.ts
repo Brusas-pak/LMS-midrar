@@ -1,10 +1,10 @@
 import 'server-only';
 import { audit, query, queryOne } from '@/lib/db';
-import { openableBatch } from '@/lib/access';
+import { openableBatch, staffCanSeeSubject } from '@/lib/access';
 import type { CurrentUser } from '@/lib/auth';
 
 /**
- * Flashcards: a deck per subject. Staff (admins, and trainers of that batch) add, edit and hide cards.
+ * Flashcards: a deck per subject. Staff (admins, and trainers of that subject) add, edit and hide cards.
  * Students study with Leitner boxes: "I know it" moves a card up a box and further away, "Review again" back to box 0.
  * Cards are hidden (archived), never deleted.
  */
@@ -15,11 +15,12 @@ type Result = { ok: boolean; error?: string; added?: number };
 
 const clean = (v: unknown, max: number) => String(v ?? '').replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
 
-/** The subject, if this user may open its batch (staff: admins, or trainers who teach it; students: enrolled). */
+/** The subject, if this user may open it (admins; trainers who teach it; students enrolled in its batch). */
 export async function subjectFor(user: CurrentUser, subjectId: number) {
   if (!Number.isInteger(subjectId) || subjectId <= 0) return null;
   const s = await queryOne<{ id: string; batch_id: string; title: string }>('SELECT id, batch_id, title FROM subjects WHERE id = $1 AND NOT archived', [subjectId]);
   if (!s || !(await openableBatch(user, Number(s.batch_id)))) return null;
+  if (user.role === 'trainer' && !(await staffCanSeeSubject(user, subjectId))) return null;
   return { id: Number(s.id), batchId: Number(s.batch_id), title: s.title };
 }
 

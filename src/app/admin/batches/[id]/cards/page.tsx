@@ -4,8 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ChevronLeft, Layers } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
-import { openableBatch } from '@/lib/access';
-import { query } from '@/lib/db';
+import { openableBatch, staffSubjects } from '@/lib/access';
 import { deckCards, deckSizes } from '@/lib/flashcards';
 import { CardEditor } from './CardEditor';
 
@@ -16,7 +15,7 @@ async function Content({ params, searchParams }: { params: Promise<{ id: string 
   const id = Number((await params).id);
   const batch = Number.isInteger(id) ? await openableBatch(user, id) : null;
   if (!batch) notFound();
-  const subjects = await query<{ id: string; title: string }>('SELECT id, title FROM subjects WHERE batch_id = $1 AND NOT archived ORDER BY sort, id', [id]);
+  const subjects = (await staffSubjects(user, id)).list;
   const want = Number((await searchParams).subject);
   const current = subjects.find((s) => Number(s.id) === want) ?? subjects[0];
   const sizes = await deckSizes(id);

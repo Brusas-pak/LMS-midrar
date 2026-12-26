@@ -2,10 +2,11 @@ import 'server-only';
 import { cache } from 'react';
 import { query } from '@/lib/db';
 import { classStatus } from '@/lib/live';
+import { teachesSubject } from '@/lib/access';
 
 /**
  * What the staff overview needs, for the website page and the phone app (one read per request).
- * `mine` = only the batches that trainer teaches; null = the whole institute (admins). Callers check the role first.
+ * `mine` = only the subjects that trainer teaches; null = the whole institute (admins). Callers check the role first.
  */
 export type StaffClass = {
   id: number; batchId: number; title: string; course: string; batch: string; startAt: string; minutes: number;
@@ -25,7 +26,7 @@ export const staffClasses = cache(async (mine: number | null): Promise<StaffClas
        JOIN subjects s ON s.id = x.subject_id
        JOIN batches b ON b.id = s.batch_id AND NOT b.archived
        JOIN courses co ON co.id = b.course_id
-      WHERE ($1::bigint IS NULL OR b.id IN (SELECT batch_id FROM batch_trainers WHERE user_id = $1 AND active))
+      WHERE ($1::bigint IS NULL OR ${teachesSubject()})
         AND l.start_at + (l.duration_min + 240) * interval '1 minute' > now() AND l.start_at < now() + interval '7 days'
       ORDER BY l.start_at, a.id LIMIT 30`,
     [mine]
@@ -82,7 +83,7 @@ export const examsToMark = cache((mine: number | null) =>
     `SELECT a.id, a.title, b.title AS batch, count(*) AS n
        FROM exam_attempts t JOIN activities a ON a.id = t.activity_id AND a.kind = 'exam' AND NOT a.archived
        JOIN sections x ON x.id = a.section_id JOIN subjects s ON s.id = x.subject_id JOIN batches b ON b.id = s.batch_id AND NOT b.archived
-      WHERE t.needs_marking AND ($1::bigint IS NULL OR b.id IN (SELECT batch_id FROM batch_trainers WHERE user_id = $1 AND active))
+      WHERE t.needs_marking AND ($1::bigint IS NULL OR ${teachesSubject()})
       GROUP BY a.id, a.title, b.title ORDER BY min(t.submitted_at) LIMIT 20`,
     [mine]
   )

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
-import { staffCanSeeBatch } from '@/lib/access';
+import { staffCanSeeSubject } from '@/lib/access';
 import { query, queryOne } from '@/lib/db';
 import { formatExamTime, isWritten, questionsOf, type Attempt } from '@/lib/exam';
 import { MarkForm } from './MarkForm';
@@ -16,13 +16,13 @@ async function Content({ params, searchParams }: PageProps<'/admin/exams/[id]/ma
   const id = Number((await params).id);
   if (!Number.isInteger(id)) notFound();
   const show = (await searchParams).show === 'all' ? 'all' : 'waiting';
-  const item = await queryOne<{ title: string; batch_id: string; batch: string; subject: string }>(
-    `SELECT a.title, s.batch_id, b.title AS batch, s.title AS subject
+  const item = await queryOne<{ title: string; batch_id: string; subject_id: string; batch: string; subject: string }>(
+    `SELECT a.title, s.batch_id, s.id AS subject_id, b.title AS batch, s.title AS subject
        FROM activities a JOIN sections x ON x.id = a.section_id JOIN subjects s ON s.id = x.subject_id JOIN batches b ON b.id = s.batch_id
       WHERE a.id = $1 AND a.kind = 'exam' AND NOT a.archived`,
     [id]
   );
-  if (!item || !(await staffCanSeeBatch(user, Number(item.batch_id)))) notFound();
+  if (!item || !(await staffCanSeeSubject(user, Number(item.subject_id)))) notFound();
 
   const written = (await questionsOf(id)).filter((q) => isWritten(q.kind));
   const ids = new Set(written.map((q) => String(q.id)));

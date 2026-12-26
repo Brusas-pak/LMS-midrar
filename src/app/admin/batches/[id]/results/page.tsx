@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
-import { staffCanSeeBatch } from '@/lib/access';
+import { staffCanSeeBatch, staffSubjects } from '@/lib/access';
 import { query } from '@/lib/db';
 import { batchResult } from '@/lib/results';
 import { mailConfigured } from '@/lib/mail';
@@ -16,7 +16,8 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser('admin', 'trainer');
   const id = Number((await params).id);
   if (!Number.isInteger(id) || !(await staffCanSeeBatch(user, id))) notFound();
-  const r = await batchResult(id);
+  const mine = await staffSubjects(user, id);
+  const r = await batchResult(id, mine.all ? null : mine.ids);
   if (!r) notFound();
   // Last email per student, so the office sees who has been told.
   const mails = await query<{ user_id: string; ok: boolean; created_at: string }>(
@@ -31,8 +32,9 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
       <Link href={`/admin/batches/${id}`} className="site-only no-print mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> {r.batch}
       </Link>
+      {!mine.all && <p className="no-print mb-3 text-sm text-muted">Marks of your own subject only. The office releases the full result.</p>}
       {/* A trainer gets the sheet without students' emails (contact details are for the office only). */}
-      <ResultsBoard result={user.role === 'admin' ? r : { ...r, rows: r.rows.map((x) => ({ ...x, email: '' })) }} canEdit mailReady={mailConfigured()} lastMail={lastMail} />
+      <ResultsBoard result={user.role === 'admin' ? r : { ...r, rows: r.rows.map((x) => ({ ...x, email: '' })) }} canEdit={mine.all} mailReady={mailConfigured()} lastMail={lastMail} />
     </>
   );
 }

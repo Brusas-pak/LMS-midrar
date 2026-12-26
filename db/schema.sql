@@ -391,6 +391,16 @@ EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 -- Teachers of a batch: taking one off switches the row off, it is never deleted.
 ALTER TABLE batch_trainers ADD COLUMN IF NOT EXISTS active boolean NOT NULL DEFAULT true;
 
+-- Who teaches each subject. A subject with nobody chosen is open to every teacher of its batch.
+-- Taking a teacher off switches the row off, it is never deleted.
+CREATE TABLE IF NOT EXISTS subject_trainers (
+  subject_id bigint  NOT NULL REFERENCES subjects(id),
+  user_id    bigint  NOT NULL REFERENCES users(id),
+  active     boolean NOT NULL DEFAULT true,
+  PRIMARY KEY (subject_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS subject_trainers_user_idx ON subject_trainers(user_id);
+
 -- Big pictures in the slider at the top of the home page.
 CREATE TABLE IF NOT EXISTS home_banners (
   id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

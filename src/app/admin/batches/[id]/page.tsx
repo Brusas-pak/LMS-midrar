@@ -5,7 +5,7 @@ import { notFound } from 'next/navigation';
 import { BarChart3, Check, ChevronDown, ChevronLeft, ClipboardList, Pencil, Layers } from 'lucide-react';
 import { query, queryOne } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { staffCanSeeBatch } from '@/lib/access';
+import { staffCanSeeBatch, staffSubjects } from '@/lib/access';
 import { EditableTitle, InlineAdd } from '@/components/tree';
 import { StatusBadge } from '@/components/StatusBadge';
 import { BatchForm } from './BatchForm';
@@ -18,6 +18,7 @@ import { SectionFold } from './SectionFold';
 import { CopySectionButton, PasteSection } from './SectionClipboard';
 import { Sortable } from '@/components/Sortable';
 import { Trainers } from './Trainers';
+import { SubjectTeachers } from './SubjectTeachers';
 import { IdChip } from '@/components/IdChip';
 import { BatchCover } from '@/components/BatchCover';
 
@@ -59,10 +60,8 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
   );
   if (!batch) notFound();
 
-  const subjects = await query<{ id: string; title: string }>(
-    'SELECT id, title FROM subjects WHERE batch_id = $1 AND NOT archived ORDER BY sort, id',
-    [id]
-  );
+  // A teacher sees only their own subjects.
+  const { list: subjects, ids: subjectIds } = await staffSubjects(user, id);
   const sp = await searchParams;
   const wanted = Number(sp.subject);
   // A published batch opens as a clean read-only view; "Edit content" shows every tool. Drafts open in edit mode.
@@ -110,10 +109,10 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
               (SELECT count(*) FROM watch_progress w
                  JOIN activities a ON a.id = w.activity_id
                  JOIN sections x ON x.id = a.section_id JOIN subjects s ON s.id = x.subject_id
-                WHERE w.user_id = u.id AND w.completed AND s.batch_id = e.batch_id) AS watched
+                WHERE w.user_id = u.id AND w.completed AND s.batch_id = e.batch_id AND ($2::boolean OR s.id = ANY($3::bigint[]))) AS watched
          FROM enrollments e JOIN users u ON u.id = e.user_id
         WHERE e.batch_id = $1 ORDER BY u.name`,
-      [id]
+      [id, canEdit, subjectIds]
     )
   ).map<Enrolled>((r) => ({
     id: Number(r.id), userId: Number(r.user_id), name: r.name, email: canEdit ? r.email : '', status: r.status, expires: day(r.expires_at),
@@ -128,13 +127,19 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
     ? (await query<{ id: string; label: string }>('SELECT id, label FROM zoom_accounts WHERE active ORDER BY id')).map((a) => ({ id: Number(a.id), label: a.label }))
     : [];
 
-  const trainers = editing
-    ? await query<{ id: string; name: string; on: boolean }>(
-        `SELECT u.id, u.name, EXISTS (SELECT 1 FROM batch_trainers t WHERE t.batch_id = $1 AND t.user_id = u.id AND t.active) AS on
+  const trainers = canEdit
+    ? await query<{ id: string; name: string; email: string; on: boolean }>(
+        `SELECT u.id, u.name, u.email, EXISTS (SELECT 1 FROM batch_trainers t WHERE t.batch_id = $1 AND t.user_id = u.id AND t.active) AS on
            FROM users u WHERE u.role = 'trainer' AND u.active ORDER BY u.name`,
         [id]
       )
     : [];
+  const chosen = canEdit && subjectIds.length
+    ? (await query<{ subject_id: string; user_id: string }>('SELECT subject_id, user_id FROM subject_trainers WHERE active AND subject_id = ANY($1::bigint[])', [subjectIds]))
+        .map((r) => ({ subject: Number(r.subject_id), user: Number(r.user_id) }))
+    : [];
+  const inBatch = new Set(trainers.filter((t) => t.on).map((t) => Number(t.id)));
+  const teaching = chosen.filter((c) => inBatch.has(c.user)); // only logins that are on, and still in this batch
 
   return (
     <div className="mx-auto max-w-[1680px]">
@@ -235,7 +240,18 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
 
           {/* Sections of the chosen subject */}
           <div key={current ? String(current.id) : 'none'} className="settle-in space-y-3 p-4">
-            {!current && <p className="text-sm text-muted">Add a subject first (for example “Grammar”).</p>}
+            {!current && <p className="text-sm text-muted">{canEdit ? 'Add a subject first (for example “Grammar”).' : 'No subjects here yet.'}</p>}
+            {current && canEdit && (
+              <SubjectTeachers
+                key={`t-${current.id}`}
+                subjectId={Number(current.id)}
+                subject={current.title}
+                all={trainers.map((t) => ({ id: Number(t.id), name: t.name, email: t.email, inBatch: t.on }))}
+                chosen={teaching.filter((c) => c.subject === Number(current.id)).map((c) => c.user)}
+                closed={chosen.some((c) => c.subject === Number(current.id))}
+                alone={subjects.length === 1 || inBatch.size <= 1}
+              />
+            )}
             {current && (
               <Sortable kind="section" parentId={Number(current.id)} ids={sections.map((s) => Number(s.id))} disabled={!canEdit} className="space-y-3">
               {sections.map((sec, i) => {
@@ -305,10 +321,13 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
               </aside>
               <aside className="card h-fit p-4">
                 <h2 className="mb-3 text-sm font-bold tracking-tight">Teachers</h2>
-                <p className="mb-2 text-xs text-muted">They can open this batch, and only they show on its page on the website.</p>
+                <p className="mb-2 text-xs text-muted">They show on this batch&rsquo;s page on the website. Choose who teaches which subject inside each subject.</p>
                 <Trainers
                   batchId={id}
-                  all={trainers.map((t) => ({ id: Number(t.id), name: t.name }))}
+                  all={trainers.map((t) => ({
+                    id: Number(t.id), name: t.name,
+                    subjects: subjects.filter((s) => teaching.some((c) => c.user === Number(t.id) && c.subject === Number(s.id))).map((s) => s.title).join(', '),
+                  }))}
                   chosen={trainers.filter((t) => t.on).map((t) => Number(t.id))}
                 />
               </aside>

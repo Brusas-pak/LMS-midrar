@@ -219,6 +219,16 @@ export async function setBatchTrainers(batchId: number, userIds: number[]): Prom
     ? await query<{ id: string }>("SELECT id FROM users WHERE id = ANY($1::bigint[]) AND role = 'trainer' AND active", [ids])
     : [];
   if (valid.length !== ids.length) return { ok: false, error: 'Pick trainers from the list.' };
+  // A teacher still chosen for a subject here stays, so no subject is left without its teacher by mistake.
+  const busy = await queryOne<{ name: string; subject: string }>(
+    `SELECT u.name, s.title AS subject FROM subject_trainers st
+       JOIN subjects s ON s.id = st.subject_id AND NOT s.archived
+       JOIN batch_trainers bt ON bt.batch_id = s.batch_id AND bt.user_id = st.user_id AND bt.active
+       JOIN users u ON u.id = st.user_id AND u.active
+      WHERE s.batch_id = $1 AND st.active AND NOT (st.user_id = ANY($2::bigint[])) ORDER BY s.sort, s.id LIMIT 1`,
+    [batchId, ids]
+  );
+  if (busy) return { ok: false, error: `${busy.name} teaches ${busy.subject} here. Choose another teacher for that subject first.` };
   await query('UPDATE batch_trainers SET active = false WHERE batch_id = $1 AND active AND NOT (user_id = ANY($2::bigint[]))', [batchId, ids]);
   if (ids.length)
     await query(
@@ -227,6 +237,33 @@ export async function setBatchTrainers(batchId: number, userIds: number[]): Prom
       [batchId, ids]
     );
   await audit(admin.id, 'update', 'batch', batchId, { trainers: ids });
+  refresh(batchId);
+  revalidatePath('/');
+  return { ok: true };
+}
+
+/**
+ * Sets who teaches one subject; they become teachers of its batch too. With nobody chosen, every teacher of the batch
+ * sees the subject. One statement, so it is saved whole or not at all; rows are switched off, never deleted.
+ */
+export async function setSubjectTrainers(subjectId: number, userIds: number[]): Promise<ActionResult> {
+  const admin = await requireUser('admin');
+  if (!Number.isInteger(subjectId) || !Array.isArray(userIds)) return { ok: false, error: 'Subject not found.' };
+  const ids = [...new Set(userIds.filter((n) => Number.isInteger(n) && n > 0))].slice(0, 30);
+  const s = await queryOne<{ batch_id: string }>('SELECT s.batch_id FROM subjects s JOIN batches b ON b.id = s.batch_id AND NOT b.archived WHERE s.id = $1 AND NOT s.archived', [subjectId]);
+  if (!s) return { ok: false, error: 'Subject not found.' };
+  const valid = ids.length ? await query<{ id: string }>("SELECT id FROM users WHERE id = ANY($1::bigint[]) AND role = 'trainer' AND active", [ids]) : [];
+  if (valid.length !== ids.length) return { ok: false, error: 'Pick teachers from the list.' };
+  const batchId = Number(s.batch_id);
+  await query(
+    `WITH off AS (UPDATE subject_trainers SET active = false WHERE subject_id = $1 AND active AND NOT (user_id = ANY($3::bigint[]))),
+          b AS (INSERT INTO batch_trainers (batch_id, user_id, active) SELECT $2::bigint, u, true FROM unnest($3::bigint[]) u
+                ON CONFLICT (batch_id, user_id) DO UPDATE SET active = true)
+     INSERT INTO subject_trainers (subject_id, user_id, active) SELECT $1::bigint, u, true FROM unnest($3::bigint[]) u
+     ON CONFLICT (subject_id, user_id) DO UPDATE SET active = true`,
+    [subjectId, batchId, ids]
+  );
+  await audit(admin.id, 'update', 'subject', subjectId, { trainers: ids });
   refresh(batchId);
   revalidatePath('/');
   return { ok: true };

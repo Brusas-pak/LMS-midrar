@@ -121,7 +121,7 @@ function Row({ item, canEdit, manageLive = false, first, last }: { item: Item; c
             <span className="block truncate text-sm font-medium">{item.title}</span>
             <span className="text-xs text-muted">
               {KIND_LABEL[item.kind]}
-              {item.live && ` · ${item.live.when} · ${item.live.minutes} min · ${item.live.attended} joined`}
+              {item.live && ` · ${item.live.when} · ${item.live.attended} joined`}
               {item.size ? ` · ${formatSize(item.size)}` : ''}
               {!item.visible && ' · hidden from students'}
               {item.kind === 'exam' && ' · open to add questions, times and see results'}

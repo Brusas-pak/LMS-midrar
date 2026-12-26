@@ -41,7 +41,7 @@ function Hero({ c, now, isAdmin }: { c: StaffClass; now: number; isAdmin: boolea
         {!live && !soon && today && <StartsIn at={c.startAt} className="!px-0 !text-[13px] text-[#cfcac3]" />}
       </div>
       <h2 dir="auto">{c.title}</h2>
-      <p>{c.course} · {c.batch}<br />{dayName(c.startAt, now)}, {clock(c.startAt)} · {c.minutes} min · {live ? `${c.joined} of ${c.enrolled} joined` : people(c.enrolled)}</p>
+      <p>{c.course} · {c.batch}<br />{dayName(c.startAt, now)}, {clock(c.startAt)} · {live ? `${c.joined} of ${c.enrolled} joined` : people(c.enrolled)}</p>
       <div className="mt-4 grid gap-2.5">
         {/* An admin's day is the whole schedule; the start button comes when there is something to start. */}
         {(!isAdmin || live || soon) && (

@@ -5,14 +5,14 @@ import { redirect } from 'next/navigation';
 import { Search } from 'lucide-react';
 import { queryOne } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { staffCanSeeBatch } from '@/lib/access';
+import { staffCanSeeBatch, staffCanSeeSubject } from '@/lib/access';
 
 export const metadata = { title: 'Find by ID' };
 
 /**
  * Find anything by its ID: C-425 (content), SE-12 (section), S-77 (subject), B-43 (batch), CR-9 (course).
  * A plain number is read as content. Archived (deleted) content is still found, so the office can say what it was.
- * Trainers only find what is in their own batches.
+ * Trainers only find what is in their own subjects.
  */
 type Hit = { kind: string; title: string; batch_id: string; subject_id: string | null; archived: boolean; extra: string; created_at: string | null };
 
@@ -56,7 +56,7 @@ async function Result({ q }: { q: string }) {
     return c ? <p className="card p-4 text-sm">Course: <b>{c.title}</b>. Open it in <Link className="text-brand-dark underline" href="/admin/courses">Course Management</Link>.</p> : <p className="card p-4 text-sm text-muted">Not found.</p>;
   }
   const hit = await look(p.type, p.id);
-  if (!hit || !(await staffCanSeeBatch(user, Number(hit.batch_id)))) return <p className="card p-4 text-sm text-muted">Nothing has the ID {p.type}-{p.id}.</p>;
+  if (!hit || !(hit.subject_id ? await staffCanSeeSubject(user, Number(hit.subject_id)) : await staffCanSeeBatch(user, Number(hit.batch_id)))) return <p className="card p-4 text-sm text-muted">Nothing has the ID {p.type}-{p.id}.</p>;
   const batch = await queryOne<{ title: string; course: string }>(
     'SELECT b.title, c.title AS course FROM batches b JOIN courses c ON c.id = b.course_id WHERE b.id = $1',
     [hit.batch_id]

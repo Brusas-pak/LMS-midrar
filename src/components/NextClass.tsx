@@ -1,7 +1,7 @@
 import { cache } from 'react';
 import Link from 'next/link';
 import type { CurrentUser } from '@/lib/auth';
-import { myBatches } from '@/lib/access';
+import { myBatches, teachesSubject } from '@/lib/access';
 import { query } from '@/lib/db';
 import { formatClassTime } from '@/lib/live';
 import { LIVE_TODAY } from '@/lib/liveToday';
@@ -19,7 +19,7 @@ export const nextClassOf = cache(async (userId: number, role: CurrentUser['role'
        JOIN batches b ON b.id = s.batch_id AND NOT b.archived
       WHERE l.start_at + l.duration_min * interval '1 minute' > now() AND l.start_at < now() + interval '7 days'
         AND ($1::bigint[] IS NULL OR b.id = ANY($1::bigint[]))
-        AND ($2::bigint IS NULL OR EXISTS (SELECT 1 FROM batch_trainers t WHERE t.batch_id = b.id AND t.user_id = $2 AND t.active))
+        AND ($2::bigint IS NULL OR ${teachesSubject('$2')})
       ORDER BY l.start_at, a.id LIMIT 1`,
     [mine, role === 'trainer' ? userId : null, student]
   );

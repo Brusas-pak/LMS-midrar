@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
-import { staffCanSeeBatch } from '@/lib/access';
+import { staffCanSeeBatch, staffSubjects } from '@/lib/access';
 import { queryOne } from '@/lib/db';
 import { loadActivity } from '@/lib/activityReport';
 import { IdChip } from '@/components/IdChip';
@@ -27,8 +27,9 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]/
   // Trainers see names only, never students' contact details (same rule as the rest of the staff panel).
   const isAdmin = user.role === 'admin';
   const hide = <T extends { email: string; phone: string }>(list: T[]) => (isAdmin ? list : list.map((st) => ({ ...st, email: '', phone: '' })));
-  const report = live ? await loadActivity(id) : null;
-  const all = live ? null : await loadContent(id);
+  const only = isAdmin ? null : (await staffSubjects(user, id)).ids;
+  const report = live ? await loadActivity(id, only) : null;
+  const all = live ? null : await loadContent(id, only);
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date());
   return (
     <>

@@ -56,7 +56,7 @@ export function ResultsBoard({
           <p className="text-xs font-semibold text-muted">{r.qualification} · {r.course}</p>
           <h1 className="text-2xl font-bold tracking-tight">Results · {r.batch}</h1>
           <p className="mt-1 text-sm text-muted">
-            {r.subjects.length} subjects · {r.total} marks · {r.rows.length} students · {passedCount} passed
+            {r.subjects.length} {r.subjects.length === 1 ? 'subject' : 'subjects'} · {r.total} marks · {r.rows.length} students · {passedCount} passed
           </p>
         </div>
         <span className={`rounded-full px-3 py-1 text-sm font-semibold ${r.published ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
@@ -133,7 +133,7 @@ export function ResultsBoard({
           <ul className="app-only no-print divide-y divide-line">
             {r.rows.map((x) => (
               <li key={x.userId}>
-                <button type="button" className="ap-row" onClick={() => setCard(x)}>
+                <button type="button" className="ap-row" disabled={!canEdit} onClick={() => setCard(x)}>
                   <span className="ap-ic bg-paper text-[13px] font-bold tabular-nums">{ordinal(x.position)}</span>
                   <span className="ap-text"><b dir="auto">{x.name}</b><small>{x.obtained} of {r.total} · {x.percent}% · grade {x.grade}</small></span>
                   <span className={`ap-pill ${x.passed ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}>{x.passed ? 'Pass' : 'Fail'}</span>
@@ -187,7 +187,7 @@ export function ResultsBoard({
                       <td className={`p-2.5 text-center text-xs font-bold ${x.passed ? 'text-emerald-700' : 'text-red-600'}`}>{x.passed ? 'PASS' : 'FAIL'}</td>
                       <td className="no-print p-2.5 text-right">
                         <span className="inline-flex gap-1.5">
-                          {r.published && mailReady && (
+                          {canEdit && r.published && mailReady && (
                             <button
                               type="button"
                               className="btn-ghost px-2.5 py-1 text-xs"
@@ -198,7 +198,7 @@ export function ResultsBoard({
                               <Mail size={13} /> Email
                             </button>
                           )}
-                          <button type="button" className="btn-ghost px-2.5 py-1 text-xs" onClick={() => setCard(x)}>Card</button>
+                          {canEdit && <button type="button" className="btn-ghost px-2.5 py-1 text-xs" onClick={() => setCard(x)}>Card</button>}
                         </span>
                       </td>
                     </tr>

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ChevronRight, ClipboardList } from 'lucide-react';
 import { ToMark } from '../AppStaffHome';
 import { requireUser } from '@/lib/auth';
+import { teachesBatch, teachesSubject } from '@/lib/access';
 import { query } from '@/lib/db';
 
 export const metadata = { title: 'Results' };
@@ -12,11 +13,11 @@ async function List() {
   const rows = await query<{ id: string; title: string; course: string; exams: string; students: string; published: boolean | null }>(
     `SELECT b.id, b.title, c.title AS course,
             (SELECT COUNT(*) FROM activities a JOIN sections s ON s.id = a.section_id JOIN subjects sb ON sb.id = s.subject_id
-              WHERE sb.batch_id = b.id AND a.kind = 'exam' AND NOT a.archived) AS exams,
+              WHERE sb.batch_id = b.id AND a.kind = 'exam' AND NOT a.archived AND ($1::bigint IS NULL OR ${teachesSubject('$1', 'sb')})) AS exams,
             (SELECT COUNT(*) FROM enrollments e WHERE e.batch_id = b.id) AS students,
             r.published
        FROM batches b JOIN courses c ON c.id = b.course_id LEFT JOIN batch_results r ON r.batch_id = b.id
-      WHERE NOT b.archived AND ($1::bigint IS NULL OR b.id IN (SELECT batch_id FROM batch_trainers WHERE user_id = $1 AND active))
+      WHERE NOT b.archived AND ($1::bigint IS NULL OR ${teachesBatch()})
       ORDER BY b.id DESC`,
     [user.role === 'admin' ? null : user.id]
   );

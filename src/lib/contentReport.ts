@@ -5,13 +5,13 @@ import { query } from '@/lib/db';
  * The "All content" report: every student of a batch against every item in it, like the institute's old LMS.
  * A cell is null (not counted: the class was before the student joined), 0 (not opened) or the detail to show
  * ('' = opened, "97%" watched, "45 min" in class, "12/20" in the exam).
- * Callers check the user may see the batch first, and take contact details out for trainers.
+ * `only` = just these subjects (a teacher's own). Callers check the user may see the batch first, and take contact details out for trainers.
  */
 export type CStudent = { id: number; name: string; email: string; phone: string; status: 'Enrolled' | 'Expired' | 'Unenrolled'; enrolled: string; until: string };
 export type CItem = { id: number; subject: string; subjectId: number; section: string; sectionId: number; title: string; kind: string };
 export type CCell = null | 0 | string;
 
-export async function loadContent(batchId: number): Promise<{ students: CStudent[]; items: CItem[]; cells: CCell[][] }> {
+export async function loadContent(batchId: number, only: number[] | null = null): Promise<{ students: CStudent[]; items: CItem[]; cells: CCell[][] }> {
   const [students, items] = await Promise.all([
     query<{ id: string; name: string; email: string; phone: string | null; status: string; since: Date | string; enrolled: string; until: string | null; over: boolean }>(
       `SELECT u.id, u.name, u.email, u.phone, e.status, e.created_at AS since,
@@ -30,8 +30,9 @@ export async function loadContent(batchId: number): Promise<{ students: CStudent
          JOIN subjects s ON s.id = x.subject_id AND NOT s.archived
          LEFT JOIN live_classes l ON l.activity_id = a.id
         WHERE s.batch_id = $1 AND NOT a.archived AND a.visible AND (a.kind <> 'live' OR l.start_at <= now())
+          AND ($2::bigint[] IS NULL OR s.id = ANY($2::bigint[]))
         ORDER BY s.sort, s.id, x.sort, x.id, a.sort, a.id LIMIT 1000`,
-      [batchId]
+      [batchId, only]
     ),
   ]);
   const ids = items.map((i) => Number(i.id));

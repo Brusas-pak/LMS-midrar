@@ -9,9 +9,9 @@ import type { RSession, RStudent } from '@/lib/activityStats';
  *    (the app cannot tell us the minutes, so opening it counts).
  *  - Recording: watched the class's recording at least 5 minutes (or a quarter of a short video), or to the end.
  *  - A student who joined the batch after the class is not counted for it.
- * Callers check the user may see the batch first.
+ * Callers check the user may see the batch first; `only` = just these subjects (a teacher's own).
  */
-export async function loadActivity(batchId: number): Promise<{ students: RStudent[]; sessions: RSession[] }> {
+export async function loadActivity(batchId: number, only: number[] | null = null): Promise<{ students: RStudent[]; sessions: RSession[] }> {
   const [students, classes] = await Promise.all([
     query<{ id: string; name: string; email: string; phone: string; since: Date | string }>(
       `SELECT u.id, u.name, u.email, u.phone, e.created_at AS since
@@ -26,9 +26,9 @@ export async function loadActivity(batchId: number): Promise<{ students: RStuden
          JOIN activities a ON a.id = l.activity_id AND NOT a.archived
          JOIN sections x ON x.id = a.section_id AND NOT x.archived
          JOIN subjects s ON s.id = x.subject_id AND NOT s.archived
-        WHERE s.batch_id = $1 AND l.start_at <= now()
+        WHERE s.batch_id = $1 AND l.start_at <= now() AND ($2::bigint[] IS NULL OR s.id = ANY($2::bigint[]))
         ORDER BY l.start_at, a.id`,
-      [batchId]
+      [batchId, only]
     ),
   ]);
   if (!classes.length) return { students: students.map(({ id, name, email, phone }) => ({ id: Number(id), name, email, phone: phone ?? '' })), sessions: [] };

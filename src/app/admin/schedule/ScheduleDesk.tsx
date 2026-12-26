@@ -292,7 +292,7 @@ export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: 
                         <div className="rounded-lg bg-paper p-2 text-sm">
                           <p className="font-semibold">{r.title || 'Class'}</p>
                           <p className="text-xs text-muted">
-                            {dayLabel(d)} · {time12(t)} · {r.minutes} min{r.action === 'create' ? ` · ${accLabel}` : ''}
+                            {dayLabel(d)} · {time12(t)}{r.action === 'create' ? ` · ${accLabel}` : ''}
                           </p>
                           {t && (
                             <p className="mt-0.5 text-xs text-muted">

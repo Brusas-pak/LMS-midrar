@@ -17,18 +17,25 @@ export async function LiveView({ user, batchId, activityId, backHref, backLabel 
   if (!live) notFound();
   const [state, about] = await Promise.all([
     classStatus(live.start_at, live.duration_min, live.zoom_meeting_id, live.zoom_account),
-    // Names only: students never get a teacher's contact details.
+    // Names only: students never get a teacher's contact details. Only the teachers of this class's subject; when nobody
+    // was chosen for it, the batch's teachers count only if there is no doubt (one teacher, or one subject).
     queryOne<{ course: string; batch: string; teachers: string | null }>(
       `SELECT c.title AS course, b.title AS batch,
-              (SELECT string_agg(u.name, ', ' ORDER BY u.name) FROM batch_trainers t JOIN users u ON u.id = t.user_id AND u.active WHERE t.batch_id = b.id AND t.active) AS teachers
-         FROM batches b JOIN courses c ON c.id = b.course_id WHERE b.id = $1`,
-      [item.batch_id]
+              (SELECT string_agg(u.name, ', ' ORDER BY u.name)
+                 FROM batch_trainers t JOIN users u ON u.id = t.user_id AND u.active
+                WHERE t.batch_id = b.id AND t.active
+                  AND (EXISTS (SELECT 1 FROM subject_trainers st WHERE st.subject_id = s.id AND st.user_id = t.user_id AND st.active)
+                       OR (NOT EXISTS (SELECT 1 FROM subject_trainers st WHERE st.subject_id = s.id AND st.active)
+                           AND ((SELECT count(*) FROM subjects o WHERE o.batch_id = b.id AND NOT o.archived) = 1
+                                OR (SELECT count(*) FROM batch_trainers o JOIN users ou ON ou.id = o.user_id AND ou.active WHERE o.batch_id = b.id AND o.active) = 1)))) AS teachers
+         FROM sections x JOIN subjects s ON s.id = x.subject_id JOIN batches b ON b.id = s.batch_id JOIN courses c ON c.id = b.course_id WHERE x.id = $1`,
+      [item.section_id]
     ),
   ]);
   const student = user.role === 'student';
   const info: StageInfo = {
     title: item.title, course: about?.course ?? '', batch: about?.batch ?? '', teachers: about?.teachers ?? '',
-    when: formatClassTime(live.start_at), startAt: new Date(live.start_at).toISOString(), minutes: live.duration_min, state,
+    when: formatClassTime(live.start_at), startAt: new Date(live.start_at).toISOString(), state,
   };
 
   return (

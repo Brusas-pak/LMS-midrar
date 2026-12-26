@@ -36,8 +36,24 @@ export const waitsForEarlier = (user: string) => `
        AND (px.sort, px.id, p.sort, p.id) < (x.sort, x.id, a.sort, a.id)
        AND NOT EXISTS (SELECT 1 FROM watch_progress w WHERE w.user_id = ${user} AND w.activity_id = p.id AND w.completed))`;
 
-/** SQL condition: this trainer is assigned to the batch. Uses $1 = user id, b = batches alias. */
-export const TEACHES = `EXISTS (SELECT 1 FROM batch_trainers t WHERE t.user_id = $1 AND t.batch_id = b.id AND t.active)`;
+/**
+ * SQL condition: the trainer in `user` (a $n placeholder) teaches this subject (`s` = subjects alias): they are a teacher
+ * of its batch, and were chosen for the subject. A subject nobody was chosen for is open to all teachers of the batch.
+ * The one rule for what a trainer may see, used everywhere.
+ */
+export const teachesSubject = (user = '$1', s = 's') => `(
+  EXISTS (SELECT 1 FROM batch_trainers bt WHERE bt.batch_id = ${s}.batch_id AND bt.user_id = ${user} AND bt.active)
+  AND (EXISTS (SELECT 1 FROM subject_trainers st WHERE st.subject_id = ${s}.id AND st.user_id = ${user} AND st.active)
+       OR NOT EXISTS (SELECT 1 FROM subject_trainers st WHERE st.subject_id = ${s}.id AND st.active)))`;
+
+/** SQL condition: this trainer has something to teach in the batch (`b` = the batch id; a batch without subjects yet counts too). */
+export const teachesBatch = (user = '$1', b = 'b.id') => `(
+  EXISTS (SELECT 1 FROM batch_trainers bt WHERE bt.batch_id = ${b} AND bt.user_id = ${user} AND bt.active)
+  AND (EXISTS (SELECT 1 FROM subjects sj WHERE sj.batch_id = ${b} AND NOT sj.archived AND ${teachesSubject(user, 'sj')})
+       OR NOT EXISTS (SELECT 1 FROM subjects sj WHERE sj.batch_id = ${b} AND NOT sj.archived)))`;
+
+/** SQL condition: this trainer teaches something in the batch. Uses $1 = user id, b = batches alias. */
+export const TEACHES = teachesBatch();
 
 export type Activity = {
   id: string;
@@ -55,7 +71,7 @@ export type Activity = {
 
 /**
  * The item if this user may open it, else null.
- * Admins: any item that is not archived. Trainers: items in batches they teach. Students: visible items in a
+ * Admins: any item that is not archived. Trainers: items in subjects they teach. Students: visible items in a
  * published batch they are enrolled in.
  */
 export async function openableActivity(user: CurrentUser, activityId: number): Promise<Activity | null> {
@@ -71,7 +87,7 @@ export async function openableActivity(user: CurrentUser, activityId: number): P
     return queryOne<Activity>(`${base} WHERE a.id = $1 AND NOT a.archived`, [activityId]);
   }
   if (user.role === 'trainer') {
-    return queryOne<Activity>(`${base} WHERE a.id = $2 AND NOT a.archived AND ${TEACHES}`, [user.id, activityId]);
+    return queryOne<Activity>(`${base} WHERE a.id = $2 AND NOT a.archived AND ${teachesSubject()}`, [user.id, activityId]);
   }
   // A live class opens for students only on its own day (old Zoom links stay closed).
   return queryOne<Activity>(
@@ -158,9 +174,26 @@ export async function myBatches(userId: number) {
   );
 }
 
-/** Admins reach every batch; a trainer only the batches they are assigned to. */
+/** Admins reach every batch; a trainer only the batches they teach something in. For one subject's things use staffCanSeeSubject. */
 export async function staffCanSeeBatch(user: CurrentUser, batchId: number): Promise<boolean> {
   if (user.role === 'admin') return true;
   if (user.role !== 'trainer' || !Number.isInteger(batchId)) return false;
   return Boolean(await queryOne(`SELECT 1 FROM batches b WHERE b.id = $2 AND ${TEACHES}`, [user.id, batchId]));
+}
+
+/** Admins reach every subject; a trainer only their own. */
+export async function staffCanSeeSubject(user: CurrentUser, subjectId: number): Promise<boolean> {
+  if (user.role === 'admin') return true;
+  if (user.role !== 'trainer' || !Number.isInteger(subjectId)) return false;
+  return Boolean(await queryOne(`SELECT 1 FROM subjects s WHERE s.id = $2 AND ${teachesSubject()}`, [user.id, subjectId]));
+}
+
+/** The subjects of a batch this person may see, in order. `all` = that is every subject of the batch. */
+export async function staffSubjects(user: CurrentUser, batchId: number) {
+  const rows = await query<{ id: string; title: string; mine: boolean }>(
+    `SELECT s.id, s.title, ($2::boolean OR ${teachesSubject()}) AS mine FROM subjects s WHERE s.batch_id = $3 AND NOT s.archived ORDER BY s.sort, s.id`,
+    [user.id, user.role === 'admin', batchId]
+  );
+  const list = rows.filter((r) => r.mine).map(({ id, title }) => ({ id, title }));
+  return { list, ids: list.map((s) => Number(s.id)), all: list.length === rows.length };
 }

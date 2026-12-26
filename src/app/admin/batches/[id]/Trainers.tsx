@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { setBatchTrainers } from '@/app/actions/courses';
 
 /** Pick who teaches this batch (shown on the public course cards). */
-export function Trainers({ batchId, all, chosen }: { batchId: number; all: { id: number; name: string }[]; chosen: number[] }) {
+export function Trainers({ batchId, all, chosen }: { batchId: number; all: { id: number; name: string; subjects: string }[]; chosen: number[] }) {
   const router = useRouter();
   const [picked, setPicked] = useState(chosen);
   const [pending, start] = useTransition();
@@ -22,7 +22,7 @@ export function Trainers({ batchId, all, chosen }: { batchId: number; all: { id:
             checked={picked.includes(t.id)}
             onChange={() => setPicked(picked.includes(t.id) ? picked.filter((x) => x !== t.id) : [...picked, t.id])}
           />
-          {t.name}
+          <span className="min-w-0">{t.name}{t.subjects && <span className="block text-left text-xs text-muted" dir="auto">{t.subjects}</span>}</span>
         </label>
       ))}
       {changed && (

@@ -36,7 +36,7 @@ export function ClassRow({ c }: { c: OverviewClass }) {
             </>
           }
         >
-          <Facts items={[['Time', c.when], ['Length', `${c.minutes} min`], ['Enrolled', c.enrolled], ['Joined', c.joined]]} />
+          <Facts items={[['Time', c.when], ['Enrolled', c.enrolled], ['Joined', c.joined]]} />
           <p className="text-sm text-muted">
             {live ? 'The class is on. Whoever started it first stays the host.' : c.status === 'ended' ? 'The class is over. Its recording shows in the batch when it is added.' : 'Whoever starts the class first is its host. Students join from their dashboard as soon as it starts.'}
           </p>

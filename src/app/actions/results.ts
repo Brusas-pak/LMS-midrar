@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { requireUser } from '@/lib/auth';
-import { staffCanSeeBatch } from '@/lib/access';
+import { staffCanSeeBatch, staffSubjects } from '@/lib/access';
 import { audit, query } from '@/lib/db';
 import { batchResult, ordinal, type BatchResult, type ResultRow } from '@/lib/results';
 import { siteUrl } from '@/lib/siteUrl';
@@ -12,10 +12,10 @@ import { emailButton, emailPage, emailSmall, greeting } from '@/lib/emailLayout'
 import { hit, waitText } from '@/lib/rateLimit';
 import type { ActionResult } from './courses';
 
-/** Admins, or the trainer of this batch: they prepare and release its result. */
+/** Admins, or a trainer who teaches every subject of this batch: they prepare and release its result (it holds all subjects' marks). */
 async function resultStaff(batchId: number) {
   const user = await requireUser('admin', 'trainer');
-  if (!Number.isInteger(batchId) || !(await staffCanSeeBatch(user, batchId))) return null;
+  if (!Number.isInteger(batchId) || !(await staffCanSeeBatch(user, batchId)) || !(await staffSubjects(user, batchId)).all) return null;
   return user;
 }
 
@@ -27,7 +27,7 @@ const refresh = (batchId: number) => {
 
 export async function setPassPercent(batchId: number, percent: number): Promise<ActionResult> {
   const admin = await resultStaff(batchId);
-  if (!admin) return { ok: false, error: 'Not your batch.' };
+  if (!admin) return { ok: false, error: 'Only the office can do this for this batch.' };
   const p = Math.round(Number(percent));
   if (!(p >= 1 && p <= 100)) return { ok: false, error: 'Pass mark must be between 1 and 100%.' };
   await query(
@@ -43,7 +43,7 @@ export async function setPassPercent(batchId: number, percent: number): Promise<
 /** Released: students can see and print their result card. Can be taken back. */
 export async function setPublished(batchId: number, published: boolean): Promise<ActionResult> {
   const admin = await resultStaff(batchId);
-  if (!admin) return { ok: false, error: 'Not your batch.' };
+  if (!admin) return { ok: false, error: 'Only the office can do this for this batch.' };
   await query(
     `INSERT INTO batch_results (batch_id, published, published_at, published_by) VALUES ($1, $2, CASE WHEN $2 THEN now() END, $3)
      ON CONFLICT (batch_id) DO UPDATE SET published = $2, published_at = CASE WHEN $2 THEN now() ELSE batch_results.published_at END,
@@ -101,7 +101,7 @@ function emailText(r: BatchResult, row: ResultRow, link: string) {
 /** Emails every student (or the chosen ones) their marks. Only after the result is released. */
 export async function emailResults(batchId: number, userIds?: number[]): Promise<ActionResult & { sent?: number; failed?: number }> {
   const admin = await resultStaff(batchId);
-  if (!admin) return { ok: false, error: 'Not your batch.' };
+  if (!admin) return { ok: false, error: 'Only the office can do this for this batch.' };
   if (!mailConfigured()) return { ok: false, error: 'Email is not set up on this site yet (SMTP_USER and SMTP_PASS).' };
   const v = await hit('resultEmail', admin.id);
   if (!v.ok) return { ok: false, error: waitText(v.retryAfter) };

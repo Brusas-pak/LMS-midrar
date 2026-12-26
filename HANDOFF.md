@@ -382,6 +382,14 @@ Then run `npm install`.
     - Next keeps left pages in memory, so a bar can be shown again: it forgets its last tap when its page is left (it once lit the wrong tab).
     - On a tab's own page a sideways swipe goes to the tab beside it. It leaves alone: the screen's edges (the phone's Back), anything that scrolls sideways, text boxes, videos, dialogs, the class window, and a page with text typed in a large box. Add `data-no-swipe` where a new control needs sideways touches.
 
+94. **Teachers per subject** (26 Dec 2026).
+    - New table `subject_trainers (subject_id, user_id, active)`. The office opens a subject in a batch and presses "Choose teacher" (`SubjectTeachers.tsx`, action `setSubjectTrainers`); the teacher joins the batch's list too.
+    - The one rule is `teachesSubject()` / `teachesBatch()` in `src/lib/access.ts` (with `staffCanSeeSubject`, `staffSubjects`). Any new staff page or action must use them. A teacher sees only their own subjects: batch page, classes, files, exams, marking, results, reports, flashcards, Find by ID, home numbers and next class.
+    - A subject nobody was chosen for stays open to all the batch's teachers (as before), and the office sees a yellow line there. If the chosen teacher's login is off, nobody but the office opens it.
+    - Results: a teacher who does not teach every subject of the batch sees only their own subject's marks; releasing, pass mark, emails and result cards are then for the office.
+    - The class screen names only that subject's teachers. With nobody chosen it names a teacher only when there is one teacher or one subject.
+    - A class's length (120 min is only a margin for the Zoom link) is no longer shown; the office still sets it in the edit form.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

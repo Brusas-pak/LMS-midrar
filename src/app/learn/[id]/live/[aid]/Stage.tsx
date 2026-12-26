@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, LoaderCircle, Mic, Volume2, Wifi } from 'lucide-react';
 
-export type StageInfo = { title: string; course: string; batch: string; teachers: string; when: string; startAt: string; minutes: number; state: 'live' | 'waiting' | 'upcoming' | 'ended' };
+export type StageInfo = { title: string; course: string; batch: string; teachers: string; when: string; startAt: string; state: 'live' | 'waiting' | 'upcoming' | 'ended' };
 
 /** Days, hours, minutes and seconds to the class, large. At zero the page asks the server again. */
 function Countdown({ at }: { at: string }) {
@@ -138,7 +138,7 @@ export function Stage({ info, children, checks = true }: { info: StageInfo; chil
           </span>
           <h1 className="mt-3 max-w-full text-2xl font-bold tracking-tight sm:text-3xl" dir="auto">{info.title}</h1>
           <p className="mt-1.5 text-sm text-white/70">{info.course} · {info.batch}</p>
-          <p className="text-sm text-white/70">{info.when} · {info.minutes} min{info.teachers && ` · with ${info.teachers}`}</p>
+          <p className="text-sm text-white/70">{info.when}{info.teachers && ` · with ${info.teachers}`}</p>
           {(info.state === 'waiting' || info.state === 'upcoming') && <div className="mt-6"><Countdown at={info.startAt} /></div>}
           <div className="mt-6 flex flex-col items-center gap-3">{children}</div>
         </div>

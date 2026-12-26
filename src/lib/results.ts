@@ -10,7 +10,8 @@ import { DEFAULT_PASS, gradeOf, round1, type BatchResult, type ResultRow, type R
 
 export * from './resultShared';
 
-export async function batchResult(batchId: number): Promise<BatchResult | null> {
+/** `only`: just these subjects count (a teacher's own); null = the whole batch. */
+export async function batchResult(batchId: number, only: number[] | null = null): Promise<BatchResult | null> {
   const b = await queryOne<{ title: string; course: string; qualification: string; pass_percent: number | null; published: boolean | null; published_at: string | null }>(
     `SELECT b.title, c.title AS course, q.title AS qualification, r.pass_percent, r.published, r.published_at::text AS published_at
        FROM batches b JOIN courses c ON c.id = b.course_id JOIN qualifications q ON q.id = c.qualification_id
@@ -29,9 +30,9 @@ export async function batchResult(batchId: number): Promise<BatchResult | null> 
        JOIN exams e ON e.activity_id = a.id
        JOIN sections sec ON sec.id = a.section_id AND NOT sec.archived
        JOIN subjects s ON s.id = sec.subject_id AND NOT s.archived
-      WHERE s.batch_id = $1 AND a.kind = 'exam' AND NOT a.archived
+      WHERE s.batch_id = $1 AND a.kind = 'exam' AND NOT a.archived AND ($2::bigint[] IS NULL OR s.id = ANY($2::bigint[]))
       ORDER BY s.sort, s.id`,
-    [batchId]
+    [batchId, only]
   );
   const subjectMap = new Map<number, ResultSubject>();
   const examSubject = new Map<number, { subjectId: number; marks: number }>();

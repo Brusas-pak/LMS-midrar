@@ -8,7 +8,7 @@ import { audit, query, queryOne } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { openableActivity } from '@/lib/access';
 import { attemptsOf, closeExpired, examWindow, getExam, gradeAttempt, isWritten, markAttempt, questionsOf, WRITTEN_MAX, type Attempt } from '@/lib/exam';
-import { staffCanSeeBatch } from '@/lib/access';
+import { staffCanSeeSubject } from '@/lib/access';
 import type { ActionResult } from './courses';
 import { hit, waitText } from '@/lib/rateLimit';
 import { cleanStyle, type QuestionStyle } from '@/components/RichText';
@@ -431,13 +431,16 @@ export async function translateMissing(examId: number): Promise<ActionResult & {
   return { ok: true, count: done };
 }
 
-/** Staff give marks to the written answers of one attempt. Trainers only for batches they teach. */
+/** Staff give marks to the written answers of one attempt. Trainers only for subjects they teach. */
 export async function markWrittenAnswers(attemptId: number, marks: Record<string, number>): Promise<ActionResult> {
   const staff = await requireUser('admin', 'trainer');
   if (!Number.isInteger(attemptId) || attemptId <= 0) return { ok: false, error: 'Attempt not found.' };
-  const a = await queryOne<{ activity_id: string }>('SELECT activity_id FROM exam_attempts WHERE id = $1', [attemptId]);
+  const a = await queryOne<{ activity_id: string; subject_id: string }>(
+    'SELECT t.activity_id, x.subject_id FROM exam_attempts t JOIN activities a ON a.id = t.activity_id JOIN sections x ON x.id = a.section_id WHERE t.id = $1',
+    [attemptId]
+  );
   const batch = a ? await batchOfActivity(Number(a.activity_id)) : null;
-  if (!batch || !(await staffCanSeeBatch(staff, batch))) return { ok: false, error: 'Attempt not found.' };
+  if (!a || !batch || !(await staffCanSeeSubject(staff, Number(a.subject_id)))) return { ok: false, error: 'Attempt not found.' };
   const r = await markAttempt(staff.id, attemptId, marks);
   if (!r.ok) return { ok: false, error: r.error };
   await audit(staff.id, 'mark', 'exam_attempt', attemptId, { exam: r.activityId, marks });

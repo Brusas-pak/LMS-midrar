@@ -71,7 +71,7 @@ function Classes({ list, now }: { list: Today[]; now: number }) {
                 <li key={c.id} className={`flex min-h-12 flex-wrap items-center gap-1.5 border-l-[3px] sm:flex-nowrap pl-3 sm:gap-2 ${on ? 'border-brand' : 'border-line'}`}>
                   <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
                     <p className="text-sm font-semibold"><bdi>{c.subject}</bdi></p>
-                    <p className="text-xs text-muted">{c.course} · {c.batch} · {c.duration_min} min</p>
+                    <p className="text-xs text-muted">{c.course} · {c.batch}</p>
                   </div>
                   <Suspense fallback={null}><State c={c} /></Suspense>
                   {c.movable && <ChangeTimeButton id={Number(c.id)} name={c.subject} />}

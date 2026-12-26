@@ -1,8 +1,11 @@
 import 'server-only';
 import { query, queryOne } from '@/lib/db';
+import { teachesBatch, teachesSubject } from '@/lib/access';
 
-/** Numbers for the staff overview. `trainer` = only the batches that person teaches (null: the whole institute). */
-const MINE = (b: string) => `($1::bigint IS NULL OR EXISTS (SELECT 1 FROM batch_trainers bt WHERE bt.batch_id = ${b} AND bt.user_id = $1 AND bt.active))`;
+/** Numbers for the staff overview. `trainer` = only what that person teaches (null: the whole institute). */
+const MINE = (b: string) => `($1::bigint IS NULL OR ${teachesBatch('$1', b)})`;
+/** For items (queries with TREE): only those in the trainer's own subjects. */
+const MY_SUBJECT = `($1::bigint IS NULL OR ${teachesSubject()})`;
 const TREE = `JOIN sections x ON x.id = a.section_id JOIN subjects s ON s.id = x.subject_id JOIN batches b ON b.id = s.batch_id`;
 
 export async function overviewNumbers(trainer: number | null) {
@@ -14,11 +17,11 @@ export async function overviewNumbers(trainer: number | null) {
          CASE WHEN $1::bigint IS NULL THEN (SELECT count(*) FROM users WHERE role = 'student' AND active AND created_at >= date_trunc('month', now() AT TIME ZONE 'Asia/Karachi') AT TIME ZONE 'Asia/Karachi')
               ELSE (SELECT count(DISTINCT e.user_id) FROM enrollments e WHERE e.status = 'allowed' AND ${MINE('e.batch_id')} AND e.created_at >= date_trunc('month', now() AT TIME ZONE 'Asia/Karachi') AT TIME ZONE 'Asia/Karachi') END AS new_students,
          (SELECT count(*) FROM batches b WHERE NOT b.archived AND ($1::bigint IS NOT NULL OR b.status = 'published') AND ${MINE('b.id')}) AS batches,
-         (SELECT count(*) FROM activities a ${TREE} WHERE NOT a.archived AND NOT b.archived AND a.kind = 'live' AND ${MINE('b.id')}) AS live,
-         (SELECT count(*) FROM activities a ${TREE} WHERE NOT a.archived AND NOT b.archived AND a.kind IN ('video', 'audio') AND ${MINE('b.id')}) AS recordings,
-         (SELECT count(*) FROM activities a ${TREE} WHERE NOT a.archived AND NOT b.archived AND a.kind IN ('pdf', 'image', 'document') AND ${MINE('b.id')}) AS files,
-         (SELECT count(*) FROM watch_progress w JOIN activities a ON a.id = w.activity_id ${TREE} WHERE w.completed AND ${MINE('b.id')}) AS watched,
-         (SELECT count(*) FROM watch_progress w JOIN activities a ON a.id = w.activity_id ${TREE} WHERE w.completed AND w.updated_at > now() - interval '30 days' AND ${MINE('b.id')}) AS watched_month,
+         (SELECT count(*) FROM activities a ${TREE} WHERE NOT a.archived AND NOT b.archived AND a.kind = 'live' AND ${MY_SUBJECT}) AS live,
+         (SELECT count(*) FROM activities a ${TREE} WHERE NOT a.archived AND NOT b.archived AND a.kind IN ('video', 'audio') AND ${MY_SUBJECT}) AS recordings,
+         (SELECT count(*) FROM activities a ${TREE} WHERE NOT a.archived AND NOT b.archived AND a.kind IN ('pdf', 'image', 'document') AND ${MY_SUBJECT}) AS files,
+         (SELECT count(*) FROM watch_progress w JOIN activities a ON a.id = w.activity_id ${TREE} WHERE w.completed AND ${MY_SUBJECT}) AS watched,
+         (SELECT count(*) FROM watch_progress w JOIN activities a ON a.id = w.activity_id ${TREE} WHERE w.completed AND w.updated_at > now() - interval '30 days' AND ${MY_SUBJECT}) AS watched_month,
          (SELECT count(*) FROM certificates c WHERE NOT c.revoked AND ($1::bigint IS NULL OR ${MINE('c.batch_id')})) AS certs,
          (SELECT count(*) FROM certificates c WHERE NOT c.revoked AND c.issued_on > CURRENT_DATE - 30 AND ($1::bigint IS NULL OR ${MINE('c.batch_id')})) AS certs_month`,
       [trainer]
@@ -27,9 +30,9 @@ export async function overviewNumbers(trainer: number | null) {
       `SELECT CASE WHEN $1::bigint IS NULL THEN (SELECT count(*) FROM users u WHERE u.role = 'student' AND u.active AND u.created_at < w.t)
                    ELSE (SELECT count(DISTINCT e.user_id) FROM enrollments e WHERE e.status = 'allowed' AND ${MINE('e.batch_id')} AND e.created_at < w.t) END AS students,
               (SELECT count(DISTINCT (la.user_id, la.activity_id)) FROM live_attendance la JOIN users u ON u.id = la.user_id AND u.role = 'student' JOIN activities a ON a.id = la.activity_id ${TREE}
-                WHERE la.joined_at >= w.t - interval '7 days' AND la.joined_at < w.t AND ${MINE('b.id')}) AS joined,
+                WHERE la.joined_at >= w.t - interval '7 days' AND la.joined_at < w.t AND ${MY_SUBJECT}) AS joined,
               (SELECT count(*) FROM watch_progress p JOIN activities a ON a.id = p.activity_id ${TREE}
-                WHERE p.completed AND p.updated_at >= w.t - interval '7 days' AND p.updated_at < w.t AND ${MINE('b.id')}) AS watched,
+                WHERE p.completed AND p.updated_at >= w.t - interval '7 days' AND p.updated_at < w.t AND ${MY_SUBJECT}) AS watched,
               (SELECT count(*) FROM certificates c WHERE NOT c.revoked AND c.created_at < w.t AND ($1::bigint IS NULL OR ${MINE('c.batch_id')})) AS certs
          FROM (SELECT now() - n * interval '7 days' AS t FROM generate_series(6, 0, -1) n) w ORDER BY w.t`,
       [trainer]
@@ -52,7 +55,7 @@ export async function liveAttendance(trainer: number | null) {
        FROM live_classes l JOIN activities a ON a.id = l.activity_id AND NOT a.archived ${TREE}
        JOIN enrollments e ON e.batch_id = b.id AND e.status = 'allowed' AND e.created_at < l.start_at + l.duration_min * interval '1 minute'
        JOIN users u ON u.id = e.user_id AND u.role = 'student'
-      WHERE NOT b.archived AND l.start_at <= now() AND l.start_at > now() - interval '60 days' AND ${MINE('b.id')} GROUP BY 1`,
+      WHERE NOT b.archived AND l.start_at <= now() AND l.start_at > now() - interval '60 days' AND ${MY_SUBJECT} GROUP BY 1`,
     [trainer]
   );
   const pct = (recent: boolean) => {
@@ -70,7 +73,7 @@ export async function dailyActivity(trainer: number | null): Promise<Day[]> {
     query<{ day: string; n: string }>(
       `SELECT to_char(r.${at} AT TIME ZONE 'Asia/Karachi', 'YYYY-MM-DD') AS day, count(DISTINCT r.user_id) AS n
          FROM ${table} r JOIN users u ON u.id = r.user_id AND u.role = 'student' JOIN activities a ON a.id = r.activity_id ${TREE}
-        WHERE r.${at} >= ((now() AT TIME ZONE 'Asia/Karachi')::date - 24)::timestamp AT TIME ZONE 'Asia/Karachi' AND ${MINE('b.id')} GROUP BY 1`,
+        WHERE r.${at} >= ((now() AT TIME ZONE 'Asia/Karachi')::date - 24)::timestamp AT TIME ZONE 'Asia/Karachi' AND ${MY_SUBJECT} GROUP BY 1`,
       [trainer]
     );
   const [live, watched] = await Promise.all([perDay('live_attendance', 'joined_at'), perDay('watch_progress', 'updated_at')]);
