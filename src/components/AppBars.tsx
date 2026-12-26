@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { BellRing, BookOpen, CalendarClock, ChevronLeft, ClipboardCheck, House, Menu, UserPlus, UserRound, Users } from 'lucide-react';
 import { parentOf } from './AppBack';
-import { useWaiting } from './waiting';
+import { TabBar, type Tab } from './TabBar';
 
 /*
  * Phone app chrome: shown only when <html data-app> is set (inside our Android/iPhone app or an
@@ -13,7 +13,6 @@ import { useWaiting } from './waiting';
  */
 
 export type AppRole = 'student' | 'trainer' | 'admin';
-type Tab = { key: string; href: string; label: string; icon: typeof House; title?: string; badge?: true };
 
 const TABS: Record<AppRole, Tab[]> = { student: [
   { key: 'home', href: '/dashboard', label: 'Home', icon: House },
@@ -123,39 +122,6 @@ function TopBar({ role, active, path }: { role: AppRole; active: string; path: s
   );
 }
 
-function TabBar({ role, active }: { role: AppRole; active: string }) {
-  const waiting = useWaiting();
-  return (
-    <nav
-      aria-label="App"
-      className="app-only fixed inset-x-0 bottom-0 z-30 grid auto-cols-fr grid-flow-col border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] select-none"
-    >
-      {TABS[role].map(({ key, href, label, icon: Icon, badge }) => {
-        const on = key === active;
-        return (
-          <Link
-            key={key}
-            href={href}
-            aria-current={on ? 'page' : undefined}
-            className={`flex h-16 flex-col items-center justify-center gap-1 text-[11.5px] font-semibold transition-colors ${on ? 'text-ink' : 'text-muted'}`}
-          >
-            <span className={`relative grid h-7 w-[3.25rem] place-items-center rounded-full transition-colors ${on ? 'bg-brand text-night' : ''}`}>
-              <Icon size={20} strokeWidth={on ? 2.4 : 2} />
-              {badge && waiting > 0 && (
-                <span className="absolute -top-1 right-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#c02626] px-1 text-[10.5px] font-bold tabular-nums text-white">
-                  {waiting > 9 ? '9+' : waiting}
-                  <span className="sr-only"> waiting</span>
-                </span>
-              )}
-            </span>
-            {label}
-          </Link>
-        );
-      })}
-    </nav>
-  );
-}
-
 function Bars({ role }: { role: AppRole }) {
   const path = usePathname();
   const view = useSearchParams().get('view');
@@ -165,7 +131,7 @@ function Bars({ role }: { role: AppRole }) {
   return (
     <>
       <TopBar role={role} active={active} path={path} />
-      {!focus && <TabBar role={role} active={active} />}
+      {!focus && <TabBar tabs={TABS[role]} active={active} />}
     </>
   );
 }

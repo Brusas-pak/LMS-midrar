@@ -377,6 +377,10 @@ Then run `npm install`.
 
 92. **Demo video in place of the course poster (2026-12-26).** `courses/[id]/DemoVideo.tsx`: a video with Demo turned on plays (without sound until tapped) where the poster was, with its title from the LMS; several demos get a button each. Same access rule as before (`lib/demo.ts`): turning Demo off, hiding the item or unpublishing the batch brings the poster back and closes the file.
 
+93. **App bottom tabs: gliding pill, scroll bubble, swipe (2026-12-26).** `components/TabBar.tsx`, styles under "Phone app: the bottom tabs" in `globals.css`.
+    - The pill glides to the tapped tab at once. Scrolling down closes the bar to one bubble in the middle (with a red dot when something waits); scrolling up, the top of the page or a tap on it opens it.
+    - On a tab's own page a sideways swipe goes to the tab beside it. It leaves alone: the screen's edges (the phone's Back), anything that scrolls sideways, text boxes, videos, dialogs, the class window, and a page with text typed in a large box. Add `data-no-swipe` where a new control needs sideways touches.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.
