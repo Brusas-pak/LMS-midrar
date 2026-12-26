@@ -13,6 +13,7 @@ import { AccountMenu } from './AccountMenu';
 import { BackButton } from './BackButton';
 import { AppBars } from './AppBars';
 import { AppPush } from './AppPush';
+import { BellCount } from './waiting';
 
 async function Account() {
   const user = await getCurrentUser();
@@ -77,8 +78,9 @@ export function StudentShell({ children, focus = false }: { children: ReactNode;
           )}
           <BackButton />
           <div className="ml-auto flex items-center gap-3">
-            <Link href="/dashboard?view=reminders" aria-label="Reminders" title="Reminders" className="grid h-10 w-10 place-items-center rounded-full bg-paper transition hover:text-brand-dark">
+            <Link href="/dashboard?view=reminders" aria-label="Reminders" title="Reminders" className="relative grid h-10 w-10 place-items-center rounded-full bg-paper transition hover:text-brand-dark">
               <BellRing size={18} />
+              <BellCount />
             </Link>
             <ThemeToggle />
             <Suspense fallback={<span className="h-10 w-16" />}>

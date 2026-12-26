@@ -9,7 +9,7 @@ import { requireUser } from '@/lib/auth';
 import { openableBatch, waitsForEarlier } from '@/lib/access';
 import { examsToTake, lorNotes, pkTime } from '@/lib/studentNotes';
 import { cardsToReview, deckSizes } from '@/lib/flashcards';
-import { forBatch, studentReminders, waitingCount } from '@/lib/reminders';
+import { forBatch, studentReminders, unreadMarks } from '@/lib/reminders';
 import { Reminders } from '@/components/Reminders';
 import { query, queryOne } from '@/lib/db';
 import { WaitingCount } from '@/components/waiting';
@@ -71,7 +71,7 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
   const lorHere = user.role === 'student' ? (await lorNotes(user.id)).notes.filter((n) => n.batchId === Number(id)) : [];
   const all = user.role === 'student' ? await studentReminders(user.id) : null;
   const mine = all && forBatch(all, Number(id));
-  const wait = mine ? waitingCount(mine) : 0;
+  const wait = mine ? unreadMarks(mine).length : 0;
   const current = subjects.find((s) => Number(s.id) === Number(sp.subject)) ?? subjects[0];
   const deckSize = current ? ((await deckSizes(id)).get(Number(current.id)) ?? 0) : 0;
   const toReview = deckSize ? ((await cardsToReview(user.id, [id])).find((d) => d.subjectId === Number(current!.id))?.count ?? 0) : 0;
@@ -132,7 +132,7 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
       <Link href="/dashboard" className="site-only mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> My courses
       </Link>
-      {all && <WaitingCount n={waitingCount(all)} />}
+      {all && <WaitingCount unread={unreadMarks(all)} />}
       <Notices batchIds={[Number(batch.id)]} />
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_310px]">

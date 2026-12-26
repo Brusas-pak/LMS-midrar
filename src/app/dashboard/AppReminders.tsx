@@ -8,6 +8,7 @@ import { ClassRow, NoteRow, NoticeRow } from './AppRows';
 
 /** Short filter names, each with the kinds of reminder behind it. */
 const FILTERS: { label: string; cats: Cat[] }[] = [
+  { label: 'For you', cats: ['exam', 'new', 'study', 'result', 'letter', 'access', 'fees', 'help'] },
   { label: 'Classes', cats: ['class'] },
   { label: 'Exams', cats: ['exam'] },
   { label: 'Lessons', cats: ['new', 'study'] },
@@ -40,7 +41,7 @@ export function AppReminders({ r, notices }: { r: StudentReminders; notices: Not
         <div className="ap-chips" role="group" aria-label="Show">
           <button type="button" aria-pressed={!cats} onClick={() => setOnly('')}>All {today + r.notes.length}</button>
           {filters.map((f) => (
-            <button key={f.label} type="button" aria-pressed={cats === f.cats} onClick={() => setOnly(only === f.label ? '' : f.label)}>{f.label}</button>
+            <button key={f.label} type="button" aria-pressed={cats === f.cats} onClick={() => setOnly(only === f.label ? '' : f.label)}>{f.label}{f.label === 'For you' && ` ${r.notes.length}`}</button>
           ))}
         </div>
       )}

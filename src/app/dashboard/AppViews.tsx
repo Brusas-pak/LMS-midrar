@@ -5,6 +5,7 @@ import type { MyBatch } from '@/lib/access';
 import type { latestPosts } from '@/lib/blog';
 import type { Ev, StudentReminders } from '@/lib/reminders';
 import { waitingCount } from '@/lib/reminders';
+import { BellCount } from '@/components/waiting';
 import { query } from '@/lib/db';
 import { formatClassTime } from '@/lib/live';
 import { BatchCover } from '@/components/BatchCover';
@@ -98,9 +99,9 @@ export async function AppHome({ user, r, notices, current, progress }: { user: C
           <span lang="ar" dir="rtl" className="ap-ink block w-fit font-[family-name:var(--font-urdu)] text-xl leading-snug">السلام عليكم</span>
           <span className="block truncate" dir="auto">{user.name.trim().split(/\s+/)[0] || user.name}</span>
         </h1>
-        <Link href="/dashboard?view=reminders" aria-label={waiting ? `Reminders, ${waiting} waiting` : 'Reminders'} className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line bg-surface">
+        <Link href="/dashboard?view=reminders" aria-label="Reminders" className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line bg-surface">
           <BellRing size={19} />
-          {waiting > 0 && <span className="absolute right-2.5 top-2.5 h-2.5 w-2.5 rounded-full border-2 border-surface bg-brand" />}
+          <BellCount />
         </Link>
       </header>
 

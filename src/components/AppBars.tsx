@@ -78,6 +78,8 @@ const TITLES: [RegExp, string][] = [
   [/^\/admin\/zoom/, 'Zoom accounts'],
   [/^\/admin\/find/, 'Find by ID'],
   [/^\/admin\/profile\/password/, 'Password'],
+  [/^\/admin\/profile\/two-step/, 'Two-step sign-in'],
+  [/^\/admin\/help/, 'Help'],
   [/^\/admin\/profile/, 'My profile'],
 ];
 

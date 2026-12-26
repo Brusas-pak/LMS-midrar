@@ -498,3 +498,6 @@ html[data-class='full'] body { overflow: hidden; }
 [data-mode='full'] .class-ask { font-size: 1rem; } [data-mode='full'] .class-ask p { font-size: 0.875rem; }
 @media (prefers-reduced-motion: reduce) { .class-dock, .stage * { animation: none !important; } }
 @media print { .class-dock { display: none !important; } }
+
+/* A reminder the student has not seen yet. */
+.new-dot { display: inline-block; width: 8px; height: 8px; margin-inline-start: 7px; border-radius: 999px; background: var(--color-brand); vertical-align: 1px; }

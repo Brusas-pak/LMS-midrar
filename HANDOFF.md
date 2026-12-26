@@ -357,6 +357,11 @@ Then run `npm install`.
     - "Do not ask on this device for 30 days" ends when the password changes, on reset, or from the profile.
     - Lost phone: backup code, else the super admin resets it on the user's page (own password needed). The super admin who loses both needs the database: set `on_at`, `secret` to NULL in `two_step` for their row, so keep the backup codes safe.
 
+88. **Bell number clears once read; three missing phone notifications; staff Help (2026-12-26).**
+    - The bell and the app's Reminders tab show only reminders not seen yet. Opening the Reminders page marks what is on it as seen (`reminders_read`, a 16-character hash per reminder, so it holds on every device). A reminder whose words change counts as new again; flashcards count once a day. Code: `lib/reminders.ts` (`unreadMarks`), `components/waiting.tsx`, `actions/reminders.ts`. The reminder itself stays in the list until it is done. `ver` on a note makes a second answer or another lesson count as new. "For you" is a filter button beside All (app and website).
+    - `pushReminders.ts` now also sends new lessons, unpaid or late fees and office answers (8 am to 10 pm), so every "For you" line reaches the phone. A new kind of reminder must be added in both files.
+    - `/admin/help` (side menu, app More and Profile) and the page after the password explain two-step sign-in step by step: `components/TwoStepGuide.tsx`.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

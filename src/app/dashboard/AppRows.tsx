@@ -42,12 +42,12 @@ export function ClassRow({ c }: { c: Ev }) {
   );
 }
 
-export function NoteRow({ n }: { n: Note }) {
+export function NoteRow({ n }: { n: Note & { unread?: boolean } }) {
   const look = NOTE[n.cat as Exclude<Cat, 'class'>] ?? NOTE.new;
   return (
     <Link href={n.href} className="ap-row">
       <span className={`ap-ic ${look.tone}`}><look.icon size={20} /></span>
-      <span className="ap-text"><b className="!whitespace-normal">{n.title}</b><small dir="auto">{n.text}</small></span>
+      <span className="ap-text"><b className="!whitespace-normal">{n.title}{n.unread && <i className="new-dot" role="img" aria-label="New" />}</b><small dir="auto">{n.text}</small></span>
       <ChevronRight size={18} />
     </Link>
   );

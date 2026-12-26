@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Award, BellRing, CalendarClock, ChevronRight, ClipboardCheck, FileSignature, Layers, LifeBuoy, PlayCircle, ReceiptText, Sparkles, Video } from 'lucide-react';
 import type { Cat, Ev, StudentReminders } from '@/lib/reminders';
 import { StartsIn } from './StartsIn';
+import { useWaiting, wasSeen } from './waiting';
 
 const CATS: { key: Cat; label: string; icon: typeof Video; tone: string }[] = [
   { key: 'class', label: 'Live classes', icon: Video, tone: 'bg-red-50 text-red-600' },
@@ -45,22 +46,28 @@ function ClassLine({ c }: { c: Ev }) {
  * buttons); without it, the panel beside the courses or inside a course.
  */
 export function Reminders({ r, wide = false, here = false }: { r: StudentReminders; wide?: boolean; here?: boolean }) {
-  const [only, setOnly] = useState<Cat | ''>('');
+  const [only, setOnly] = useState<Cat | 'you' | ''>('');
   const classes = [...r.live, ...r.upcoming, ...r.past];
   const count = (k: Cat) => (k === 'class' ? r.live.length + r.upcoming.length : r.notes.filter((n) => n.cat === k).length);
   const groups = CATS.filter((c) => (c.key === 'class' ? classes.length > 0 : count(c.key) > 0));
-  const shown = groups.filter((g) => !only || g.key === only);
-  const total = r.live.length + r.notes.length;
+  const shown = groups.filter((g) => !only || g.key === only || (only === 'you' && g.key !== 'class'));
+  useWaiting(); // draws again when the Reminders page has marked them as read
+  const total = [...r.live, ...r.notes].filter((x) => x.unread && !wasSeen(x.mark)).length;
   return (
     <section className="card overflow-hidden" aria-label="Reminders">
       <div className="flex items-center gap-2 border-b border-line px-4 py-3.5">
         <BellRing size={17} className="text-brand" />
         <h2 className="text-sm font-bold tracking-tight">{here ? 'Reminders for this course' : 'Reminders'}</h2>
-        {total > 0 && <span className="ml-auto grid h-6 min-w-6 place-items-center rounded-full bg-brand px-1.5 text-xs font-bold tabular-nums text-night">{total}</span>}
+        {total > 0 && <span className="ml-auto grid h-6 min-w-6 place-items-center rounded-full bg-brand px-1.5 text-xs font-bold tabular-nums text-night">{total}<span className="sr-only"> new</span></span>}
       </div>
       {wide && groups.length > 1 && (
         <div className="flex gap-2 overflow-x-auto border-b border-line px-4 py-3 [scrollbar-width:none]" role="group" aria-label="Show">
           <button type="button" className="chip shrink-0" aria-pressed={!only} onClick={() => setOnly('')}>All</button>
+          {r.notes.length > 0 && (
+            <button type="button" className="chip shrink-0" aria-pressed={only === 'you'} onClick={() => setOnly(only === 'you' ? '' : 'you')}>
+              For you <b className="tabular-nums">{r.notes.length}</b>
+            </button>
+          )}
           {groups.map((g) => (
             <button key={g.key} type="button" className="chip shrink-0" aria-pressed={only === g.key} onClick={() => setOnly(only === g.key ? '' : g.key)}>
               {g.label} {count(g.key) > 0 && <b className="tabular-nums">{count(g.key)}</b>}
@@ -89,7 +96,7 @@ export function Reminders({ r, wide = false, here = false }: { r: StudentReminde
                     <li key={n.key}>
                       <Link href={n.href} className="tap flex items-center gap-2 rounded-xl px-3 py-2.5 hover:bg-paper">
                         <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-semibold leading-snug">{n.title}</span>
+                          <span className="block text-sm font-semibold leading-snug">{n.title}{n.unread && <i className="new-dot" role="img" aria-label="New" />}</span>
                           <span className="block text-left text-xs text-muted" dir="auto">{n.text}</span>
                           <span className="mt-0.5 block text-xs font-semibold text-brand-dark">{n.cta}</span>
                         </span>

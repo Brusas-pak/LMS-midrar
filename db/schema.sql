@@ -1153,6 +1153,15 @@ CREATE TABLE IF NOT EXISTS push_sent (
 );
 CREATE OR REPLACE TRIGGER push_sent_no_delete BEFORE DELETE ON push_sent FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 
+-- Reminders a student has seen. A mark is a short hash of what the reminder says, so a changed one counts as new.
+CREATE TABLE IF NOT EXISTS reminders_read (
+  user_id bigint      NOT NULL REFERENCES users(id),
+  mark    text        NOT NULL CHECK (length(mark) = 16),
+  read_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, mark)
+);
+CREATE OR REPLACE TRIGGER reminders_read_no_delete BEFORE DELETE ON reminders_read FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+
 -- Notes, pictures and links a student opened (first and last time, how often), for the activity report.
 CREATE TABLE IF NOT EXISTS file_views (
   user_id     bigint      NOT NULL REFERENCES users(id),

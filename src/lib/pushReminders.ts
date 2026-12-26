@@ -2,6 +2,7 @@ import 'server-only';
 import { query } from '@/lib/db';
 import { myBatches, OPEN_ROW } from '@/lib/access';
 import { cardsToReview } from '@/lib/flashcards';
+import { listInvoices, money } from '@/lib/invoices';
 import { classStatus, formatClassTime } from '@/lib/live';
 import { KIND_LABEL, type NoticeKind } from '@/lib/noticeText';
 import { anyPush, notify, notifyOnce, type PushMessage } from '@/lib/push';
@@ -129,6 +130,34 @@ async function dueFor(userId: number, hour: number, date: string): Promise<Due[]
     }
   }
   if (!day) return due;
+  // New lessons not opened yet: one line per subject, again only when something newer is added.
+  const fresh = open.length
+    ? await query<{ batch_id: string; subject_id: string; subject: string; video: boolean; n: string; title: string; last: string }>(
+        `SELECT s.batch_id, s.id AS subject_id, s.title AS subject, (a.kind IN ('video', 'audio')) AS video, count(*) AS n, max(a.title) AS title, max(a.id) AS last
+           FROM activities a JOIN sections x ON x.id = a.section_id AND NOT x.archived JOIN subjects s ON s.id = x.subject_id AND NOT s.archived
+          WHERE s.batch_id = ANY($1::bigint[]) AND a.visible AND NOT a.archived AND a.kind NOT IN ('live', 'exam')
+            AND a.created_at > now() - interval '3 days' AND a.created_at < now() - interval '5 minutes'
+            AND NOT EXISTS (SELECT 1 FROM watch_progress w WHERE w.activity_id = a.id AND w.user_id = $2 AND (w.completed OR w.seconds_watched > 60))
+            AND NOT EXISTS (SELECT 1 FROM file_views f WHERE f.activity_id = a.id AND f.user_id = $2)
+          GROUP BY s.batch_id, s.id, s.title, 4 ORDER BY max(a.created_at) DESC LIMIT 6`,
+        [open, userId]
+      )
+    : [];
+  for (const f of fresh) {
+    const n = Number(f.n), what = f.video ? 'recording' : 'file';
+    due.push({ key: `new-${f.subject_id}-${f.video ? 'v' : 'f'}-${f.last}`, title: `${n} new ${what}${n === 1 ? '' : 's'}`, body: n === 1 ? `${f.title} · ${f.subject}` : f.subject, url: `/learn/${f.batch_id}?subject=${f.subject_id}&tab=${f.video ? 'recordings' : 'files'}`, tag: `new-${f.subject_id}-${f.video ? 'v' : 'f'}` });
+  }
+  // Fees: once when the invoice is there, once more when it is late.
+  for (const i of (await listInvoices({ userId })).filter((x) => x.status !== 'paid' && x.status !== 'cancelled' && x.amount > x.paid).slice(0, 3)) {
+    const late = i.due !== null && i.due < date;
+    due.push({ key: `fee-${i.id}-${late ? 'late' : 'due'}`, title: late ? 'Payment is late' : 'Payment due', body: `${i.title} · ${money(i.amount - i.paid, i.currency)}`, url: `/dashboard/invoices/${i.id}` });
+  }
+  const answers = await query<{ id: string; subject: string; at: string }>(
+    `SELECT id, subject, floor(extract(epoch FROM last_at))::bigint AS at FROM tickets
+      WHERE user_id = $1 AND status = 'open' AND last_by IS NOT NULL AND last_by <> $1 AND last_at > now() - interval '7 days' ORDER BY last_at DESC LIMIT 3`,
+    [userId]
+  );
+  for (const t of answers) due.push({ key: `ticket-${t.id}-${t.at}`, title: 'The office answered you', body: t.subject, url: `/dashboard/support/${t.id}` });
   for (const e of await examsToTake(userId, open)) {
     if (!e.open) due.push({ key: `examsoon-${e.id}`, title: `Exam opens ${pkTime(e.opensAt)}`, body: `${e.title} · ${e.subject}`, url: `/learn/${e.batchId}/exam/${e.id}` });
   }
@@ -181,7 +210,7 @@ async function sendDashboardReminders() {
             const send = due.filter((d) => fresh.has(d.key));
             // Many at once (a new phone): the first two, then one line for the rest, not a flood.
             const each = send.length > 3 ? send.slice(0, 2) : send;
-            for (const d of each) await notify([id], { ...d, tag: d.key });
+            for (const d of each) await notify([id], { ...d, tag: d.tag ?? d.key });
             const more = send.length - each.length;
             if (more > 0) await notify([id], { title: `${more} more reminders`, body: 'Open the app to see them all.', url: '/dashboard?view=reminders', tag: 'more' });
           } catch (e) {

@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { Award, ClipboardCheck, FileSignature, Globe, Inbox, LifeBuoy, LogOut, Moon, QrCode, ReceiptText, Settings, UserRound, Video } from 'lucide-react';
+import { Award, CircleHelp, ClipboardCheck, FileSignature, Globe, Inbox, LifeBuoy, LogOut, Moon, QrCode, ReceiptText, Settings, ShieldCheck, UserRound, Video } from 'lucide-react';
 import { logout } from '@/app/actions/auth';
 import { MenuRows } from '@/components/MenuRows';
 import { Skeleton } from '@/components/Skeleton';
@@ -42,7 +42,9 @@ async function Content({ searchParams }: PageProps<'/admin/more'>) {
         ]}
       />
       <h2 className="ap-h">You</h2>
-      <MenuRows items={[{ href: '/admin/profile', label: 'My profile', text: user.name, icon: UserRound, tone: plain }]}>
+      <MenuRows items={[{ href: '/admin/profile', label: 'My profile', text: user.name, icon: UserRound, tone: plain },
+        { href: '/admin/profile/two-step', label: 'Two-step sign-in', text: 'A code from your phone', icon: ShieldCheck, tone: plain },
+        { href: '/admin/help', label: 'Help', text: 'How two-step sign-in works', icon: CircleHelp, tone: plain }]}>
         <div className="ap-row"><span className={`ap-ic ${plain}`}><Moon size={20} /></span><span className="ap-text"><b>Dark mode</b></span><ThemeToggle /></div>
       </MenuRows>
       <form action={logout} className="mt-4">

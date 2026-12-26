@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { Award, BellRing, BookOpen, CalendarClock, ClipboardList, FileSignature, Globe, LayoutDashboard, LifeBuoy, Menu, QrCode, ReceiptText, Settings, UserRound, Users } from 'lucide-react';
+import { Award, BellRing, BookOpen, CalendarClock, CircleHelp, ClipboardList, FileSignature, Globe, LayoutDashboard, LifeBuoy, Menu, QrCode, ReceiptText, Settings, UserRound, Users } from 'lucide-react';
 
 type Item = { href: string; label: string; icon: typeof Award; exact?: boolean; also?: string[]; view?: string };
 export type NavRole = 'admin' | 'trainer' | 'student';
@@ -21,6 +21,7 @@ const ADMIN: Item[] = [
   { href: '/admin/support', label: 'Support Tickets', icon: LifeBuoy },
   { href: '/admin/website', label: 'Website', icon: Globe },
   { href: '/admin/settings', label: 'System settings', icon: Settings, also: ['/admin/zoom'] },
+  { href: '/admin/help', label: 'Help', icon: CircleHelp },
 ];
 // Trainers see only what they use: overview, their courses and results. The pages check the role too.
 const TRAINER: Item[] = [
@@ -28,6 +29,7 @@ const TRAINER: Item[] = [
   { ...ADMIN[1], label: 'My courses' },
   ADMIN[4],
   ADMIN[5],
+  ADMIN[ADMIN.length - 1],
 ];
 const STUDENT: Item[] = [
   { href: '/dashboard', label: 'My courses', icon: BookOpen, exact: true, also: ['/learn'] },

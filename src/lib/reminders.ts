@@ -1,5 +1,6 @@
 import 'server-only';
 import { cache } from 'react';
+import { createHash } from 'node:crypto';
 import { myBatches } from '@/lib/access';
 import { query } from '@/lib/db';
 import { cardsToReview } from '@/lib/flashcards';
@@ -10,9 +11,13 @@ import { examsToTake, lorNotes, markedExams, newResults, pkTime } from '@/lib/st
 
 /** What a reminder is about; the panel shows them in this order. */
 export type Cat = 'class' | 'exam' | 'new' | 'study' | 'result' | 'letter' | 'access' | 'fees' | 'help';
-export type Note = { key: string; cat: Cat; title: string; text: string; href: string; cta: string; batchId: number | null };
-export type Ev = { id: string; title: string; batch_id: string; batch: string; start_at: string; opens_at: string; duration_min: number; status: 'live' | 'waiting' | 'upcoming' | 'ended' };
-export type StudentReminders = { live: Ev[]; upcoming: Ev[]; past: Ev[]; notes: Note[] };
+export type Note = { key: string; cat: Cat; title: string; text: string; href: string; cta: string; batchId: number | null; /** Changes when something newer is behind the same words (a second answer, another recording). */ ver?: string };
+/** `unread`: not yet shown on the Reminders page. `mark` is what is remembered when it has been. */
+type Seen = { mark: string; unread: boolean };
+export type Ev = { id: string; title: string; batch_id: string; batch: string; start_at: string; opens_at: string; duration_min: number; status: 'live' | 'waiting' | 'upcoming' | 'ended' } & Partial<Seen>;
+export type StudentReminders = { live: Ev[]; upcoming: Ev[]; past: Ev[]; notes: (Note & Partial<Seen>)[] };
+
+const markOf = (...parts: string[]) => createHash('sha256').update(parts.join('|')).digest('hex').slice(0, 16);
 
 /** A day in Pakistan time as YYYY-MM-DD, `days` from today. */
 const pkDay = (days: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date(Date.now() + days * 86400000));
@@ -49,8 +54,8 @@ export const studentReminders = cache(async (userId: number): Promise<StudentRem
     cardsToReview(userId, openIds),
     // Added in the last 3 days and not opened yet, one line per subject and kind.
     openIds.length
-      ? query<{ batch_id: string; subject_id: string; subject: string; video: boolean; n: string; title: string }>(
-          `SELECT s.batch_id, s.id AS subject_id, s.title AS subject, (a.kind IN ('video', 'audio')) AS video, count(*) AS n, max(a.title) AS title
+      ? query<{ batch_id: string; subject_id: string; subject: string; video: boolean; n: string; title: string; last: string }>(
+          `SELECT s.batch_id, s.id AS subject_id, s.title AS subject, (a.kind IN ('video', 'audio')) AS video, count(*) AS n, max(a.title) AS title, max(a.id) AS last
              FROM activities a JOIN sections x ON x.id = a.section_id AND NOT x.archived JOIN subjects s ON s.id = x.subject_id AND NOT s.archived
             WHERE s.batch_id = ANY($1::bigint[]) AND a.visible AND NOT a.archived AND a.kind NOT IN ('live', 'exam') AND a.created_at > now() - interval '3 days'
               AND NOT EXISTS (SELECT 1 FROM watch_progress w WHERE w.activity_id = a.id AND w.user_id = $2 AND (w.completed OR w.seconds_watched > 60))
@@ -60,8 +65,8 @@ export const studentReminders = cache(async (userId: number): Promise<StudentRem
         )
       : [],
     listInvoices({ userId }),
-    query<{ id: string; subject: string }>(
-      `SELECT id, subject FROM tickets WHERE user_id = $1 AND status = 'open' AND last_by IS NOT NULL AND last_by <> $1 AND last_at > now() - interval '7 days' ORDER BY last_at DESC LIMIT 3`,
+    query<{ id: string; subject: string; at: string }>(
+      `SELECT id, subject, floor(extract(epoch FROM last_at))::bigint AS at FROM tickets WHERE user_id = $1 AND status = 'open' AND last_by IS NOT NULL AND last_by <> $1 AND last_at > now() - interval '7 days' ORDER BY last_at DESC LIMIT 3`,
       [userId]
     ),
     // Live classes in open courses, today only (Pakistan time).
@@ -90,7 +95,7 @@ export const studentReminders = cache(async (userId: number): Promise<StudentRem
     ...fresh.map((f): Note => {
       const n = Number(f.n), what = f.video ? 'recording' : 'file';
       return {
-        key: `n${f.subject_id}${f.video}`, cat: 'new', batchId: Number(f.batch_id), title: `${n} new ${what}${n === 1 ? '' : 's'}`, text: n === 1 ? `${f.title} · ${f.subject}` : f.subject,
+        key: `n${f.subject_id}${f.video}`, ver: String(f.last), cat: 'new', batchId: Number(f.batch_id), title: `${n} new ${what}${n === 1 ? '' : 's'}`, text: n === 1 ? `${f.title} · ${f.subject}` : f.subject,
         href: `/learn/${f.batch_id}?subject=${f.subject_id}&tab=${f.video ? 'recordings' : 'files'}`, cta: f.video ? 'Watch' : 'Open',
       };
     }),
@@ -107,7 +112,7 @@ export const studentReminders = cache(async (userId: number): Promise<StudentRem
     ...invoices.filter((i) => i.status !== 'paid' && i.status !== 'cancelled' && i.amount > i.paid).slice(0, 3).map((i): Note => ({
       key: `i${i.id}`, cat: 'fees', batchId: null, title: i.due !== null && i.due < today ? 'Payment is late' : 'Payment due', text: `${i.title} · ${money(i.amount - i.paid, i.currency)}`, href: `/dashboard/invoices/${i.id}`, cta: 'See the invoice',
     })),
-    ...tickets.map((t): Note => ({ key: `t${t.id}`, cat: 'help', batchId: null, title: 'The office answered you', text: t.subject, href: `/dashboard/support/${t.id}`, cta: 'Read the answer' })),
+    ...tickets.map((t): Note => ({ key: `t${t.id}`, ver: String(t.at), cat: 'help', batchId: null, title: 'The office answered you', text: t.subject, href: `/dashboard/support/${t.id}`, cta: 'Read the answer' })),
   ];
 
   const evs = await Promise.all(
@@ -116,16 +121,27 @@ export const studentReminders = cache(async (userId: number): Promise<StudentRem
       status: await classStatus(c.start_at, c.duration_min, c.zoom_meeting_id, c.zoom_account_id === null ? null : Number(c.zoom_account_id)),
     }))
   );
+  // Flashcards change their number all day long, so they count as new once a day; anything else when its words change.
+  const noteMark = (n: Note) => (n.cat === 'study' ? markOf(n.key, today) : n.ver ? markOf(n.key, n.ver) : markOf(n.key, n.title, n.text));
+  const evMark = (c: Ev) => markOf('class', c.id, c.status);
+  const marks = [...notes.map(noteMark), ...evs.map(evMark)];
+  const read = new Set(
+    marks.length ? (await query<{ mark: string }>('SELECT mark FROM reminders_read WHERE user_id = $1 AND mark = ANY($2::text[])', [userId, marks])).map((r) => r.mark) : []
+  );
+  for (const c of evs) Object.assign(c, { mark: evMark(c), unread: !read.has(evMark(c)) });
   return {
     live: evs.filter((c) => c.status === 'live' || c.status === 'waiting'),
     upcoming: evs.filter((c) => c.status === 'upcoming'),
     past: evs.filter((c) => c.status === 'ended').reverse().slice(0, 5),
-    notes,
+    notes: notes.map((n) => ({ ...n, mark: noteMark(n), unread: !read.has(noteMark(n)) })),
   };
 });
 
 /** How many things want the student's attention now (classes to join and notes). */
 export const waitingCount = (r: StudentReminders) => r.live.length + r.notes.length;
+
+/** The marks of those the student has not seen yet: the number on the bell. */
+export const unreadMarks = (r: StudentReminders) => [...r.live, ...r.notes].filter((x) => x.unread && x.mark).map((x) => x.mark!);
 
 /** Only what belongs to one course. */
 export const forBatch = (r: StudentReminders, batchId: number): StudentReminders => {

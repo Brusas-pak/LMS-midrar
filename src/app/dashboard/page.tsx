@@ -1,6 +1,6 @@
 import { Skeleton } from '@/components/Skeleton';
 import { NoticeList, todayNotices } from '@/components/Notices';
-import { WaitingCount } from '@/components/waiting';
+import { MarkRead, WaitingCount } from '@/components/waiting';
 import { Greeting } from '@/components/Greeting';
 import { Suspense } from 'react';
 import Link from 'next/link';
@@ -20,7 +20,7 @@ import { MoreTime } from './MoreTime';
 import { JoinCard, day, type JoinBatch } from './JoinCard';
 import { AppCourses, AppExplore, AppHome, type Progress, type View } from './AppViews';
 import { AppReminders } from './AppReminders';
-import { studentReminders, waitingCount } from '@/lib/reminders';
+import { studentReminders, unreadMarks, waitingCount } from '@/lib/reminders';
 import { Reminders } from '@/components/Reminders';
 
 export const metadata = { title: 'My Courses' };
@@ -102,12 +102,14 @@ async function Courses({ view }: { view: View }) {
   const { live: liveNow, upcoming } = reminder;
   const notices = await todayNotices(openIds);
   const waiting = waitingCount(reminder);
+  const unread = unreadMarks(reminder);
 
   // The Reminders page (a tab in the phone app): everything, with filters.
   if (view === 'reminders')
     return (
       <div className="mx-auto max-w-3xl">
-        <WaitingCount n={waiting} />
+        <WaitingCount unread={unread} />
+        <MarkRead unread={unread} />
         <NoticeList list={notices} only="popup" />
         <div className="app-only"><AppReminders r={reminder} notices={notices} /></div>
         <div className="site-only">
@@ -167,7 +169,7 @@ async function Courses({ view }: { view: View }) {
 
   return (
     <>
-      <WaitingCount n={waiting} />
+      <WaitingCount unread={unread} />
       <NoticeList list={notices} only="popup" />
       {/* The phone app has its own Home, Courses and Explore; everything after this block is the website. */}
       <div className="app-only">

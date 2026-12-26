@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { ShieldCheck } from 'lucide-react';
 import { twoStepState } from '@/lib/twoStep';
 import { TwoStepManage } from './TwoStepManage';
@@ -14,6 +15,7 @@ export async function TwoStepCard({ userId }: { userId: number }) {
         {s.on ? `On since ${since}. ${s.codesLeft} backup code${s.codesLeft === 1 ? '' : 's'} left.` : 'Off. With it on, a stolen password alone cannot open your account: a code from your phone is needed too.'}
       </p>
       <TwoStepManage on={s.on} />
+      <Link href="/admin/help" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-brand-dark hover:underline">How it works, step by step</Link>
     </section>
   );
 }

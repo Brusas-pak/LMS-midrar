@@ -2,7 +2,7 @@ import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import { requireUser } from '@/lib/auth';
 import { PhotoPicker } from '@/components/PhotoPicker';
-import { Lock, LogOut, Moon, QrCode, ShieldCheck } from 'lucide-react';
+import { CircleHelp, Lock, LogOut, Moon, QrCode, ShieldCheck } from 'lucide-react';
 import { logout } from '@/app/actions/auth';
 import { MenuRows } from '@/components/MenuRows';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -29,6 +29,7 @@ async function Me() {
             ...(user.role === 'trainer' ? [{ href: '/admin/attendance', label: 'QR attendance', text: 'Scan a student’s code', icon: QrCode, tone: 'bg-blue-50 text-blue-700' }] : []),
             { href: '/admin/profile/password', label: 'Password', text: 'Change it here', icon: Lock, tone: plain },
             { href: '/admin/profile/two-step', label: 'Two-step sign-in', text: 'A code from your phone', icon: ShieldCheck, tone: plain },
+            { href: '/admin/help', label: 'Help', text: 'How two-step sign-in works', icon: CircleHelp, tone: plain },
           ]}
         >
           <div className="ap-row"><span className={`ap-ic ${plain}`}><Moon size={20} /></span><span className="ap-text"><b>Dark mode</b></span><ThemeToggle /></div>
