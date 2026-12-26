@@ -64,7 +64,7 @@ export async function createInvoice(_prev: InvoiceState, form: FormData): Promis
   const id = Number(row!.id);
   await audit(admin.id, 'create', 'invoice', id, { amount, currency, student: Number(student.id) });
   // The dashboard has its own "Payment due"; the key is the one the background reminder uses, so it never comes twice.
-  await notifyOnce([Number(student.id)], `fee-${id}-${due && due < new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10) ? 'late' : 'due'}`, { title: 'New invoice', body: `${title} · ${money(amount, currency)}`, url: `/dashboard/invoices/${id}`, tag: `invoice-${id}` });
+  await notifyOnce([Number(student.id)], `fee-${id}-${due && due < new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10) ? 'late' : 'due'}`, { title: 'New invoice', body: `${title} · ${money(amount, currency)}`, url: `/dashboard/invoices/${id}`, tag: `invoice-${id}` }, true);
   refresh(id);
   redirect(`/admin/invoices/${id}`);
 }

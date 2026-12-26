@@ -59,7 +59,7 @@ export async function replyTicket(_prev: TicketState, form: FormData): Promise<T
   );
   await audit(ctx.user.id, 'reply', 'ticket', id, {});
   // The dashboard has its own "The office answered you"; same key as the background reminder, so it comes once.
-  if (ctx.staff) await notifyOnce([ctx.owner], `ticket-${id}-${now!.at}`, { title: 'The office answered you', body: ctx.subject, url: `/dashboard/support/${id}`, tag: `ticket-${id}` });
+  if (ctx.staff) await notifyOnce([ctx.owner], `ticket-${id}-${now!.at}`, { title: 'The office answered you', body: ctx.subject, url: `/dashboard/support/${id}`, tag: `ticket-${id}` }, true);
   revalidatePath(`/dashboard/support/${id}`);
   revalidatePath(`/admin/support/${id}`);
   revalidatePath('/admin/support');
@@ -81,7 +81,7 @@ export async function setTicketStatus(id: number, status: 'open' | 'closed'): Pr
   if (ctx.staff && status !== ctx.status) {
     if (status === 'closed') await tellStudents([ctx.owner], { about: `ticket-${id}`, cat: 'help', title: 'Your ticket is closed', body: ctx.subject, url: `/dashboard/support/${id}` });
     // Reopened: the dashboard shows it as an answer from the office, and the phone gets that same line.
-    else await notifyOnce([ctx.owner], `ticket-${id}-${now!.at}`, { title: 'Your ticket is open again', body: ctx.subject, url: `/dashboard/support/${id}`, tag: `ticket-${id}` });
+    else await notifyOnce([ctx.owner], `ticket-${id}-${now!.at}`, { title: 'Your ticket is open again', body: ctx.subject, url: `/dashboard/support/${id}`, tag: `ticket-${id}` }, true);
   }
   revalidatePath(`/dashboard/support/${id}`);
   revalidatePath(`/admin/support/${id}`);

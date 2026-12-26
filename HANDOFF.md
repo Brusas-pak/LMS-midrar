@@ -366,6 +366,7 @@ Then run `npm install`.
     - Covered: new invoice, payment, corrected payment, invoice cancelled; added to a course (one or bulk), access stopped or opened, more time, batch published; class added, moved or cancelled on the course page; exam time; every printed-copy status, certificate renamed, taken back or restored; ticket answer, closed, reopened; review approved; attendance; LoR copy; password request. LoR statuses already did.
     - A new staff action that changes something for a student must call it (or `notifyOnce` when the dashboard has its own line for it). Reasons and secrets stay out of the words.
     - The invoice's "How to pay" WhatsApp message now has the invoice title, course, batch, amount and student name.
+    - A phone that is signed out gets nothing; its reminders are not marked as sent and come after the next sign-in (`DEVICE_ON`, `notifyOnce(..., keep)`).
 
 ## Next steps (in order)
 

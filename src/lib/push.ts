@@ -128,11 +128,17 @@ export async function notify(userIds: number[], msg: PushMessage) {
   }
 }
 
-/** Like notify, but each person gets a given reminder (key) only once. */
-export async function notifyOnce(userIds: number[], key: string, msg: PushMessage) {
+/** SQL (push_subscriptions p): the person is signed in on that device now, so it can be sent to. */
+export const DEVICE_ON = `NOT p.disabled AND p.device_id <> '' AND EXISTS (SELECT 1 FROM sessions s WHERE s.user_id = p.user_id AND s.device_id = p.device_id AND s.expires_at > now())`;
+
+/**
+ * Like notify, but each person gets a given reminder (key) only once. `keep`: someone signed out everywhere is not
+ * marked as told, so the background reminder with the same key reaches them after they sign in.
+ */
+export async function notifyOnce(userIds: number[], key: string, msg: PushMessage, keep = false) {
   if (!anyPush() || !userIds.length) return;
   const fresh = await query<{ user_id: string }>(
-    `INSERT INTO push_sent (user_id, key) SELECT u, $2 FROM unnest($1::bigint[]) AS u
+    `INSERT INTO push_sent (user_id, key) SELECT u, $2 FROM unnest($1::bigint[]) AS u${keep ? ` WHERE EXISTS (SELECT 1 FROM push_subscriptions p WHERE p.user_id = u AND ${DEVICE_ON})` : ''}
      ON CONFLICT DO NOTHING RETURNING user_id`,
     [userIds, key.slice(0, 100)]
   );

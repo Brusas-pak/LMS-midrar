@@ -5,7 +5,7 @@ import { cardsToReview } from '@/lib/flashcards';
 import { listInvoices, money } from '@/lib/invoices';
 import { classStatus, formatClassTime } from '@/lib/live';
 import { KIND_LABEL, type NoticeKind } from '@/lib/noticeText';
-import { anyPush, notify, notifyOnce, type PushMessage } from '@/lib/push';
+import { anyPush, DEVICE_ON, notify, notifyOnce, type PushMessage } from '@/lib/push';
 import { examsToTake, lorNotes, pkTime } from '@/lib/studentNotes';
 
 const g = globalThis as unknown as { __pushRemindAt?: number; __pushNotesAt?: number };
@@ -190,7 +190,7 @@ async function sendDashboardReminders() {
     const users = (
       await query<{ user_id: string }>(
         `SELECT p.user_id FROM push_subscriptions p JOIN users u ON u.id = p.user_id AND u.role = 'student' AND u.active
-          WHERE NOT p.disabled AND p.device_id <> '' GROUP BY p.user_id ORDER BY random() LIMIT 2000`
+          WHERE ${DEVICE_ON} GROUP BY p.user_id ORDER BY random() LIMIT 2000`
       )
     ).map((r) => Number(r.user_id));
     for (let i = 0; i < users.length && Date.now() - started < 8000; i += 5) {
