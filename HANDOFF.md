@@ -388,6 +388,7 @@ Then run `npm install`.
     - A subject nobody was chosen for stays open to all the batch's teachers (as before), and the office sees a yellow line there. If the chosen teacher's login is off, nobody but the office opens it.
     - Results: a teacher who does not teach every subject of the batch sees only their own subject's marks; releasing, pass mark, emails and result cards are then for the office.
     - The class screen names only that subject's teachers. With nobody chosen it names a teacher only when there is one teacher or one subject.
+    - The live demo's teachers per subject were copied from the old LMS (published batches only). Still without a teacher there and here: Islamic Finance & Banking #04, Manahij ul Muhaddiseen, Firaq, Orientation Sessions. User 29 was made like the other teachers (made-up email, `mail_hold`, no usable password until the office sets one).
     - A class's length (120 min is only a margin for the Zoom link) is no longer shown; the office still sets it in the edit form.
 
 ## Next steps (in order)
