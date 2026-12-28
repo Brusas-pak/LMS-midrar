@@ -34,12 +34,17 @@ export const viewport: Viewport = {
 
 const THEME_SCRIPT = `try{if(localStorage.getItem('theme')==='dark')document.documentElement.classList.add('dark');if(localStorage.getItem('nav')==='closed')document.documentElement.dataset.nav='closed'}catch(e){}try{if(/AlMidrarApp/.test(navigator.userAgent)||matchMedia('(display-mode: standalone)').matches)document.documentElement.dataset.app='1'}catch(e){}`;
 
+// Next 16.4 joins the new section to the one the page was opened with ("/#welfare#courses").
+// Runs before the router starts, so every address it writes keeps only the last section.
+const HASH_SCRIPT = `(function(){function c(u){u=String(u);var a=u.indexOf('#'),b=u.lastIndexOf('#');return a===b?u:u.slice(0,a)+u.slice(b)}var h=history;['replaceState','pushState'].forEach(function(k){var f=h[k];h[k]=function(s,t,u){return f.call(h,s,t,u==null?u:c(u))}});if(location.hash.indexOf('#',1)>0)h.replaceState(h.state,'',location.href)})()`;
+
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html lang="en" suppressHydrationWarning className={`${ui.variable} ${amiri.variable} ${script.variable} h-full antialiased`}>
       <head>
         {/* Apply the saved theme, and app mode inside our phone app, before the first paint, so nothing flashes. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: HASH_SCRIPT }} />
       </head>
       <body className="min-h-full">
         <PullRefresh />

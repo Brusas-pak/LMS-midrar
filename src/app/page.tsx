@@ -17,6 +17,7 @@ import { WorldReach } from '@/components/WorldReach';
 import { HomeBanners } from './HomeBanners';
 import { HeroPromo } from './HeroPromo';
 import { Admissions, type ScheduleItem } from './HomeSections';
+import { HashScroll } from '@/components/HashScroll';
 import { HomePopup } from './HomePopup';
 import { HomeCta, HomeExtras } from './HomeExtras';
 import { VerifyNumber } from './VerifyNumber';
@@ -38,6 +39,7 @@ export default function Home() {
       </Suspense>
 
       <PublicHeader />
+      <HashScroll />
 
       <main>
         <Suspense fallback={<div className="aspect-[1920/796] w-full bg-night" />}>

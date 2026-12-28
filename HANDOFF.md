@@ -391,6 +391,10 @@ Then run `npm install`.
     - The live demo's teachers per subject were copied from the old LMS (published batches only). Still without a teacher there and here: Islamic Finance & Banking #04, Manahij ul Muhaddiseen, Firaq, Orientation Sessions. User 29 was made like the other teachers (made-up email, `mail_hold`, no usable password until the office sets one).
     - A class's length (120 min is only a margin for the Zoom link) is no longer shown; the office still sets it in the edit form.
 
+95. **Section links on the home page (28 Dec 2026).**
+    - Next 16.4.6 made "/#welfare#courses" when the page was first opened with a # (its first route keeps the #). `HASH_SCRIPT` in `layout.tsx` wraps pushState/replaceState before the router starts and keeps the last section only. Try without it after a Next update.
+    - `components/HashScroll.tsx` (home page): coming from another page, "/#welfare" stayed at the top because the section streams in later. It waits up to 6 s and goes there, unless the reader has already moved.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.
