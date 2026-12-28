@@ -397,6 +397,8 @@ Then run `npm install`.
 
 96. **The audit log can only grow (28 Dec 2026).** `audit_log` had no lock in the database: now UPDATE and DELETE are refused there, and DELETE on `batch_trainers` and `subject_trainers`. Still deletable on purpose: sessions, sign-in steps, trusted devices, rate limits, now_playing, settings.
 
+97. **Donations for welfare projects (28 Dec 2026).** `components/DonateButtons.tsx` on `/welfare/[id]` and `/dashboard/initiatives/[id]`: "Donate now" opens the project's page on the foundation's site (only an https link on `midrarwelfarefoundation.com` gets that name; another link shows as "Learn more"), "Donate on WhatsApp" opens the foundation's published number with the project's name filled in. Number and site: `FOUNDATION` in `lib/institute.ts`; it is also an official number. No money, card or bank detail passes through the LMS.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

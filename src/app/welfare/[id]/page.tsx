@@ -1,7 +1,8 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ChevronLeft, ExternalLink, HeartHandshake } from 'lucide-react';
+import { ChevronLeft, HeartHandshake } from 'lucide-react';
+import { DonateButtons } from '@/components/DonateButtons';
 import { queryOne } from '@/lib/db';
 import { PublicFooter, PublicHeader } from '../../PublicFrame';
 
@@ -34,11 +35,7 @@ async function Content({ params }: PageProps<'/welfare/[id]'>) {
           <h1 className="text-2xl font-bold tracking-tight">{w.title}</h1>
           {w.summary && <p className="mt-1 text-muted">{w.summary}</p>}
           {w.details && <p className="mt-4 whitespace-pre-line text-sm leading-relaxed">{w.details}</p>}
-          {w.link_url && /^https?:\/\//i.test(w.link_url) && (
-            <a href={w.link_url} target="_blank" rel="noopener noreferrer" className="btn-primary mt-6">
-              Learn more <ExternalLink size={15} />
-            </a>
-          )}
+          <DonateButtons title={w.title} link={w.link_url} />
         </div>
       </div>
     </article>

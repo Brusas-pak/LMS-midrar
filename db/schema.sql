@@ -683,6 +683,9 @@ CREATE OR REPLACE TRIGGER official_numbers_no_delete BEFORE DELETE ON official_n
 INSERT INTO official_numbers (phone, team) VALUES
   ('+923314153322', 'Al Midrar office'), ('+923354643727', 'Al Midrar office'), ('+17373124744', 'Al Midrar USA office')
 ON CONFLICT (phone) DO NOTHING;
+-- The welfare foundation's published number, for donations.
+INSERT INTO official_numbers (phone, team, designation) VALUES ('+923330665954', 'Midrar Welfare Foundation', 'Donations')
+ON CONFLICT (phone) DO NOTHING;
 
 -- Numbers visitors reported as pretending to be Al Midrar. Only the number, an optional note and the time: nothing about who reported.
 CREATE TABLE IF NOT EXISTS number_reports (

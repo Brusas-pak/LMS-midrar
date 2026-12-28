@@ -16,3 +16,11 @@ export const INSTITUTE = {
     ['YouTube', 'https://www.youtube.com/@MidrarCorp'],
   ] as [string, string][],
 };
+
+/** The welfare foundation's own public contact (midrarwelfarefoundation.com/contact-us). Donations go there, not to the LMS office. */
+export const FOUNDATION = {
+  name: 'Midrar Welfare Foundation',
+  host: 'midrarwelfarefoundation.com',
+  phone: '+92 333 0665954',
+  whatsapp: '923330665954',
+};
