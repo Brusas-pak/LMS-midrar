@@ -1302,6 +1302,11 @@ BEGIN
   END LOOP;
 END $$;
 
+-- The record of who did what can only grow; who taught what is switched off, never erased.
+CREATE OR REPLACE TRIGGER audit_log_no_change BEFORE UPDATE OR DELETE ON audit_log FOR EACH ROW EXECUTE FUNCTION forbid_change();
+CREATE OR REPLACE TRIGGER batch_trainers_no_delete BEFORE DELETE ON batch_trainers FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+CREATE OR REPLACE TRIGGER subject_trainers_no_delete BEFORE DELETE ON subject_trainers FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+
 -- ── Supabase only: close its automatic public API ───────────────────────────
 -- Supabase publishes every table in "public" through a web API for the roles anon/authenticated.
 -- This app talks to Postgres directly and never uses that API, so those roles get no rights at all,

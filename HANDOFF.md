@@ -395,6 +395,8 @@ Then run `npm install`.
     - Next 16.4.6 made "/#welfare#courses" when the page was first opened with a # (its first route keeps the #). `HASH_SCRIPT` in `layout.tsx` wraps pushState/replaceState before the router starts and keeps the last section only. Try without it after a Next update.
     - `components/HashScroll.tsx` (home page): coming from another page, "/#welfare" stayed at the top because the section streams in later. It waits up to 6 s and goes there, unless the reader has already moved.
 
+96. **The audit log can only grow (28 Dec 2026).** `audit_log` had no lock in the database: now UPDATE and DELETE are refused there, and DELETE on `batch_trainers` and `subject_trainers`. Still deletable on purpose: sessions, sign-in steps, trusted devices, rate limits, now_playing, settings.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.
