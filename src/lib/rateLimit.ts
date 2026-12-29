@@ -12,6 +12,7 @@ import { query, queryOne } from '@/lib/db';
 export type Rule = { limit: number; windowSec: number };
 
 export const RULES = {
+  appCrash: { limit: 5, windowSec: 3600 },
   // Sign-in: wrong passwords only.
   loginEmail: { limit: 5, windowSec: 600 }, // per email
   loginIp: { limit: 30, windowSec: 600 }, // per IP: stops trying many emails from one place

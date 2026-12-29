@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 
 /** A section box whose content opens and closes when its header is clicked (buttons in the header still work). */
-export function SectionFold({ title, count, defaultOpen, children }: { title: ReactNode; count: number; defaultOpen: boolean; children: ReactNode }) {
+export function SectionFold({ title, count, defaultOpen, id, children }: { title: ReactNode; /** shown last in the header */ id?: ReactNode; count: number; defaultOpen: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
     <div className="rounded-xl border border-line">
@@ -19,8 +19,9 @@ export function SectionFold({ title, count, defaultOpen, children }: { title: Re
         </button>
         <div className="min-w-0 flex-1">{title}</div>
         <span className="site-only shrink-0 text-xs text-muted">{count} {count === 1 ? 'item' : 'items'}</span>
+        {id}
       </div>
-      {open && children}
+      {open && <div className="unfold">{children}</div>}
     </div>
   );
 }

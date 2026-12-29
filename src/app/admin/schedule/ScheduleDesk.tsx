@@ -318,7 +318,7 @@ export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: 
                           {chip('name', Type, 'Change class name')}
                         </div>
                         {part === 'zoom' && r.action === 'create' && (
-                          <div className="flex flex-wrap items-center gap-4 text-xs">
+                          <div className="unfold flex flex-wrap items-center gap-4 text-xs">
                             {accounts.length ? (
                               <select className={input} value={r.account ?? ''} disabled={locked} onChange={(e) => set(r.key, { account: e.target.value ? Number(e.target.value) : null })} aria-label="Zoom account">
                                 <option value="">Main Zoom account</option>
@@ -338,7 +338,7 @@ export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: 
                           </div>
                         )}
                         {part === 'time' && (
-                          <div className="flex flex-wrap items-center gap-2 text-xs">
+                          <div className="unfold flex flex-wrap items-center gap-2 text-xs">
                             <input type="date" className={input} value={d} disabled={locked} onChange={(e) => set(r.key, { when: `${e.target.value}T${t || '19:00'}`, title: e.target.value ? retitle(r.title, e.target.value) : r.title, ...(r.msgKind === 'postponed' ? { on: true } : {}) })} aria-label="Class date" />
                             <select className={input} value={t} disabled={locked} onChange={(e) => set(r.key, { when: `${d}T${e.target.value}`, ...(r.msgKind === 'postponed' ? { on: true } : {}) })} aria-label="Class time (Pakistan)">
                               {!TIMES.includes(t) && t && <option value={t}>{time12(t)}</option>}

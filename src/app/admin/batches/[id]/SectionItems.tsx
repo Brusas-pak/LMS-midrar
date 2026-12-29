@@ -32,7 +32,6 @@ function LinkOpens({ when, lead }: { when: string; lead?: number }) {
   return (
     <p role="status" className="w-fit rounded-lg bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700">
       Zoom link opens at {clock}
-      <span className="block text-xs font-normal">{lead === undefined ? "15 minutes before the class. A batch's first class opens 30 minutes before." : `${lead} minutes before the class. Students can join from then.`}</span>
     </p>
   );
 }
@@ -106,7 +105,7 @@ function Row({ item, canEdit, manageLive = false, first, last }: { item: Item; c
   const href = item.kind === 'link' ? item.url! : item.kind === 'live' && item.live ? `/admin/batches/${item.live.batchId}/live/${item.id}` : item.kind === 'exam' ? `/admin/exams/${item.id}` : `/api/files/${item.id}`;
 
   return (
-    <div id={`c-${item.id}`} className={`group scroll-mt-24 px-4 py-2.5 target:bg-brand/10 ${item.visible ? '' : 'bg-paper/60'}`}>
+    <div id={`c-${item.id}`} className={`open-row group scroll-mt-24 px-4 py-2.5 target:bg-brand/10 ${item.visible ? '' : 'bg-paper/60'}`}>
       <div className="lesson-row flex items-center gap-3">
         <KindIcon kind={item.kind} />
         {editing ? (
@@ -143,7 +142,6 @@ function Row({ item, canEdit, manageLive = false, first, last }: { item: Item; c
             </span>
           </a>
         )}
-        {!editing && <IdChip code={`C-${item.id}`} />}
         {!canEdit && manageLive && item.live && !liveEdit && (
           <span className="flex shrink-0 items-center gap-0.5">
             <IconBtn label="Edit class" onClick={editLive} disabled={pending}>
@@ -187,6 +185,8 @@ function Row({ item, canEdit, manageLive = false, first, last }: { item: Item; c
             </IconBtn>
           </span>
         )}
+        {/* Always last, so the IDs stand in one column whatever buttons a row has. */}
+        {!editing && <IdChip code={`C-${item.id}`} />}
       </div>
       {canEdit && !editing && item.kind !== 'live' && item.kind !== 'exam' && (
         <div className="mt-2 flex flex-wrap gap-2 pl-8">
@@ -215,7 +215,7 @@ function Row({ item, canEdit, manageLive = false, first, last }: { item: Item; c
         </div>
       )}
       {liveEdit && item.live && (
-        <div className="mt-2 space-y-2 rounded-xl border border-line bg-paper/50 p-3">
+        <div className="unfold mt-2 space-y-2 rounded-xl border border-line bg-paper/50 p-3">
           <input className="input py-1.5" maxLength={150} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Class title" aria-label="Class title" />
           <div className="flex flex-wrap gap-2">
             <label className="text-xs text-muted">
@@ -331,7 +331,7 @@ function AddBar({ sectionId, zoomReady, zoomAccounts, recDefault }: { sectionId:
       )}
 
       {examOpen ? (
-        <div className="space-y-2">
+        <div key="exam" className="unfold space-y-2">
           <input className="input py-1.5" placeholder="Exam title, e.g. Hadith-III midterm" value={exam.title} onChange={(e) => setExam({ ...exam, title: e.target.value })} />
           <div className="flex flex-wrap gap-2">
             <label className="text-xs text-muted">
@@ -375,7 +375,7 @@ function AddBar({ sectionId, zoomReady, zoomAccounts, recDefault }: { sectionId:
           {error && <p className="text-xs text-red-600">{error}</p>}
         </div>
       ) : liveOpen ? (
-        <div className="space-y-2">
+        <div key="live" className="unfold space-y-2">
           <input className="input py-1.5" placeholder="Class title, e.g. Lecture 5" value={liveTitle} onChange={(e) => setLiveTitle(e.target.value)} />
           <div className="flex flex-wrap gap-2">
             <label className="text-xs text-muted">
@@ -437,7 +437,7 @@ function AddBar({ sectionId, zoomReady, zoomAccounts, recDefault }: { sectionId:
           {error && <p className="text-xs text-red-600">{error}</p>}
         </div>
       ) : linkOpen ? (
-        <div className="space-y-2">
+        <div key="link" className="unfold space-y-2">
           <input className="input py-1.5" placeholder="Link title" value={linkTitle} onChange={(e) => setLinkTitle(e.target.value)} />
           <input className="input py-1.5" placeholder="https://…" value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} />
           <div className="flex gap-2">

@@ -9,6 +9,7 @@ type AppTools = {
   saveFile: (o: { name: string; mime: string; data: string }) => Promise<{ name?: string }>;
   classOn?: (o: { title: string }) => Promise<void>;
   classOff?: () => Promise<void>;
+  lastCrash: () => Promise<{ text: string }>;
   zoomOpen: (o: object) => Promise<void>;
   zoomBack: () => Promise<void>;
   zoomLeave: () => Promise<void>;
@@ -35,11 +36,27 @@ export function classInApp(on: boolean, title = '') {
   } catch {}
 }
 
-/** Zoom's own class screens inside our app (version 1.4.0 and newer). Null in a browser or an older app: the web class is used. */
+const appCan = (method: string) =>
+  !!(window as unknown as { Capacitor?: Cap }).Capacitor?.PluginHeaders?.some((p) => p.name === 'AppTools' && p.methods?.some((m) => m.name === method));
+
+/** The app closed by itself last time: its reason goes to the audit log. Quiet on every other start and in a browser. */
+export function sendAppCrash() {
+  const t = tools();
+  if (!t || !appCan('lastCrash') || /^\/(login|signup)/.test(location.pathname)) return;
+  t.lastCrash()
+    .then(({ text }) => {
+      if (text) return fetch('/api/app-crash', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+    })
+    .catch(() => {});
+}
+
+/**
+ * Zoom's own class screens inside our app. Null in a browser or an older app: the web class is used. `lastCrash` came
+ * with 1.4.1; version 1.4.0 has the screens too but they close the app, so it is left out.
+ */
 export function zoomInApp() {
   const t = tools();
-  const has = t && (window as unknown as { Capacitor?: Cap }).Capacitor?.PluginHeaders?.some((p) => p.name === 'AppTools' && p.methods?.some((m) => m.name === 'zoomOpen'));
-  if (!t || !has) return null;
+  if (!t || !appCan('zoomOpen') || !appCan('lastCrash')) return null;
   const quiet = (p: Promise<void>) => void p.catch(() => {});
   return {
     open: (c: { signature?: string; meetingNumber?: string; passWord?: string; userName?: string; userEmail?: string; zak?: string; customerKey?: string; host?: boolean }) =>

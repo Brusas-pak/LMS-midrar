@@ -418,6 +418,13 @@ Then run `npm install`.
     - Two APKs (arm64 for nearly every phone, armeabi for old 32-bit ones). Nothing is renamed or removed from the code (`minifyEnabled false`), because Zoom's SDK looks its classes up by name.
     - The class form says "Class time" and shows when the Zoom link opens. `attend` answers 400, not 500, to a ping without an attendance number.
 
+101. **App 1.4.1, Join is always a press, things open softly** (29 Dec 2026).
+    - App 1.4.0 closed itself when a class opened. Found in the APK: our style `AppTheme` replaced the style of the same name that all of Zoom's screens are built on. **Never name a style, colour or drawable in our app like one in Zoom's SDK.** 1.4.1 (versionCode 7) has no `AppTheme` of its own. Not yet proven on a phone.
+    - If Zoom's screens ever close the app again, `CrashNote.java` makes the next try open the web class (two crashes: always, until the next version), and the reason comes to the audit log (`crash` / `app`) through `/api/app-crash`. App 1.4.0 always gets the web class.
+    - A student's class never opens by itself: the page shows "Join the class" when the teacher has started.
+    - `<details>` and `.unfold` boxes grow open and their rows (`.open-row`) follow one by one. IDs stand last in every row.
+    - A local build can keep old CSS from `.next/cache/turbopack`; when a style is missing, move that folder away and build again.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

@@ -7,8 +7,8 @@ import { openClass, useClassDock } from '@/lib/classDock';
 import { Stage, type StageInfo } from './Stage';
 
 /**
- * A student's way into a live class: the opening screen waits until the teacher starts, then the class opens over
- * this page (see ClassDock) and stays open while the student looks at other pages. Never the Zoom Workplace app
+ * A student's way into a live class: the opening screen waits until the teacher starts, then shows the Join button.
+ * It never opens by itself (the student may not be ready to be heard). The class opens over this page (see ClassDock) and stays open while the student looks at other pages. Never the Zoom Workplace app
  * and never a second tab, so one student is in a class once.
  */
 export function StudentLive({ activityId, batchId, info }: { activityId: number; batchId: string; info: StageInfo }) {
@@ -19,13 +19,6 @@ export function StudentLive({ activityId, batchId, info }: { activityId: number;
   const other = open && !mine ? open : null;
   const wasIn = left === activityId;
   const join = () => openClass({ id: activityId, title: info.title, href: `/learn/${batchId}/live/${activityId}`, back: `/learn/${batchId}`, staff: false });
-
-  // The class is on: go in by itself, unless the student has just left it.
-  useEffect(() => {
-    if (waiting || mine || other || wasIn) return;
-    const t = setTimeout(() => openClass({ id: activityId, title: info.title, href: `/learn/${batchId}/live/${activityId}`, back: `/learn/${batchId}`, staff: false }), 700);
-    return () => clearTimeout(t);
-  }, [waiting, mine, other, wasIn, activityId, batchId, info.title]);
 
   // Zoom emails the teacher for every early join, so nobody enters Zoom before the class starts.
   useEffect(() => {
@@ -58,7 +51,7 @@ export function StudentLive({ activityId, batchId, info }: { activityId: number;
         {waiting ? (
           <>
             <p className="font-semibold">Waiting for the teacher to start</p>
-            <p className="max-w-sm text-sm text-white/70">Keep this page open. You join by yourself as soon as the class starts.</p>
+            <p className="max-w-sm text-sm text-white/70">Keep this page open. The Join button comes here as soon as the class starts.</p>
           </>
         ) : other ? (
           <p className="max-w-sm text-sm text-white/80">You are in another class now: {other.title}. Leave it first to join this one.</p>
@@ -68,7 +61,7 @@ export function StudentLive({ activityId, batchId, info }: { activityId: number;
             <button type="button" onClick={join} className="btn-primary px-7 py-3 text-base">
               <Video size={18} /> {wasIn ? 'Join again' : 'Join the class'}
             </button>
-            {!wasIn && <p className="max-w-sm text-sm text-white/70">Opening the class… When asked, allow the microphone so you can speak.</p>}
+            {!wasIn && <p className="max-w-sm text-sm text-white/70">The class has started. When asked, allow the microphone so you can speak.</p>}
           </>
         )}
       </div>

@@ -322,7 +322,6 @@ html[data-menu='open'] .menu-shade { opacity: 1; pointer-events: auto; }
 @keyframes row-in { from { opacity: 0; } }
 .dash-main tbody tr:nth-child(-n + 14) { animation: row-in 0.4s ease-out backwards; }
 .dash-main tbody tr:nth-child(2) { animation-delay: 30ms; } .dash-main tbody tr:nth-child(3) { animation-delay: 60ms; } .dash-main tbody tr:nth-child(4) { animation-delay: 90ms; } .dash-main tbody tr:nth-child(5) { animation-delay: 120ms; } .dash-main tbody tr:nth-child(n + 6):nth-child(-n + 14) { animation-delay: 150ms; }
-.dash-main details[open] > :not(summary) { animation: settle 0.4s var(--glide) backwards; }
 .dash-main a.card, .dash-main .tap { transition: transform 0.3s var(--spring), border-color 0.2s, box-shadow 0.2s, background-color 0.2s; }
 .dash-main a.card:active, .dash-main .tap:active { transform: scale(0.985); }
 
@@ -534,6 +533,25 @@ html[data-class='full'] body { overflow: hidden; }
 [data-mode='full'] .class-ask { font-size: 1rem; } [data-mode='full'] .class-ask p { font-size: 0.875rem; }
 @media (prefers-reduced-motion: reduce) { .class-dock, .stage * { animation: none !important; } }
 @media print { .class-dock { display: none !important; } }
+
+/* Everything that folds open grows to its height and its rows follow one by one; a <details> also closes softly.
+   A browser that cannot animate to "auto" opens at once, as before. .unfold is for boxes React adds. */
+details, .unfold { interpolate-size: allow-keywords; }
+details::details-content { height: 0; opacity: 0; overflow: clip; transition: height 0.36s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.26s ease-out, content-visibility 0.36s allow-discrete; }
+details[open]::details-content { height: auto; opacity: 1; overflow: visible; transition: height 0.36s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.26s ease-out, content-visibility 0.36s allow-discrete, overflow 0s 0.36s allow-discrete; }
+.unfold { height: auto; transition: height 0.36s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.26s ease-out, overflow 0s 0.36s allow-discrete; }
+@starting-style { .unfold { height: 0; opacity: 0; overflow: clip; } }
+details[open] .open-row, .unfold .open-row, .unfold .ap-row { animation: open-row 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+@keyframes open-row { from { opacity: 0; transform: translateY(-8px); } }
+:is(details[open], .unfold) :is(.open-row, .ap-row):nth-child(2) { animation-delay: 45ms; } :is(details[open], .unfold) :is(.open-row, .ap-row):nth-child(3) { animation-delay: 90ms; }
+:is(details[open], .unfold) :is(.open-row, .ap-row):nth-child(4) { animation-delay: 135ms; } :is(details[open], .unfold) :is(.open-row, .ap-row):nth-child(n + 5) { animation-delay: 180ms; }
+summary > svg:is(:first-child, :last-child) { transition: rotate 0.3s, transform 0.3s; }
+@media (prefers-reduced-motion: reduce) {
+  details::details-content, details[open]::details-content, .unfold { transition: none; }
+  details[open] .open-row, .unfold .open-row, .unfold .ap-row { animation: none; }
+}
+/* IDs and codes: a zero is never read as the letter O. */
+.id-chip, code, kbd { font-variant-numeric: slashed-zero tabular-nums; }
 
 /* A reminder the student has not seen yet. */
 .new-dot { display: inline-block; width: 8px; height: 8px; margin-inline-start: 7px; border-radius: 999px; background: var(--color-brand); vertical-align: 1px; }

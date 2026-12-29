@@ -158,7 +158,7 @@ function AppCourses({ data }: { data: BoardQualification[] }) {
                 <ChevronDown size={18} className={`transition-transform ${on ? 'rotate-180' : ''}`} />
               </button>
               {on && (
-                <div className="border-t border-line">
+                <div className="unfold border-t border-line">
                   <div className="divide-y divide-line">
                     {c.batches.map((b) => (
                       <Link key={b.id} href={`/admin/batches/${b.id}`} className="ap-row !min-h-14 !pl-5">
@@ -243,7 +243,7 @@ function CourseRow({ c, canEdit }: { c: BoardCourse; canEdit: boolean }) {
         </HoverDetails>
       </div>
       {open && (
-        <div className="space-y-1 border-t border-line bg-paper/60 p-2">
+        <div className="unfold space-y-1 border-t border-line bg-paper/60 p-2">
           <Sortable kind="batch" parentId={c.id} ids={c.batches.map((b) => b.id)} disabled={!canEdit} grip={false} className="space-y-1">
           {c.batches.map((b) => (
             <HoverDetails key={b.id} title={b.title} details={batchDetails(b)} className="flex items-center rounded-lg bg-surface px-2 py-1">

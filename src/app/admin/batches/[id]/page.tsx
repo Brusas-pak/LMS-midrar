@@ -263,6 +263,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
                     key={sec.id}
                     defaultOpen={i === 0 || String(sec.id) === openSection}
                     count={items.length}
+                    id={<IdChip code={`SE-${sec.id}`} />}
                     title={
                       <div className="flex items-center gap-1">
                         <div className="min-w-0 flex-1">
@@ -270,7 +271,6 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
                             <h3 className="truncate font-semibold">{sec.title}</h3>
                           </EditableTitle>
                         </div>
-                        <IdChip code={`SE-${sec.id}`} />
                         <CopySectionButton id={Number(sec.id)} title={sec.title} />
                       </div>
                     }
@@ -283,8 +283,8 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
                     <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
                       <ChevronDown size={17} className="shrink-0 -rotate-90 text-muted transition group-open/sec:rotate-0" />
                       <h3 className="min-w-0 flex-1 truncate font-semibold">{sec.title}</h3>
-                      <IdChip code={`SE-${sec.id}`} />
                       <span className="shrink-0 text-xs text-muted">{items.length} {items.length === 1 ? 'item' : 'items'}</span>
+                      <IdChip code={`SE-${sec.id}`} />
                     </summary>
                     <SectionItems sectionId={Number(sec.id)} items={items} canEdit={false} zoomReady={false} manageLive={canEdit} />
                   </details>

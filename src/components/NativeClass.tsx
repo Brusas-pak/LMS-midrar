@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { LogOut, Minimize2, Smartphone, Video } from 'lucide-react';
 import { zoomInApp, type ZoomEvent } from '@/lib/appNative';
-import { classClosed, classPhase, phaseNow, takeClassHere, useClassDock, type OpenClass } from '@/lib/classDock';
+import { classClosed, classOnWeb, classPhase, phaseNow, takeClassHere, useClassDock, type OpenClass } from '@/lib/classDock';
 
 type Join = {
   ok: boolean; error?: string; status?: string; busy?: boolean; moved?: boolean; host?: boolean; track?: boolean;
@@ -120,7 +120,7 @@ export function NativeClass({ open }: { open: OpenClass }) {
           return;
         }
         me = c;
-        const enter = () => !over && zoom.open({ ...c, host: !c.track }).catch((e) => stop(String((e as Error)?.message || 'Zoom could not start on this phone.')));
+        const enter = () => !over && zoom.open({ ...c, host: !c.track }).catch((e) => (e?.code === 'WEB' ? classOnWeb() : stop('Zoom could not start on this phone.')));
         if (c.moved) {
           // The other device leaves within about 10 seconds; the teacher never sees the same student twice.
           setNote('Closing the class on your other device…');

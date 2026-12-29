@@ -10,11 +10,13 @@ type State = {
   takeover: boolean;
   /** goes up to load the class window again */
   turn: number;
+  /** the app's Zoom screens failed here: this class opens in the web class */
+  web: boolean;
   /** a class this person left, so its page does not put them straight back in */
   left: number;
 };
 
-let state: State = { open: null, phase: 'opening', takeover: false, turn: 0, left: 0 };
+let state: State = { open: null, phase: 'opening', takeover: false, turn: 0, left: 0, web: false };
 const none = state;
 const subs = new Set<() => void>();
 const set = (s: Partial<State>) => {
@@ -32,11 +34,12 @@ export const useClassDock = () => useSyncExternalStore(subscribe, () => state, (
 export function openClass(c: OpenClass): boolean {
   if (state.open && state.open.id !== c.id) return false;
   if (state.open) return true;
-  set({ open: c, phase: 'opening', takeover: false, turn: state.turn + 1, left: 0 });
+  set({ open: c, phase: 'opening', takeover: false, turn: state.turn + 1, left: 0, web: false });
   return true;
 }
 /** Load it again, asking to move the class from the other device to this one. */
 export const takeClassHere = () => set({ phase: 'opening', takeover: true, turn: state.turn + 1 });
+export const classOnWeb = () => set({ web: true, phase: 'opening', turn: state.turn + 1 });
 export const classPhase = (phase: State['phase']) => set({ phase });
 /** The class goes on in Zoom Workplace: every tab of this browser that has it open leaves, and gets a moment to do so. */
 export async function leaveInBrowser(id: number) {
