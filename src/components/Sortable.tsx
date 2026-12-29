@@ -61,7 +61,9 @@ export function Sortable({
     });
   };
 
-  if (disabled || ids.length < 2) return <div className={className}>{children}</div>;
+  if (disabled) return <div className={className}>{children}</div>;
+  // data-row: what falls away when its item is deleted (lib/removeRow).
+  if (ids.length < 2) return <div className={className}>{ids.map((id) => <div key={id} data-row>{byId.get(id)}</div>)}</div>;
 
   return (
     <>
@@ -69,6 +71,7 @@ export function Sortable({
         {order.map((id) => (
           <div
             key={id}
+            data-row
             draggable
             onDragStart={(e) => {
               e.stopPropagation(); // a list inside a list drags only its own row

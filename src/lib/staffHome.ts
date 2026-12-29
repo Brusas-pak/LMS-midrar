@@ -61,14 +61,14 @@ export const waitingForStaff = cache(() =>
        ORDER BY q.created_at LIMIT 50)
      UNION ALL
      (SELECT 'time', q.user_id::text, u.name, c.title || ' · ' || b.title, 'Asks for more time', q.created_at
-        FROM access_requests q JOIN users u ON u.id = q.user_id JOIN batches b ON b.id = q.batch_id JOIN courses c ON c.id = b.course_id
+        FROM access_requests q JOIN users u ON u.id = q.user_id AND u.deleted_at IS NULL JOIN batches b ON b.id = q.batch_id JOIN courses c ON c.id = b.course_id
        WHERE q.status = 'pending' ORDER BY q.created_at LIMIT 50)
      UNION ALL
      (SELECT 'signup', u.id::text, u.name, 'New account', 'Waits for approval', u.created_at
         FROM users u WHERE u.approval = 'pending' AND u.active ORDER BY u.created_at LIMIT 50)
      UNION ALL
      (SELECT 'password', u.id::text, u.name, 'New password', 'Asks for a new password', q.created_at
-        FROM password_requests q JOIN users u ON u.id = q.user_id
+        FROM password_requests q JOIN users u ON u.id = q.user_id AND u.deleted_at IS NULL
        WHERE q.status = 'pending' ORDER BY q.created_at LIMIT 50)
      UNION ALL
      (SELECT 'ticket', t.id::text, u.name, t.subject, 'Waits for an answer', t.last_at

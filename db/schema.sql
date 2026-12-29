@@ -24,6 +24,10 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS photo_key text;
 -- The email is a made-up one (test accounts): never send anything to it, since the address may belong to a stranger
 -- who could then set the password. Cleared when an admin writes the real email.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS mail_hold boolean NOT NULL DEFAULT false;
+-- "Delete" in the Users list: the account is closed (active = false) and leaves every list, but its row stays, because
+-- certificates, results and invoices point at it. An admin can bring it back.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS deleted_by bigint REFERENCES users(id);
 DO $$ BEGIN
   ALTER TABLE users ADD CONSTRAINT users_approval_chk CHECK (approval IN ('pending', 'approved', 'rejected'));
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;

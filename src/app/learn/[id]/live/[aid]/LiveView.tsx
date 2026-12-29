@@ -9,6 +9,9 @@ import { LiveFrame } from './LiveFrame';
 import { Stage, type StageInfo } from './Stage';
 import { StudentLive } from './StudentLive';
 
+/** The office's own test student: sees the button that tries Zoom's own screens in our app (see ZOOM_SCREENS). */
+const ZOOM_TESTERS = [5];
+
 /** One live class, for the student page and the staff page (each passes its own way back). */
 export async function LiveView({ user, batchId, activityId, backHref, backLabel }: { user: CurrentUser; batchId: string; activityId: number; backHref: string; backLabel: string }) {
   const item = await openableActivity(user, activityId);
@@ -44,7 +47,7 @@ export async function LiveView({ user, batchId, activityId, backHref, backLabel 
         <ChevronLeft size={16} /> {backLabel}
       </Link>
       {student && canJoin(state) ? (
-        <StudentLive key={state} activityId={Number(item.id)} batchId={batchId} info={info} />
+        <StudentLive key={state} activityId={Number(item.id)} batchId={batchId} info={info} tester={ZOOM_TESTERS.includes(user.id)} />
       ) : !student ? (
         <LiveFrame activityId={Number(item.id)} backHref={backHref} info={info} />
       ) : state === 'upcoming' ? (

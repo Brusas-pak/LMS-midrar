@@ -5,7 +5,7 @@ import { ChevronRight, Inbox } from 'lucide-react';
 import { UserAvatar } from '@/components/UserAvatar';
 import { query } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { AddUserForm, ActiveToggle, UsersFilter } from './UserControls';
+import { AddUserForm, ActiveToggle, DeleteUser, UsersFilter } from './UserControls';
 import { ApprovalButtons, MoreTimeButtons, PasswordRequestButtons } from './ApprovalButtons';
 import { pendingAccessRequests } from '@/lib/accessRequests';
 import { pendingRequests } from '@/lib/pwRequests';
@@ -14,20 +14,21 @@ import { ExportMenu } from './ExportMenu';
 
 export const metadata = { title: 'Users' };
 
-type U = { id: string; name: string; email: string; phone: string; role: string; active: boolean; approval: string; n: string };
+type U = { id: string; name: string; email: string; phone: string; role: string; active: boolean; deleted: boolean; super_admin: boolean; approval: string; n: string };
 
 async function Content({ searchParams }: PageProps<'/admin/users'>) {
   const me = await requireUser('admin');
   const sp = await searchParams;
   const q = String(sp.q || '').trim();
-  const role = ['admin', 'trainer', 'student', 'disabled'].includes(String(sp.role)) ? String(sp.role) : '';
+  const role = ['admin', 'trainer', 'student', 'disabled', 'deleted'].includes(String(sp.role)) ? String(sp.role) : '';
 
   const users = await query<U>(
-    `SELECT id, name, email, phone, role, active, approval,
+    `SELECT id, name, email, phone, role, active, approval, super_admin, deleted_at IS NOT NULL AS deleted,
             CASE WHEN role = 'trainer' THEN (SELECT count(*) FROM batch_trainers t WHERE t.user_id = users.id AND t.active)
                  ELSE (SELECT count(*) FROM enrollments e WHERE e.user_id = users.id AND e.status = 'allowed') END AS n
        FROM users
-      WHERE CASE WHEN $1 = 'disabled' THEN NOT active ELSE ($1 = '' OR role = $1) AND (active OR $2 <> '') END
+      WHERE (deleted_at IS NOT NULL) = ($1 = 'deleted')
+        AND CASE WHEN $1 = 'deleted' THEN true WHEN $1 = 'disabled' THEN NOT active ELSE ($1 = '' OR role = $1) AND (active OR $2 <> '') END
         AND ($2 = '' OR name ILIKE '%' || $2 || '%' OR email ILIKE '%' || $2 || '%' OR phone ILIKE '%' || $2 || '%' OR id::text = $2)
         AND ($3::boolean OR NOT super_admin)
       ORDER BY id DESC LIMIT 200`,
@@ -50,7 +51,7 @@ async function Content({ searchParams }: PageProps<'/admin/users'>) {
       <div className="mb-5 flex flex-wrap items-end gap-3">
         <div className="mr-auto">
           <h1 className="text-xl font-bold tracking-tight">Users</h1>
-          <p className="text-sm text-muted">Admins, trainers and students. Open a name for the profile, enrollments and invoices. Accounts are disabled, never deleted; a disabled one moves to Disabled (search finds it too).</p>
+          <p className="text-sm text-muted">Admins, trainers and students. Open a name for the profile, enrollments and invoices. A disabled account moves to Disabled; a deleted one to Deleted, where it can be restored.</p>
         </div>
         <div className="flex flex-col items-stretch gap-2">
           <ExportMenu />
@@ -122,7 +123,7 @@ async function Content({ searchParams }: PageProps<'/admin/users'>) {
         <div className="card overflow-hidden">
           <UsersFilter q={q} role={role} />
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-sm [&_:is(td,th)]:!px-3">
               <thead className="bg-paper text-left text-xs text-muted">
                 <tr>
                   <th className="px-4 py-2">ID</th>
@@ -142,13 +143,18 @@ async function Content({ searchParams }: PageProps<'/admin/users'>) {
                     <td className="px-4 py-2">{u.phone || '—'}</td>
                     <td className="px-4 py-2 capitalize">{u.role}</td>
                     <td className="px-4 py-2">
-                      {u.approval === 'approved' ? (
+                      <div className="flex items-center gap-2">
+                      {u.deleted ? (
+                        <span className="rounded-full bg-paper px-2 py-0.5 text-xs font-semibold text-muted">Deleted</span>
+                      ) : u.approval === 'approved' ? (
                         <ActiveToggle id={Number(u.id)} active={u.active} self={Number(u.id) === me.id} />
                       ) : (
                         <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${u.approval === 'pending' ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-700'}`}>
                           {u.approval === 'pending' ? 'Waiting' : 'Rejected'}
                         </span>
                       )}
+                      {Number(u.id) !== me.id && !u.super_admin && (u.role !== 'admin' || me.superAdmin) && <DeleteUser id={Number(u.id)} name={u.name} role={u.role} deleted={u.deleted} />}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -174,7 +180,7 @@ async function Content({ searchParams }: PageProps<'/admin/users'>) {
 /** The phone app's list: search, one chip per kind, one line per person. */
 function AppUsers({ users, q, role, waiting }: { users: U[]; q: string; role: string; waiting: number }) {
   const pill = (u: U) =>
-    u.approval === 'pending' ? ['Waiting', 'bg-amber-50 text-amber-800'] : u.approval === 'rejected' ? ['Rejected', 'bg-red-50 text-red-700'] : !u.active ? ['Disabled', 'bg-paper text-muted']
+    u.deleted ? ['Deleted', 'bg-paper text-muted'] : u.approval === 'pending' ? ['Waiting', 'bg-amber-50 text-amber-800'] : u.approval === 'rejected' ? ['Rejected', 'bg-red-50 text-red-700'] : !u.active ? ['Disabled', 'bg-paper text-muted']
     : u.role === 'trainer' ? ['Trainer', 'bg-violet-50 text-violet-700'] : u.role === 'admin' ? ['Admin', 'bg-ink text-paper'] : ['Student', 'bg-emerald-50 text-emerald-700'];
   return (
     <div className="app-only">

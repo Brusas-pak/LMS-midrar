@@ -44,9 +44,11 @@ export async function importBulk(table: string[][]): Promise<{ ok: true; results
         results.push({ line: r.line, email: r.email, status: 'error', note: `Batch B-${r.batch} not found.` });
         continue;
       }
-      const have = await queryOne<{ id: string; role: string }>('SELECT id, role FROM users WHERE email = $1', [r.email]);
+      const have = await queryOne<{ id: string; role: string; deleted: boolean }>('SELECT id, role, deleted_at IS NOT NULL AS deleted FROM users WHERE email = $1', [r.email]);
       if (have) {
-        if (r.batch === null) {
+        if (have.deleted) {
+          results.push({ line: r.line, email: r.email, status: 'skipped', note: 'A deleted account has this email. Restore it first.' });
+        } else if (r.batch === null) {
           results.push({ line: r.line, email: r.email, status: 'skipped', note: 'Already has an account.' });
         } else if (have.role !== 'student') {
           results.push({ line: r.line, email: r.email, status: 'skipped', note: `Already an account (${have.role}); not enrolled.` });

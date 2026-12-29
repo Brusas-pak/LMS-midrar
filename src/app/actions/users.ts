@@ -10,6 +10,15 @@ import { batchName, tellStudents } from '@/lib/studentUpdates';
 
 const ROLES: Role[] = ['admin', 'trainer', 'student'];
 
+/** The account an admin wants to change. The super admin's own account is out of reach of every other admin. */
+async function reach(me: { id: number; superAdmin?: boolean }, userId: number) {
+  if (!Number.isSafeInteger(userId) || userId <= 0) return null;
+  return queryOne<{ role: Role; super_admin: boolean; deleted: boolean }>(
+    'SELECT role, super_admin, deleted_at IS NOT NULL AS deleted FROM users WHERE id = $1 AND (NOT super_admin OR id = $2 OR $3::boolean)',
+    [userId, me.id, !!me.superAdmin]
+  );
+}
+
 export async function createUser(
   _prev: { error?: string; created?: string } | undefined,
   form: FormData
@@ -28,9 +37,8 @@ export async function createUser(
   if (name.length > 120 || email.length > 200) return { error: 'Name or email is too long.' };
   const problem = passwordProblem(password);
   if (problem) return { error: problem };
-  if (await queryOne('SELECT 1 FROM users WHERE email = $1', [email])) {
-    return { error: 'A user with this email already exists.' };
-  }
+  const same = await queryOne<{ deleted: boolean }>('SELECT deleted_at IS NOT NULL AS deleted FROM users WHERE email = $1', [email]);
+  if (same) return { error: same.deleted ? 'A deleted account has this email. Open the Deleted list and restore it.' : 'A user with this email already exists.' };
 
   const row = await queryOne<{ id: string }>(
     'INSERT INTO users (name, email, phone, role, password_hash) VALUES ($1, $2, $3, $4, $5) RETURNING id',
@@ -45,10 +53,37 @@ export async function createUser(
 export async function setUserActive(userId: number, active: boolean): Promise<{ ok: boolean; error?: string }> {
   const admin = await requireUser('admin');
   if (userId === admin.id && !active) return { ok: false, error: 'You cannot disable your own account.' };
-  const row = await queryOne('UPDATE users SET active = $2 WHERE id = $1 RETURNING id', [userId, active]);
+  if (!(await reach(admin, userId))) return { ok: false, error: 'User not found.' };
+  const row = await queryOne('UPDATE users SET active = $2 WHERE id = $1 AND deleted_at IS NULL RETURNING id', [userId, !!active]);
   if (!row) return { ok: false, error: 'User not found.' };
   if (!active) await query('DELETE FROM sessions WHERE user_id = $1', [userId]);
   await audit(admin.id, active ? 'enable' : 'disable', 'user', userId);
+  revalidatePath('/admin/users');
+  revalidatePath(`/admin/users/${userId}`);
+  return { ok: true };
+}
+
+/**
+ * Delete (or bring back) an account. Admins only, never teachers; an admin's account only by the super admin; never
+ * your own or the super admin's. Deleted: signed out everywhere, cannot sign in, gone from the lists. Certificates,
+ * results and invoices stay valid, so nothing is erased.
+ */
+export async function setUserDeleted(userId: number, gone: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
+  const admin = await requireUser('admin');
+  const t = await reach(admin, userId);
+  if (!t) return { ok: false, error: 'User not found.' };
+  if (userId === admin.id) return { ok: false, error: 'You cannot delete your own account.' };
+  if (t.super_admin) return { ok: false, error: 'The super admin cannot be deleted.' };
+  if (t.role === 'admin' && !admin.superAdmin) return { ok: false, error: 'Only the super admin can delete or restore another admin.' };
+  const row = await queryOne(
+    gone
+      ? 'UPDATE users SET active = false, deleted_at = now(), deleted_by = $2 WHERE id = $1 AND deleted_at IS NULL RETURNING id'
+      : 'UPDATE users SET active = true, deleted_at = NULL, deleted_by = NULL WHERE id = $1 AND deleted_at IS NOT NULL AND $2::bigint IS NOT NULL RETURNING id',
+    [userId, admin.id]
+  );
+  if (!row) return { ok: false, error: 'This was already done. Reload the page.' };
+  if (gone) await query('DELETE FROM sessions WHERE user_id = $1', [userId]);
+  await audit(admin.id, gone ? 'delete' : 'restore', 'user', userId, { role: t.role });
   revalidatePath('/admin/users');
   revalidatePath(`/admin/users/${userId}`);
   return { ok: true };
@@ -73,6 +108,7 @@ export async function updateUser(
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'Email does not look right.' };
   if (phone === null) return { error: PHONE_ERROR };
   if (!ROLES.includes(role)) return { error: 'Pick a role.' };
+  if (!(await reach(admin, userId))) return { error: 'User not found.' };
   const before = await queryOne<{ role: Role; email: string }>('SELECT role, email FROM users WHERE id = $1', [userId]);
   if (!before) return { error: 'User not found.' };
   if (userId === admin.id && role !== before.role) return { error: 'You cannot change your own role.' };
@@ -104,6 +140,7 @@ export async function setUserPassword(
   const password = String(form.get('password') || '');
   const problem = passwordProblem(password);
   if (problem) return { error: problem };
+  if (!(await reach(admin, userId))) return { error: 'User not found.' };
   const row = await queryOne('UPDATE users SET password_hash = $2 WHERE id = $1 RETURNING id', [userId, await hashPassword(password)]);
   if (!row) return { error: 'User not found.' };
   await query('DELETE FROM sessions WHERE user_id = $1', [userId]);
@@ -122,7 +159,7 @@ export async function enrollUser(
   if (!ids.length) return { ok: false, error: 'Pick at least one batch.' };
   const exp = expires || null;
   if (exp && !/^\d{4}-\d{2}-\d{2}$/.test(exp)) return { ok: false, error: 'Pick a valid expiry date.' };
-  const student = await queryOne<{ role: string; active: boolean }>('SELECT role, active FROM users WHERE id = $1', [userId]);
+  const student = await queryOne<{ role: string; active: boolean }>('SELECT role, active FROM users WHERE id = $1 AND deleted_at IS NULL', [userId]);
   if (!student) return { ok: false, error: 'User not found.' };
   if (student.role !== 'student') return { ok: false, error: 'Only students can be enrolled.' };
   const ok = await query<{ id: string }>('SELECT id FROM batches WHERE id = ANY($1::bigint[]) AND NOT archived', [ids]);

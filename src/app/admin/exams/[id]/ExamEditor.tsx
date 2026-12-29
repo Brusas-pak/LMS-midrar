@@ -1,5 +1,6 @@
 'use client';
 
+import { removeRow } from '@/lib/removeRow';
 import { useState, useTransition } from 'react';
 import { Archive, Bold, Check, CircleCheck, Languages, Lock, Pencil, Plus, Upload, X } from 'lucide-react';
 import { DEFAULT_STYLE, RichText, SIZE_CLASS, type QuestionStyle } from '@/components/RichText';
@@ -133,7 +134,7 @@ export function ExamEditor({
                         <IconBtn
                           label="Archive question"
                           disabled={pending}
-                          onClick={() => confirm('Archive this question? It will be removed from the exam, not deleted.') && run(() => archiveQuestion(examId, q.id))}
+                          onClick={(e) => { const at = e.currentTarget; run(() => removeRow(at, { title: 'Take this question out?', text: 'It leaves the exam. It is kept in the archive, not deleted.', word: 'Take out' }, () => archiveQuestion(examId, q.id))); }}
                         >
                           <Archive size={14} />
                         </IconBtn>

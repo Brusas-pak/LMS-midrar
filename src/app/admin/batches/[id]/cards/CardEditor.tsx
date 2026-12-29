@@ -1,5 +1,6 @@
 'use client';
 
+import { removeRow } from '@/lib/removeRow';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { EyeOff, Pencil, Plus } from 'lucide-react';
@@ -69,7 +70,7 @@ export function CardEditor({ subjectId, cards }: { subjectId: number; cards: Car
                     <Pencil size={13} />
                   </button>
                   <button type="button" className="btn-ghost px-2 py-1 text-xs" aria-label="Hide card" disabled={pending}
-                    onClick={() => confirm('Hide this card from students?') && run(() => hideFlashcard(c.id), () => 'Card hidden.')}>
+                    onClick={(e) => { const at = e.currentTarget; run(() => removeRow(at, { title: 'Hide this card?', text: 'Students will not see it any more.', word: 'Hide' }, () => hideFlashcard(c.id)), () => 'Card hidden.'); }}>
                     <EyeOff size={13} />
                   </button>
                 </li>

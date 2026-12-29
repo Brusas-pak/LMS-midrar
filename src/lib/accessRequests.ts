@@ -31,7 +31,7 @@ export async function pendingAccessRequests(): Promise<AccessRequest[]> {
   const rows = await query<{ id: string; user_id: string; name: string; email: string; batch: string; course: string; note: string; expired: string; created_at: Date }>(
     `SELECT r.id, r.user_id, u.name, u.email, b.title AS batch, c.title AS course, r.note, to_char(LEAST(COALESCE(e.expires_at, b.end_date), COALESCE(b.end_date, e.expires_at)), 'YYYY-MM-DD') AS expired, r.created_at
        FROM access_requests r
-       JOIN users u ON u.id = r.user_id
+       JOIN users u ON u.id = r.user_id AND u.deleted_at IS NULL
        JOIN batches b ON b.id = r.batch_id
        JOIN courses c ON c.id = b.course_id
        LEFT JOIN enrollments e ON e.user_id = r.user_id AND e.batch_id = r.batch_id

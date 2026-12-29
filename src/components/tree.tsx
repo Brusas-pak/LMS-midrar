@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useTransition, type ReactNode } from 'react';
+import { useState, useTransition, type MouseEvent, type ReactNode } from 'react';
 import { Check, Pencil, Plus, Archive, X } from 'lucide-react';
 import { addNode, archiveNode, renameNode, type ActionResult, type Level } from '@/app/actions/courses';
+import { removeRow } from '@/lib/removeRow';
 
 const LABEL: Record<Level, string> = {
   qualification: 'qualification',
@@ -121,8 +122,9 @@ export function EditableTitle({
           <IconBtn label={`Rename ${LABEL[kind]}`} onClick={() => setEditing(true)}><Pencil size={14} /></IconBtn>
           <IconBtn
             label={`Archive ${LABEL[kind]}`}
-            onClick={() => {
-              if (confirm(`Archive this ${LABEL[kind]} "${title}"? It will be hidden, not deleted.`)) run(() => archiveNode(kind, id));
+            onClick={(e) => {
+              const at = e.currentTarget;
+              run(() => removeRow(at, { title: `Archive “${title}”?`, text: `This ${LABEL[kind]} and everything in it is hidden from students. Nothing is deleted.`, word: 'Archive' }, () => archiveNode(kind, id)));
             }}
             disabled={pending}
           >
@@ -142,7 +144,7 @@ export function IconBtn({
   children,
 }: {
   label: string;
-  onClick: () => void;
+  onClick: (e: MouseEvent<HTMLButtonElement>) => void;
   disabled?: boolean;
   children: ReactNode;
 }) {
@@ -154,7 +156,7 @@ export function IconBtn({
       onClick={(e) => {
         e.stopPropagation();
         e.preventDefault();
-        onClick();
+        onClick(e);
       }}
       disabled={disabled}
       className="rounded-lg p-1.5 text-muted hover:bg-paper hover:text-brand-dark disabled:opacity-40"

@@ -1,5 +1,6 @@
 'use client';
 
+import { removeRow } from '@/lib/removeRow';
 import { useState, useTransition } from 'react';
 import { Archive, ArrowDown, ArrowUp, Eye, EyeOff, HeartHandshake, Pencil, Plus } from 'lucide-react';
 import { archiveInitiative, moveInitiative, saveInitiative, setInitiativeVisible } from '@/app/actions/initiatives';
@@ -77,7 +78,7 @@ export function Initiatives({ rows, canEdit }: { rows: Initiative[]; canEdit: bo
                     </IconBtn>
                     <IconBtn
                       label="Archive"
-                      onClick={() => confirm(`Archive "${w.title}"? It will be hidden, not deleted.`) && run(() => archiveInitiative(w.id))}
+                      onClick={(e) => { const at = e.currentTarget; run(() => removeRow(at, { title: `Archive “${w.title}”?`, text: 'It is hidden, not deleted.', word: 'Archive' }, () => archiveInitiative(w.id))); }}
                       disabled={pending}
                     >
                       <Archive size={14} />

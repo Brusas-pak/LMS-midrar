@@ -362,6 +362,11 @@ html:not([data-view]) :is(.sk-courses, .sk-reminders), html[data-view='courses']
 /* A live class made or changed: one large window in the middle, a full sheet on a phone. */
 .class-dialog { position: fixed; inset: 0; width: min(62rem, calc(100vw - 3rem)); height: fit-content; max-width: none; max-height: calc(100svh - 3rem); margin: auto; padding: 0; border: 0; border-radius: 1.75rem; overflow: hidden; background: var(--color-surface); color: var(--color-ink); box-shadow: 0 30px 90px -20px rgb(40 24 10 / 0.5); }
 .class-dialog[open] { display: flex; animation: cd-in 0.36s var(--glide) both; }
+.class-dialog[data-size='m'] { width: min(42rem, calc(100vw - 3rem)); }
+.class-dialog[data-size='s'] { width: min(26rem, calc(100vw - 2rem)); }
+/* The bin in "Delete this?" (RemoveAsk) lifts its lid. */
+.bin-lid { transform-box: fill-box; transform-origin: 100% 100%; animation: bin-lid 0.9s 0.18s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+@keyframes bin-lid { 0% { transform: none; } 45% { transform: translateY(-2px) rotate(26deg); } 100% { transform: translateY(-1px) rotate(16deg); } }
 .class-dialog::backdrop { background: rgb(20 14 10 / 0.5); backdrop-filter: blur(5px); animation: glass-fade 0.25s ease-out both; }
 @keyframes cd-in { from { opacity: 0; transform: translateY(1.25rem) scale(0.97); } }
 .cd-in { display: flex; min-height: 0; width: 100%; flex-direction: column; }
@@ -377,12 +382,12 @@ html:not([data-view]) :is(.sk-courses, .sk-reminders), html[data-view='courses']
 .cd-pick:is([aria-pressed='true'], [data-on='true']) small { opacity: 0.85; }
 /* From here on the "another day" box under the days is shown instead. */
 @media (min-width: 640px) { .cd-other { display: none; } }
-@media (min-width: 900px) { .cd-body { grid-template-columns: minmax(0, 1fr) 19.5rem; } .cd-side { display: block; border-left: 1px solid var(--line); background: var(--color-paper); padding: 1.75rem 1.5rem; } }
+@media (min-width: 900px) { .cd-body:has(> .cd-side) { grid-template-columns: minmax(0, 1fr) 19.5rem; } .cd-side { display: block; border-left: 1px solid var(--line); background: var(--color-paper); padding: 1.75rem 1.5rem; } }
 @media (max-width: 640px) {
-  .class-dialog { inset: auto 0 0; width: 100%; max-height: calc(100svh - 1.5rem); margin: 0; border-radius: 1.625rem 1.625rem 0 0; padding-bottom: env(safe-area-inset-bottom); }
-  .class-dialog[open] { animation-name: sheet-in; }
+  .class-dialog:not([data-size='s']) { inset: auto 0 0; width: 100%; max-height: calc(100svh - 1.5rem); margin: 0; border-radius: 1.625rem 1.625rem 0 0; padding-bottom: env(safe-area-inset-bottom); }
+  .class-dialog[open]:not([data-size='s']) { animation-name: sheet-in; }
 }
-@media (prefers-reduced-motion: reduce) { .class-dialog[open], .class-dialog::backdrop { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .class-dialog[open], .class-dialog::backdrop, .bin-lid { animation: none; } }
 
 /* Drawer: the next step of a tap. */
 .drawer { position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; color: var(--color-ink); overflow: hidden; }

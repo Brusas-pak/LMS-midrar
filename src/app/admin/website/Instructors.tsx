@@ -1,5 +1,6 @@
 'use client';
 
+import { removeRow } from '@/lib/removeRow';
 import { useMemo, useState, useTransition } from 'react';
 import { ArrowDown, ArrowUp, Eye, EyeOff, Pencil, Plus, RotateCcw, Search, Trash2, UserRound } from 'lucide-react';
 import { archiveInstructor, moveInstructor, restoreInstructor, saveInstructor, setInstructorVisible, type InstructorInput } from '@/app/actions/instructors';
@@ -82,7 +83,7 @@ export function Instructors({ rows, deleted, courses, trainers }: { rows: Instru
                 <button
                   type="button"
                   aria-label={`Delete ${t.name}`}
-                  onClick={() => confirm(`Delete "${t.name}"? They leave the website at once. You can restore them later under “Deleted instructors”. Their trainer login is not touched.`) && run(() => archiveInstructor(t.id))}
+                  onClick={(e) => { const at = e.currentTarget; run(() => removeRow(at, { title: `Delete “${t.name}”?`, text: 'They leave the website at once. You can restore them under “Deleted instructors”. Their trainer login is not touched.' }, () => archiveInstructor(t.id))); }}
                   disabled={pending}
                   className="ml-auto flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
                 >

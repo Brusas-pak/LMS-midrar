@@ -1,5 +1,6 @@
 'use client';
 
+import { removeRow } from '@/lib/removeRow';
 import { useState, useTransition } from 'react';
 import { Archive, ArrowDown, ArrowUp, ExternalLink, Eye, EyeOff, Megaphone, Pencil, Plus, X } from 'lucide-react';
 import { archiveCampaign, moveCampaign, saveCampaign, setCampaignVisible, type CampaignInput } from '@/app/actions/campaigns';
@@ -51,7 +52,7 @@ export function Campaigns({ rows }: { rows: CampaignRow[] }) {
                 <IconBtn label="Move down" onClick={() => run(() => moveCampaign(c.id, 'down'))} disabled={pending || i === rows.length - 1}><ArrowDown size={14} /></IconBtn>
                 <IconBtn label={c.visible ? 'Hide from the website' : 'Show on the website'} onClick={() => run(() => setCampaignVisible(c.id, !c.visible))} disabled={pending}>{c.visible ? <Eye size={14} /> : <EyeOff size={14} />}</IconBtn>
                 <IconBtn label="Edit" onClick={() => setEditing(c.id)}><Pencil size={14} /></IconBtn>
-                <IconBtn label="Archive" onClick={() => confirm(`Archive "${c.title}"? It will be hidden, not deleted.`) && run(() => archiveCampaign(c.id))} disabled={pending}><Archive size={14} /></IconBtn>
+                <IconBtn label="Archive" onClick={(e) => { const at = e.currentTarget; run(() => removeRow(at, { title: `Archive “${c.title}”?`, text: 'It is hidden, not deleted.', word: 'Archive' }, () => archiveCampaign(c.id))); }} disabled={pending}><Archive size={14} /></IconBtn>
                 <a href={`/offers/${c.id}`} target="_blank" rel="noopener" className="ml-auto inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-brand-dark hover:underline">Open the page <ExternalLink size={13} /></a>
               </div>
             </div>

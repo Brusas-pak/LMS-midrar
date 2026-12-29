@@ -8,7 +8,7 @@ import { query, queryOne } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { listInvoices, METHOD_LABEL, dateText, money } from '@/lib/invoices';
 import { InvoiceTable } from '@/components/invoices/InvoiceTable';
-import { ActiveToggle } from '../UserControls';
+import { ActiveToggle, DeleteUser } from '../UserControls';
 import { Devices } from './Devices';
 import { TwoStepReset } from './TwoStepReset';
 import { twoStepState } from '@/lib/twoStep';
@@ -16,7 +16,7 @@ import { EnrollmentAction, EnrollPanel, InfoPanel, PasswordPanel, type Avail } f
 
 export const metadata = { title: 'User profile' };
 
-type U = { id: string; name: string; email: string; phone: string; city: string; country: string; role: string; active: boolean; mail_hold: boolean; created_at: Date | string; last_in: Date | string | null };
+type U = { id: string; name: string; email: string; phone: string; city: string; country: string; role: string; active: boolean; deleted: boolean; super_admin: boolean; mail_hold: boolean; created_at: Date | string; last_in: Date | string | null };
 
 const when = (d: Date | string | null) =>
   d ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Karachi' }).format(new Date(d)) : '—';
@@ -37,7 +37,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/users/[id]'>)
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
   const u = await queryOne<U>(
-    `SELECT id, name, email, phone, city, country, role, active, mail_hold, created_at,
+    `SELECT id, name, email, phone, city, country, role, active, super_admin, deleted_at IS NOT NULL AS deleted, mail_hold, created_at,
             GREATEST((SELECT max(created_at) FROM sessions WHERE user_id = users.id), (SELECT max(at) FROM security_log WHERE user_id = users.id AND kind IN ('login', 'login_new_device'))) AS last_in
        FROM users WHERE id = $1 AND ($2::boolean OR NOT super_admin OR id = $3)`,
     [id, me.superAdmin, me.id]
@@ -50,6 +50,8 @@ async function Content({ params, searchParams }: PageProps<'/admin/users/[id]'>)
   const self = id === me.id;
   const initials = u.name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('');
 
+  const canDelete = !self && !u.super_admin && (u.role !== 'admin' || me.superAdmin);
+
   const digits = u.phone.replace(/\D/g, '');
   const reach = digits.length >= 10 && digits.length <= 15;
 
@@ -60,7 +62,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/users/[id]'>)
         <section className="card p-5 text-center">
           <span className="mx-auto grid h-[4.25rem] w-[4.25rem] place-items-center rounded-full bg-night text-2xl font-bold text-white">{initials}</span>
           <h1 className="mt-3 text-[1.25rem] font-bold leading-tight tracking-tight" dir="auto">{u.name}</h1>
-          <p className="mt-1 text-[13px] text-muted"><span className="capitalize">{u.role}</span> · ID {u.id} · {u.active ? 'Active' : 'Disabled'}</p>
+          <p className="mt-1 text-[13px] text-muted"><span className="capitalize">{u.role}</span> · ID {u.id} · {u.deleted ? 'Deleted' : u.active ? 'Active' : 'Disabled'}</p>
           <p className="text-[13px] text-muted">Last sign-in {when(u.last_in)}</p>
           {reach && (
             <div className="mt-4 grid grid-cols-2 gap-2.5">
@@ -92,8 +94,9 @@ async function Content({ params, searchParams }: PageProps<'/admin/users/[id]'>)
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <ActiveToggle id={id} active={u.active} self={self} />
-            {!self && <PasswordPanel userId={id} />}
+            {u.deleted ? <span className="rounded-full bg-paper px-2.5 py-1 text-xs font-semibold text-muted">Deleted</span> : <ActiveToggle id={id} active={u.active} self={self} />}
+            {!self && !u.deleted && <PasswordPanel userId={id} />}
+              {canDelete && <DeleteUser big id={id} name={u.name} role={u.role} deleted={u.deleted} />}
           </div>
         </div>
         <nav className="flex gap-1 overflow-x-auto border-t border-line px-4 [scrollbar-width:none]">
@@ -122,8 +125,9 @@ async function Content({ params, searchParams }: PageProps<'/admin/users/[id]'>)
           <section className="app-only card mt-4 p-5">
             <h2 className="mb-3 font-bold tracking-tight">Account</h2>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <ActiveToggle id={id} active={u.active} self={self} />
-              {!self && <PasswordPanel userId={id} />}
+              {u.deleted ? <span className="rounded-full bg-paper px-2.5 py-1 text-xs font-semibold text-muted">Deleted</span> : <ActiveToggle id={id} active={u.active} self={self} />}
+              {!self && !u.deleted && <PasswordPanel userId={id} />}
+              {canDelete && <DeleteUser big id={id} name={u.name} role={u.role} deleted={u.deleted} />}
             </div>
           </section>
           {me.superAdmin && u.role !== 'student' && <TwoStepReset userId={id} on={(await twoStepState(id)).on} self={self} />}

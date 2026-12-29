@@ -16,7 +16,7 @@ export async function loadActivity(batchId: number, only: number[] | null = null
     query<{ id: string; name: string; email: string; phone: string; since: Date | string }>(
       `SELECT u.id, u.name, u.email, u.phone, e.created_at AS since
          FROM enrollments e JOIN users u ON u.id = e.user_id
-        WHERE e.batch_id = $1 AND e.status = 'allowed' AND u.role = 'student'
+        WHERE e.batch_id = $1 AND e.status = 'allowed' AND u.role = 'student' AND u.deleted_at IS NULL
         ORDER BY lower(u.name), u.id`,
       [batchId]
     ),

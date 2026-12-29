@@ -442,6 +442,16 @@ Then run `npm install`.
    - Home, Courses and Reminders share one address, so Next kept the old tab until the server answered. `StudentTabs` shows the coming tab's own shape on the tap; `TapBar` runs a thin line on top for every other link that takes longer than a moment.
    - `vercel logs function-invocations` durations include the wait for idle database connections to close (about 5 s): they do not measure how fast a page is.
 
+105. **A window for each kind of content, delete with a movement, delete a user, logo to the website (2026-12-29).**
+   - `components/Window.tsx` is the one large window; the class window uses it too. In a section: Upload (`UploadDialog`: name and choices for every file), Link (also changes the address later), Exam, and an edit window for what is already there (`ItemDialogs.tsx`, action `updateItem`). "Free demo" belongs to videos only (checked on the server, upload included), "Students can download" to files. The two "Next upload" pills are gone.
+   - New class: "Put the recording in this section" shows only when "Record this class" is on. Both need a paid Zoom plan.
+   - `lib/removeRow.ts` + `components/RemoveAsk.tsx` (staff layout): asks, the row falls away, the server is told, and the row comes back if it says no. Used for content, course tree, cards, exam questions, banners, welfare, blogs, campaigns and instructors.
+   - Users: Delete and Restore (`setUserDeleted`, `users.deleted_at`). Admins only; an admin only by the super admin; never oneself or the super admin. The account is closed and leaves the lists; certificates, results and invoices stay. "Deleted" is a filter in the list.
+   - Security: an ordinary admin could change the super admin's password, email or status through the server actions. Closed (`reach()` in actions/users.ts).
+   - The logo in the side menu: from the first page it opens the website (still signed in), from any other page the first page.
+   - Zoom screens: no crash since 1.4.3, but nobody has opened them either (the phone is signed in as a student). The office's test student (`ZOOM_TESTERS` in LiveView.tsx) now has the "Test Zoom's own screens" button too.
+   - `/download` must always offer the newest app that is safe for students. That is 1.3.0 while Zoom's screens are off: it opens the same live site. The 200 MB app also does not fit on the demo hosting.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

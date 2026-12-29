@@ -19,7 +19,7 @@ export async function loadContent(batchId: number, only: number[] | null = null)
               to_char(COALESCE(e.expires_at, b.end_date), 'YYYY-MM-DD') AS until,
               COALESCE(e.expires_at < CURRENT_DATE OR (b.end_date < CURRENT_DATE AND NOT COALESCE(e.expires_at > b.end_date, false)), false) AS over
          FROM enrollments e JOIN users u ON u.id = e.user_id JOIN batches b ON b.id = e.batch_id
-        WHERE e.batch_id = $1 AND u.role = 'student' ORDER BY lower(u.name), u.id`,
+        WHERE e.batch_id = $1 AND u.role = 'student' AND u.deleted_at IS NULL ORDER BY lower(u.name), u.id`,
       [batchId]
     ),
     query<{ id: string; title: string; kind: string; subject_id: string; subject: string; section_id: string; section: string; ends: Date | string | null }>(

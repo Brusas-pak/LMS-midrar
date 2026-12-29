@@ -1,5 +1,6 @@
 'use client';
 
+import { removeRow } from '@/lib/removeRow';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Archive, ArrowDown, ArrowUp, Eye, EyeOff, Plus } from 'lucide-react';
@@ -72,7 +73,7 @@ function BannerRow({ b, first, last }: { b: Banner; first: boolean; last: boolea
         <IconBtn
           label="Archive banner"
           disabled={pending}
-          onClick={() => confirm('Archive this banner? It leaves the home page; nothing is deleted.') && run(() => archiveBanner(b.id))}
+          onClick={(e) => { const at = e.currentTarget; run(() => removeRow(at, { title: 'Archive this banner?', text: 'It leaves the home page. Nothing is deleted.', word: 'Archive' }, () => archiveBanner(b.id))); }}
         >
           <Archive size={15} />
         </IconBtn>

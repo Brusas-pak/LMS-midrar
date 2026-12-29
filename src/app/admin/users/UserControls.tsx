@@ -5,8 +5,9 @@ import { useState, useTransition } from 'react';
 import { useKeepForm } from '@/components/useKeepForm';
 import { PhoneNote, usePhoneCheck } from '@/components/usePhoneCheck';
 import { useRouter } from 'next/navigation';
-import { Search } from 'lucide-react';
-import { createUser, setUserActive } from '@/app/actions/users';
+import { RotateCcw, Search, Trash2 } from 'lucide-react';
+import { removeRow } from '@/lib/removeRow';
+import { createUser, setUserActive, setUserDeleted } from '@/app/actions/users';
 import { FormError } from '@/components/forms';
 
 export function AddUserForm() {
@@ -75,12 +76,46 @@ export function ActiveToggle({ id, active, self }: { id: number; active: boolean
   );
 }
 
+/** Admins only (the server checks again). In the list the row falls away; on the profile (`big`) the page turns to "Deleted". */
+export function DeleteUser({ id, name, role, deleted, big = false }: { id: number; name: string; role: string; deleted: boolean; big?: boolean }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [error, setError] = useState('');
+  const look = big ? 'min-h-11 px-4 text-sm border border-line' : 'h-9 justify-center px-2.5 text-xs';
+  const keeps = role === 'student' ? 'Their certificates, results and invoices are kept.' : role === 'trainer' ? 'Their classes and courses are kept.' : 'What they did stays in the log.';
+  return (
+    <>
+      <button
+        type="button"
+        disabled={pending}
+        aria-label={`${deleted ? 'Restore' : 'Delete'} ${name}`}
+        title={deleted ? 'Restore' : 'Delete'}
+        onClick={(e) => {
+          const at = e.currentTarget;
+          start(async () => {
+            const r = deleted
+              ? await setUserDeleted(id, false)
+              : await removeRow(at, { title: `Delete ${name}?`, text: `They are signed out now and cannot sign in again. ${keeps} You can bring the account back from the Deleted list.` }, () => setUserDeleted(id, true));
+            setError(r.ok ? '' : r.error);
+            if (r.ok) router.refresh();
+          });
+        }}
+        className={`inline-flex items-center gap-1.5 rounded-lg font-semibold transition disabled:opacity-50 ${look} ${deleted ? 'text-brand-dark hover:bg-brand-soft' : 'text-red-600 hover:bg-red-50'}`}
+      >
+        {deleted ? <RotateCcw size={14} /> : <Trash2 size={15} />} {deleted ? 'Restore' : big && 'Delete'}
+      </button>
+      {error && <span role="alert" className="text-xs text-red-600">{error}</span>}
+    </>
+  );
+}
+
 const ROLES = [
   ['', 'All'],
   ['student', 'Students'],
   ['trainer', 'Trainers'],
   ['admin', 'Admins'],
   ['disabled', 'Disabled'],
+  ['deleted', 'Deleted'],
 ];
 
 export function UsersFilter({ q, role, app = false }: { q: string; role: string; app?: boolean }) {

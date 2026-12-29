@@ -51,15 +51,16 @@ export async function PUT(request: NextRequest) {
   }
   if (size === 0) return fail(400, 'The file is empty.');
 
+  const isDemo = demo && type.kind === 'video'; // only a video can be a free demo
   const row = await queryOne<{ id: string }>(
     `INSERT INTO activities (section_id, kind, title, file_key, file_name, mime, size_bytes, created_by, is_demo, allow_download, sort)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
              COALESCE((SELECT MAX(sort) + 1 FROM activities WHERE section_id = $1), 0))
      RETURNING id`,
-    [sectionId, type.kind, title, key, name, type.mime, size, user.id, demo, download]
+    [sectionId, type.kind, title, key, name, type.mime, size, user.id, isDemo, download]
   );
   const id = Number(row!.id);
-  await audit(user.id, 'upload', 'activity', id, { sectionId, title, name, size, demo, download });
+  await audit(user.id, 'upload', 'activity', id, { sectionId, title, name, size, demo: isDemo, download });
   revalidatePath(`/admin/batches/${section.batch_id}`);
   return Response.json({ ok: true, id });
 }

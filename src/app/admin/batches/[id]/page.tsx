@@ -113,7 +113,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
                  JOIN sections x ON x.id = a.section_id JOIN subjects s ON s.id = x.subject_id
                 WHERE w.user_id = u.id AND w.completed AND s.batch_id = e.batch_id AND ($2::boolean OR s.id = ANY($3::bigint[]))) AS watched
          FROM enrollments e JOIN users u ON u.id = e.user_id
-        WHERE e.batch_id = $1 ORDER BY u.name`,
+        WHERE e.batch_id = $1 AND u.deleted_at IS NULL ORDER BY u.name`,
       [id, canEdit, subjectIds]
     )
   ).map<Enrolled>((r) => ({

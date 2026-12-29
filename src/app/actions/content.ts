@@ -32,17 +32,23 @@ const cleanTitle = (t: string) => {
 
 // ── Items inside sections ────────────────────────────────────────────────────
 
-export async function addLink(sectionId: number, title: string, url: string): Promise<ActionResult> {
-  const admin = await requireUser('admin');
-  const t = cleanTitle(title);
-  if (!t) return { ok: false, error: 'Write a title (up to 150 characters).' };
+/** A web link as it is stored, or what is wrong with it. */
+function webLink(url: string): { url: string } | { error: string } {
   let u: URL;
   try {
     u = new URL(String(url || '').trim());
   } catch {
-    return { ok: false, error: 'Paste a full link starting with https://' };
+    return { error: 'Paste a full link starting with https://' };
   }
-  if (u.protocol !== 'https:' && u.protocol !== 'http:') return { ok: false, error: 'Only web links (https://) are allowed.' };
+  return u.protocol === 'https:' || u.protocol === 'http:' ? { url: u.toString() } : { error: 'Only web links (https://) are allowed.' };
+}
+
+export async function addLink(sectionId: number, title: string, url: string): Promise<ActionResult> {
+  const admin = await requireUser('admin');
+  const t = cleanTitle(title);
+  if (!t) return { ok: false, error: 'Write a title (up to 150 characters).' };
+  const link = webLink(url);
+  if ('error' in link) return { ok: false, error: link.error };
 
   const section = await queryOne<{ batch_id: string }>(
     'SELECT s.batch_id FROM sections x JOIN subjects s ON s.id = x.subject_id WHERE x.id = $1 AND NOT x.archived',
@@ -53,22 +59,40 @@ export async function addLink(sectionId: number, title: string, url: string): Pr
     `INSERT INTO activities (section_id, kind, title, url, created_by, sort)
      VALUES ($1, 'link', $2, $3, $4, COALESCE((SELECT MAX(sort) + 1 FROM activities WHERE section_id = $1), 0))
      RETURNING id`,
-    [sectionId, t, u.toString(), admin.id]
+    [sectionId, t, link.url, admin.id]
   );
   const id = Number(row!.id);
-  await audit(admin.id, 'create', 'activity', id, { kind: 'link', title: t, url: u.toString() });
+  await audit(admin.id, 'create', 'activity', id, { kind: 'link', title: t, url: link.url });
   refresh(Number(section.batch_id));
   return { ok: true, id };
 }
 
-export async function renameActivity(id: number, title: string): Promise<ActionResult> {
+/**
+ * The edit window of a file, a link or an exam, saved in one go. What does not belong to the item's kind is ignored:
+ * only a video can be put out as a free demo, only a file can be downloaded, only a link has an address.
+ */
+export async function updateItem(id: number, v: { title: string; url?: string; visible?: boolean; demo?: boolean; download?: boolean }): Promise<ActionResult> {
   const admin = await requireUser('admin');
-  const t = cleanTitle(title);
+  const t = cleanTitle(v?.title);
   if (!t) return { ok: false, error: 'Write a title (up to 150 characters).' };
-  const before = await queryOne<{ title: string }>('SELECT title FROM activities WHERE id = $1', [id]);
-  if (!before) return { ok: false, error: 'Not found.' };
-  await query('UPDATE activities SET title = $2 WHERE id = $1', [id, t]);
-  await audit(admin.id, 'rename', 'activity', id, { from: before.title, to: t });
+  const was = await queryOne<{ kind: string; title: string; url: string | null; visible: boolean; is_demo: boolean; allow_download: boolean }>(
+    "SELECT kind, title, url, visible, is_demo, allow_download FROM activities WHERE id = $1 AND NOT archived AND kind <> 'live'",
+    [Math.trunc(Number(id)) || 0]
+  );
+  if (!was) return { ok: false, error: 'Not found.' };
+  const link = was.kind === 'link' && v.url !== undefined ? webLink(v.url) : null;
+  if (link && 'error' in link) return { ok: false, error: link.error };
+  const flag = (x: unknown, old: boolean) => (typeof x === 'boolean' ? x : old);
+  const now = {
+    title: t,
+    url: link ? link.url : was.url,
+    visible: flag(v.visible, was.visible),
+    is_demo: was.kind === 'video' ? flag(v.demo, was.is_demo) : was.is_demo && v.demo !== false,
+    allow_download: ['link', 'exam'].includes(was.kind) ? was.allow_download : flag(v.download, was.allow_download),
+  };
+  await query('UPDATE activities SET title = $2, url = $3, visible = $4, is_demo = $5, allow_download = $6 WHERE id = $1', [id, now.title, now.url, now.visible, now.is_demo, now.allow_download]);
+  const changed = Object.fromEntries((Object.keys(now) as (keyof typeof now)[]).filter((k) => now[k] !== was[k]).map((k) => [k, { from: was[k], to: now[k] }]));
+  if (Object.keys(changed).length) await audit(admin.id, 'update', 'activity', id, changed);
   refresh(await batchOfActivity(id));
   return { ok: true };
 }

@@ -12,6 +12,7 @@ import { ThemeToggle } from './ThemeToggle';
 import { AccountMenu } from './AccountMenu';
 import { BackButton } from './BackButton';
 import { AppBars } from './AppBars';
+import { HomeLogo } from './HomeLogo';
 import { AppPush } from './AppPush';
 import { BellCount } from './waiting';
 
@@ -34,15 +35,7 @@ export function StudentShell({ children, focus = false }: { children: ReactNode;
         <>
           <aside id="side-nav" className="side-nav site-only">
             <div className="mb-5 flex items-start justify-between gap-2">
-              <Link href="/dashboard" className="flex min-w-0 items-center gap-2.5 px-2 pt-1">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white">
-                  <Image src="/logo.png" alt="" width={32} height={23} style={{ height: 'auto' }} />
-                </span>
-                <span>
-                  <span className="block text-sm font-bold tracking-tight">Al Midrar</span>
-                  <span className="block text-xs text-white/60">Student</span>
-                </span>
-              </Link>
+              <HomeLogo home="/dashboard" sub="Student" />
               <SidebarToggle place="sidebar" />
             </div>
             <nav aria-label="Main">

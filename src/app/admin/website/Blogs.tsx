@@ -1,5 +1,6 @@
 'use client';
 
+import { removeRow } from '@/lib/removeRow';
 import { useRef, useState, useTransition } from 'react';
 import { BookOpenText, ExternalLink, Eye, EyeOff, ImagePlus, Pencil, Plus, RotateCcw, Search, Trash2 } from 'lucide-react';
 import { readBlog, saveBlog, setBlogDeleted, setBlogVisible, type BlogInput } from '@/app/actions/blog';
@@ -73,7 +74,7 @@ export function Blogs({ rows, deleted, categories, today }: { rows: BlogRow[]; d
                   type="button"
                   aria-label={`Delete ${r.title}`}
                   disabled={pending}
-                  onClick={() => confirm(`Delete "${r.title}"? It leaves the website at once. You can bring it back under “Deleted blogs”.`) && run(() => setBlogDeleted(r.id, true))}
+                  onClick={(e) => { const at = e.currentTarget; run(() => removeRow(at, { title: `Delete “${r.title}”?`, text: 'It leaves the website at once. You can bring it back under “Deleted blogs”.' }, () => setBlogDeleted(r.id, true))); }}
                   className="flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
                 >
                   <Trash2 size={14} /> Delete

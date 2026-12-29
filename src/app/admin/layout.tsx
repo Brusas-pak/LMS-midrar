@@ -1,6 +1,4 @@
 import { Suspense } from 'react';
-import Image from 'next/image';
-import Link from 'next/link';
 import { LogOut } from 'lucide-react';
 import { logout } from '@/app/actions/auth';
 import { requireUser } from '@/lib/auth';
@@ -14,6 +12,8 @@ import { BackButton } from '@/components/BackButton';
 import { StaffAccountMenu } from '@/components/StaffAccountMenu';
 import { SidebarToggle } from './SidebarToggle';
 import { AppBars } from '@/components/AppBars';
+import { HomeLogo } from '@/components/HomeLogo';
+import { RemoveAsk } from '@/components/RemoveAsk';
 
 /** The menu for this user's role (needs the session, so it streams in). */
 async function RoleNav() {
@@ -52,18 +52,11 @@ async function Who() {
 export default function AdminLayout({ children }: LayoutProps<'/admin'>) {
   return (
     <div className="dash flex min-h-svh">
+      <RemoveAsk />
       {/* Computer: the header button slides the menu out to the left and back (kept in this browser). Phone: it slides over the page. */}
       <aside id="side-nav" className="side-nav site-only">
         <div className="mb-5 flex items-start justify-between gap-2">
-          <Link href="/admin" className="flex min-w-0 items-center gap-2.5 px-2 pt-1">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white">
-              <Image src="/logo.png" alt="" width={32} height={23} style={{ height: 'auto' }} />
-            </span>
-            <span>
-              <span className="block text-sm font-bold tracking-tight">Al Midrar</span>
-              <span className="block whitespace-nowrap text-xs text-white/60">Learning Management</span>
-            </span>
-          </Link>
+          <HomeLogo home="/admin" sub="Learning Management" />
           <SidebarToggle place="sidebar" />
         </div>
         <nav aria-label="Main">

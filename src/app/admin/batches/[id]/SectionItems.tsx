@@ -1,16 +1,18 @@
 'use client';
 
 import { IdChip } from '@/components/IdChip';
-import { useRef, useState, useTransition } from 'react';
+import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Trash2, ArrowDown, ArrowUp, Check, ClipboardCheck, Download, Eye, EyeOff, Globe, Link2, Pencil, Upload, Video, X } from 'lucide-react';
+import { Trash2, ArrowDown, ArrowUp, ClipboardCheck, Eye, EyeOff, Link2, Pencil, Upload, Video, X } from 'lucide-react';
 import { createExam } from '@/app/actions/exams';
-import { addLink, archiveActivity, moveActivity, renameActivity, scheduleLiveClass, setActivityFlag, updateLiveClass } from '@/app/actions/content';
+import { addLink, archiveActivity, moveActivity, scheduleLiveClass, setActivityFlag, updateItem, updateLiveClass } from '@/app/actions/content';
 import type { ActionResult } from '@/app/actions/courses';
 import { IconBtn } from '@/components/tree';
 import { Sortable } from '@/components/Sortable';
 import { KindIcon, KIND_LABEL, formatSize } from '@/components/kinds';
+import { removeRow } from '@/lib/removeRow';
 import { ClassDialog, type ZoomChoice } from './ClassDialog';
+import { ExamDialog, FileDialog, LinkDialog, UploadDialog, type NewFile } from './ItemDialogs';
 import { CopyItemButton, PasteItem } from './SectionClipboard';
 
 export type Item = {
@@ -74,70 +76,64 @@ function useRun() {
 
 function Row({ item, canEdit, manageLive = false, first, last }: { item: Item; canEdit: boolean; manageLive?: boolean; first: boolean; last: boolean }) {
   const [editing, setEditing] = useState(false);
-  const [liveEdit, setLiveEdit] = useState(false);
   const router = useRouter();
-  const deleteLive = () => {
-    if (confirm(`Delete the live class "${item.title}"? The meeting is deleted in Zoom too, and the link stops working. The record stays in the archive.`)) {
-      run(() => archiveActivity(item.id), () => router.refresh());
-    }
-  };
-  const editLive = () => {
-    setError('');
-    setLiveEdit(true);
-  };
-  const [title, setTitle] = useState(item.title);
   const { pending, error, setError, run } = useRun();
+  const edit = () => {
+    setError('');
+    setEditing(true);
+  };
+  const close = () => {
+    setEditing(false);
+    setError('');
+  };
+  const saved = () => {
+    setEditing(false);
+    router.refresh();
+  };
+  const remove = (at: Element) =>
+    run(
+      () =>
+        removeRow(
+          at,
+          {
+            title: `Delete “${item.title}”?`,
+            text: item.live
+              ? 'The meeting is deleted in Zoom too, and the link stops working. The record stays in the archive.'
+              : 'Students will not see it any more. A copy stays in the archive.',
+          },
+          () => archiveActivity(item.id)
+        ),
+      () => router.refresh()
+    );
   const href = item.kind === 'link' ? item.url! : item.kind === 'live' && item.live ? `/admin/batches/${item.live.batchId}/live/${item.id}` : item.kind === 'exam' ? `/admin/exams/${item.id}` : `/api/files/${item.id}`;
 
   return (
     <div id={`c-${item.id}`} className={`open-row group scroll-mt-24 px-4 py-2.5 target:bg-brand/10 ${item.visible ? '' : 'bg-paper/60'}`}>
       <div className="lesson-row flex items-center gap-3">
         <KindIcon kind={item.kind} />
-        {editing ? (
-          <div className="flex flex-1 items-center gap-1">
-            <input
-              autoFocus
-              className="input py-1"
-              value={title}
-              disabled={pending}
-              onChange={(e) => setTitle(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') run(() => renameActivity(item.id, title), () => setEditing(false));
-                if (e.key === 'Escape') setEditing(false);
-              }}
-            />
-            <IconBtn label="Save" onClick={() => run(() => renameActivity(item.id, title), () => setEditing(false))}>
-              <Check size={15} />
-            </IconBtn>
-            <IconBtn label="Cancel" onClick={() => { setTitle(item.title); setEditing(false); }}>
-              <X size={15} />
-            </IconBtn>
-          </div>
-        ) : (
-          <a href={href} target={item.kind === 'exam' || item.kind === 'live' ? undefined : '_blank'} rel="noopener noreferrer" className="min-w-0 flex-1 hover:text-brand-dark">
-            <span className="block truncate text-sm font-medium">{item.title}</span>
-            <span className="text-xs text-muted">
-              {KIND_LABEL[item.kind]}
-              {item.live && ` · ${item.live.when} · ${item.live.attended} joined`}
-              {item.size ? ` · ${formatSize(item.size)}` : ''}
-              {!item.visible && ' · hidden from students'}
-              {item.kind === 'exam' && ' · open to add questions, times and see results'}
-              {item.allowDownload && item.kind !== 'link' && item.kind !== 'live' && item.kind !== 'exam' && !canEdit && ' · download on'}
-              {item.demo && !canEdit && ' · free demo'}
-            </span>
-          </a>
-        )}
+        <a href={href} target={item.kind === 'exam' || item.kind === 'live' ? undefined : '_blank'} rel="noopener noreferrer" className="min-w-0 flex-1 hover:text-brand-dark">
+          <span className="block truncate text-sm font-medium">{item.title}</span>
+          <span className="text-xs text-muted">
+            {KIND_LABEL[item.kind]}
+            {item.live && ` · ${item.live.when} · ${item.live.attended} joined`}
+            {item.size ? ` · ${formatSize(item.size)}` : ''}
+            {!item.visible && ' · hidden from students'}
+            {item.kind === 'exam' && ' · open to add questions, times and see results'}
+            {item.allowDownload && item.kind !== 'link' && item.kind !== 'live' && item.kind !== 'exam' && ' · download on'}
+            {item.demo && ' · free demo'}
+          </span>
+        </a>
         {!canEdit && manageLive && item.live && (
           <span className="flex shrink-0 items-center gap-0.5">
-            <IconBtn label="Edit class" onClick={editLive} disabled={pending}>
+            <IconBtn label="Edit class" onClick={edit} disabled={pending}>
               <Pencil size={14} />
             </IconBtn>
-            <IconBtn label="Delete class (also in Zoom)" onClick={deleteLive} disabled={pending}>
+            <IconBtn label="Delete class (also in Zoom)" onClick={(e) => remove(e.currentTarget)} disabled={pending}>
               <Trash2 size={14} />
             </IconBtn>
           </span>
         )}
-        {canEdit && !editing && (
+        {canEdit && (
           <span className="lesson-acts flex shrink-0 items-center gap-0.5 transition [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-within:opacity-100">
             <IconBtn label="Move up" onClick={() => run(() => moveActivity(item.id, 'up'))} disabled={pending || first}>
               <ArrowUp size={14} />
@@ -153,17 +149,12 @@ function Row({ item, canEdit, manageLive = false, first, last }: { item: Item; c
               {item.visible ? <Eye size={14} /> : <EyeOff size={14} />}
             </IconBtn>
             {!item.live && <CopyItemButton id={item.id} title={item.title} />}
-            <IconBtn label={item.live ? 'Edit class' : 'Rename item'} onClick={() => (item.live ? editLive() : setEditing(true))}>
+            <IconBtn label={item.live ? 'Edit class' : 'Edit'} onClick={edit}>
               <Pencil size={14} />
             </IconBtn>
             <IconBtn
               label={item.kind === 'live' ? 'Delete class (also in Zoom)' : 'Delete item'}
-              onClick={() => {
-                const msg = item.kind === 'live'
-                  ? `Delete the live class "${item.title}"? The meeting is deleted in Zoom too, and the link stops working. The record stays in the archive.`
-                  : `Delete "${item.title}"? Students will not see it any more. A copy stays in the archive.`;
-                if (confirm(msg)) run(() => archiveActivity(item.id));
-              }}
+              onClick={(e) => remove(e.currentTarget)}
               disabled={pending}
             >
               <Trash2 size={14} />
@@ -171,72 +162,53 @@ function Row({ item, canEdit, manageLive = false, first, last }: { item: Item; c
           </span>
         )}
         {/* Always last, so the IDs stand in one column whatever buttons a row has. */}
-        {!editing && <IdChip code={`C-${item.id}`} />}
+        <IdChip code={`C-${item.id}`} />
       </div>
-      {canEdit && !editing && item.kind !== 'live' && item.kind !== 'exam' && (
-        <div className="mt-2 flex flex-wrap gap-2 pl-8">
-          <Pill
-            on={item.demo}
-            disabled={pending}
-            icon={<Globe size={13} />}
-            label="Free demo"
-            title={item.demo ? 'Visitors can open this without an account. Press to stop.' : 'Let visitors open this on the course page, without an account'}
-            onClick={() => {
-              if (!item.demo && !confirm(`Show "${item.title}" as a free demo? Anyone on the website can open it without an account.`)) return;
-              run(() => setActivityFlag(item.id, 'is_demo', !item.demo));
-            }}
+      {editing &&
+        (item.live ? (
+          <ClassDialog
+            start={{ title: item.title, when: item.live.local, minutes: item.live.minutes }}
+            lead={item.live.lead}
+            pending={pending}
+            error={error}
+            onSave={(c) => run(() => updateLiveClass(item.id, c.title, c.when, c.minutes), saved)}
+            onClose={close}
           />
-          {item.kind !== 'link' && (
-            <Pill
-              on={item.allowDownload}
-              disabled={pending}
-              icon={<Download size={13} />}
-              label="Students can download"
-              title={item.allowDownload ? 'Enrolled students can save this file. Press to stop.' : 'Let enrolled students save this file'}
-              onClick={() => run(() => setActivityFlag(item.id, 'allow_download', !item.allowDownload))}
-            />
-          )}
-          {item.demo && !item.visible && <span className="self-center text-xs text-amber-700">Hidden, so the demo is not shown either.</span>}
-        </div>
-      )}
-      {liveEdit && item.live && (
-        <ClassDialog
-          start={{ title: item.title, when: item.live.local, minutes: item.live.minutes }}
-          lead={item.live.lead}
-          pending={pending}
-          error={error}
-          onSave={(c) => run(() => updateLiveClass(item.id, c.title, c.when, c.minutes), () => { setLiveEdit(false); router.refresh(); })}
-          onClose={() => { setLiveEdit(false); setError(''); }}
-        />
-      )}
-      {error && !liveEdit && <p className="mt-1 text-xs text-red-600">{error}</p>}
+        ) : item.kind === 'link' ? (
+          <LinkDialog start={{ title: item.title, url: item.url ?? '', visible: item.visible }} pending={pending} error={error} onSave={(v) => run(() => updateItem(item.id, v), saved)} onClose={close} />
+        ) : (
+          <FileDialog
+            kind={item.kind}
+            size={item.size}
+            start={{ title: item.title, visible: item.visible, demo: item.demo, download: item.allowDownload }}
+            pending={pending}
+            error={error}
+            onSave={(v) => run(() => updateItem(item.id, v), saved)}
+            onClose={close}
+          />
+        ))}
+      {error && !editing && <p className="mt-1 text-xs text-red-600">{error}</p>}
     </div>
   );
 }
 
-type Upload = { name: string; percent: number; error?: string };
+type Upload = { key: string; name: string; percent: number; error?: string };
 
 function AddBar({ sectionId, zoomReady, zoomAccounts, recDefault }: { sectionId: number; zoomReady: boolean; zoomAccounts: ZoomChoice[]; recDefault: boolean }) {
   const router = useRouter();
-  const fileRef = useRef<HTMLInputElement>(null);
   const [uploads, setUploads] = useState<Upload[]>([]);
-  const [linkOpen, setLinkOpen] = useState(false);
-  const [linkTitle, setLinkTitle] = useState('');
-  const [linkUrl, setLinkUrl] = useState('');
-  const [liveOpen, setLiveOpen] = useState(false);
-  const [examOpen, setExamOpen] = useState(false);
-  const [exam, setExam] = useState({ title: '', opens: '', closes: '', minutes: '30' });
+  const [open, setOpen] = useState<'live' | 'link' | 'exam' | null>(null);
+  /** Files dropped on the tile, or none: the upload window is open. */
+  const [picking, setPicking] = useState<File[] | null>(null);
   const [drag, setDrag] = useState(false);
-  const [upDemo, setUpDemo] = useState(false);
-  const [upDown, setUpDown] = useState(false);
   const { pending, error, setError, run } = useRun();
 
-  const uploadOne = (file: File, index: number) =>
+  const uploadOne = (f: NewFile, key: string) =>
     new Promise<void>((resolve) => {
       const set = (patch: Partial<Upload>) =>
-        setUploads((u) => u.map((x, i) => (i === index ? { ...x, ...patch } : x)));
+        setUploads((u) => u.map((x) => (x.key === key ? { ...x, ...patch } : x)));
       const xhr = new XMLHttpRequest();
-      const q = new URLSearchParams({ section: String(sectionId), name: file.name, demo: upDemo ? '1' : '0', download: upDown ? '1' : '0' });
+      const q = new URLSearchParams({ section: String(sectionId), name: f.file.name, title: f.title, demo: f.demo ? '1' : '0', download: f.download ? '1' : '0' });
       xhr.open('PUT', `/api/upload?${q}`);
       xhr.upload.onprogress = (e) => e.lengthComputable && set({ percent: Math.round((e.loaded / e.total) * 100) });
       xhr.onload = () => {
@@ -254,30 +226,39 @@ function AddBar({ sectionId, zoomReady, zoomAccounts, recDefault }: { sectionId:
         set({ error: 'Connection lost. Try again.' });
         resolve();
       };
-      xhr.send(file);
+      xhr.send(f.file);
     });
 
-  const onFiles = async (files: FileList | null) => {
-    if (!files?.length) return;
-    const list = Array.from(files);
-    const startAt = uploads.length;
-    setUploads((u) => [...u, ...list.map((f) => ({ name: f.name, percent: 0 }))]);
-    for (let i = 0; i < list.length; i++) await uploadOne(list[i], startAt + i); // one at a time
-    if (fileRef.current) fileRef.current.value = '';
+  const upload = async (files: NewFile[]) => {
+    setPicking(null);
+    const list = files.map((f) => ({ f, key: crypto.randomUUID() }));
+    setUploads((u) => [...u.filter((x) => !x.error), ...list.map(({ f, key }) => ({ key, name: f.title, percent: 0 }))]);
+    for (const x of list) await uploadOne(x.f, x.key); // one at a time
     router.refresh();
-    setUploads((u) => u.filter((x) => x.error)); // keep only failed ones on screen
-    setUpDemo(false); // a demo is public: chosen again for each upload
+    const mine = new Set(list.map((x) => x.key));
+    setUploads((u) => u.filter((x) => x.error || !mine.has(x.key))); // failed ones stay on the screen
+  };
+  const close = () => {
+    setOpen(null);
+    setError('');
+  };
+  const done = () => {
+    setOpen(null);
+    router.refresh();
   };
 
   return (
     <div className="border-t border-dashed border-line px-4 py-3">
       {uploads.length > 0 && (
         <ul className="mb-2 space-y-1.5">
-          {uploads.map((u, i) => (
-            <li key={i} className="text-xs">
+          {uploads.map((u) => (
+            <li key={u.key} className="text-xs">
               <div className="flex justify-between gap-2">
                 <span className="truncate">{u.name}</span>
-                <span className={u.error ? 'text-red-600' : 'text-muted'}>{u.error ?? `${u.percent}%`}</span>
+                <span className={u.error ? 'text-red-600' : 'text-muted'}>
+                  {u.error ?? (u.percent < 100 ? `${u.percent}%` : 'Saving…')}
+                  {u.error && <button type="button" aria-label={`Clear ${u.name}`} className="ml-2 align-middle" onClick={() => setUploads((l) => l.filter((x) => x.key !== u.key))}><X size={14} /></button>}
+                </span>
               </div>
               {!u.error && (
                 <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-paper">
@@ -289,160 +270,72 @@ function AddBar({ sectionId, zoomReady, zoomAccounts, recDefault }: { sectionId:
         </ul>
       )}
 
-      {liveOpen && (
+      {open === 'live' && (
         <ClassDialog
           accounts={zoomAccounts}
           start={{ record: recDefault, autoAdd: recDefault }}
           pending={pending}
           error={error}
-          onSave={(c) =>
-            run(() => scheduleLiveClass(sectionId, c.title, c.when, c.minutes, { account: c.account, record: c.record, autoAdd: c.autoAdd }), () => { setLiveOpen(false); router.refresh(); })
-          }
-          onClose={() => { setLiveOpen(false); setError(''); }}
+          onSave={(c) => run(() => scheduleLiveClass(sectionId, c.title, c.when, c.minutes, { account: c.account, record: c.record, autoAdd: c.autoAdd }), done)}
+          onClose={close}
         />
       )}
-      {examOpen ? (
-        <div key="exam" className="unfold space-y-2">
-          <input className="input py-1.5" placeholder="Exam title, e.g. Hadith-III midterm" value={exam.title} onChange={(e) => setExam({ ...exam, title: e.target.value })} />
-          <div className="flex flex-wrap gap-2">
-            <label className="text-xs text-muted">
-              Opens (Pakistan)
-              <input type="datetime-local" className="input py-1.5" value={exam.opens} onChange={(e) => setExam({ ...exam, opens: e.target.value })} />
-            </label>
-            <label className="text-xs text-muted">
-              Closes
-              <input type="datetime-local" className="input py-1.5" value={exam.closes} onChange={(e) => setExam({ ...exam, closes: e.target.value })} />
-            </label>
-            <label className="text-xs text-muted">
-              Minutes
-              <input type="number" min={1} max={600} className="input w-24 py-1.5" value={exam.minutes} onChange={(e) => setExam({ ...exam, minutes: e.target.value })} />
-            </label>
-          </div>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              className="btn-primary py-1.5"
-              disabled={pending}
-              onClick={() =>
-                run(
-                  async () => {
-                    const r = await createExam(sectionId, exam.title, {
-                      opens: exam.opens, closes: exam.closes, durationMin: Number(exam.minutes), passPercent: 50, maxAttempts: 1, showAnswers: false, shuffle: true,
-                    });
-                    if (r.ok && r.id) router.push(`/admin/exams/${r.id}`);
-                    return r;
-                  },
-                  () => setExamOpen(false)
-                )
-              }
-            >
-              Create exam
-            </button>
-            <button type="button" className="btn-ghost py-1.5" onClick={() => setExamOpen(false)}>
-              Cancel
-            </button>
-          </div>
-          <p className="text-xs text-muted">It stays hidden from students until you add questions and press the eye button.</p>
-          {error && <p className="text-xs text-red-600">{error}</p>}
-        </div>
-      ) : linkOpen ? (
-        <div key="link" className="unfold space-y-2">
-          <input className="input py-1.5" placeholder="Link title" value={linkTitle} onChange={(e) => setLinkTitle(e.target.value)} />
-          <input className="input py-1.5" placeholder="https://…" value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} />
-          <div className="flex gap-2">
-            <button
-              type="button"
-              className="btn-primary py-1.5"
-              disabled={pending}
-              onClick={() =>
-                run(() => addLink(sectionId, linkTitle, linkUrl), () => {
-                  setLinkTitle('');
-                  setLinkUrl('');
-                  setLinkOpen(false);
-                })
-              }
-            >
-              Add link
-            </button>
-            <button type="button" className="btn-ghost py-1.5" onClick={() => setLinkOpen(false)}>
-              Cancel
-            </button>
-          </div>
-          {error && <p className="text-xs text-red-600">{error}</p>}
-        </div>
-      ) : (
-        <div
-          className={`grid grid-cols-2 gap-2.5 sm:grid-cols-4 ${zoomReady ? '' : 'sm:grid-cols-3'}`}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDrag(true);
-          }}
-          onDragLeave={() => setDrag(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setDrag(false);
-            onFiles(e.dataTransfer.files);
-          }}
-        >
-          {zoomReady && (
-            <button type="button" onClick={() => setLiveOpen(true)} className="add-tile">
-              <ArtLive />
-              <span className="add-tile-label"><Video size={14} /> Live class</span>
-              <span className="add-tile-hint">Zoom, inside the portal</span>
-            </button>
-          )}
-          <label className={`add-tile ${drag ? 'add-tile-on' : ''}`} title="PDF, images, video, audio, Word / PowerPoint / Excel">
-            <ArtFiles />
-            <span className="add-tile-label"><Upload size={14} /> {drag ? 'Drop here' : 'Upload'}</span>
-            <span className="add-tile-hint">or drag files here</span>
-            <input
-              ref={fileRef}
-              type="file"
-              multiple
-              className="sr-only"
-              accept=".pdf,.jpg,.jpeg,.png,.webp,.mp4,.webm,.mp3,.m4a,.docx,.pptx,.xlsx"
-              onChange={(e) => onFiles(e.target.files)}
-            />
-          </label>
-          <button type="button" onClick={() => setLinkOpen(true)} className="add-tile">
-            <ArtLink />
-            <span className="add-tile-label"><Link2 size={14} /> Link</span>
-            <span className="add-tile-hint">YouTube, Drive, website</span>
-          </button>
-          <button type="button" onClick={() => setExamOpen(true)} className="add-tile">
-            <ArtExam />
-            <span className="add-tile-label"><ClipboardCheck size={14} /> Exam</span>
-            <span className="add-tile-hint">Timed, marked for you</span>
-          </button>
-          <div className="col-span-full flex flex-wrap items-center gap-2 text-xs text-muted">
-            Next upload:
-            <Pill on={upDemo} icon={<Globe size={13} />} label="Free demo" title="Visitors can open it on the course page, without an account" onClick={() => setUpDemo(!upDemo)} />
-            <Pill on={upDown} icon={<Download size={13} />} label="Students can download" title="Enrolled students can save the file" onClick={() => setUpDown(!upDown)} />
-          </div>
-        </div>
+      {picking && <UploadDialog first={picking} onUpload={upload} onClose={() => setPicking(null)} />}
+      {open === 'link' && <LinkDialog pending={pending} error={error} onSave={(l) => run(() => addLink(sectionId, l.title, l.url ?? ''), done)} onClose={close} />}
+      {open === 'exam' && (
+        <ExamDialog
+          pending={pending}
+          error={error}
+          onSave={(x) =>
+            run(async () => {
+              const r = await createExam(sectionId, x.title, { opens: x.opens, closes: x.closes, durationMin: x.minutes, passPercent: 50, maxAttempts: 1, showAnswers: false, shuffle: true });
+              if (r.ok && r.id) router.push(`/admin/exams/${r.id}`);
+              return r;
+            }, () => setOpen(null))
+          }
+          onClose={close}
+        />
       )}
+      <div
+        className={`grid grid-cols-2 gap-2.5 sm:grid-cols-4 ${zoomReady ? '' : 'sm:grid-cols-3'}`}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDrag(true);
+        }}
+        onDragLeave={() => setDrag(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDrag(false);
+          if (e.dataTransfer.files.length) setPicking(Array.from(e.dataTransfer.files));
+        }}
+      >
+        {zoomReady && (
+          <button type="button" onClick={() => setOpen('live')} className="add-tile">
+            <ArtLive />
+            <span className="add-tile-label"><Video size={14} /> Live class</span>
+            <span className="add-tile-hint">Zoom, inside the portal</span>
+          </button>
+        )}
+        <button type="button" onClick={() => setPicking([])} className={`add-tile ${drag ? 'add-tile-on' : ''}`} title="PDF, images, video, audio, Word / PowerPoint / Excel">
+          <ArtFiles />
+          <span className="add-tile-label"><Upload size={14} /> {drag ? 'Drop here' : 'Upload'}</span>
+          <span className="add-tile-hint">or drag files here</span>
+        </button>
+        <button type="button" onClick={() => setOpen('link')} className="add-tile">
+          <ArtLink />
+          <span className="add-tile-label"><Link2 size={14} /> Link</span>
+          <span className="add-tile-hint">YouTube, Drive, website</span>
+        </button>
+        <button type="button" onClick={() => setOpen('exam')} className="add-tile">
+          <ArtExam />
+          <span className="add-tile-label"><ClipboardCheck size={14} /> Exam</span>
+          <span className="add-tile-hint">Timed, marked for you</span>
+        </button>
+      </div>
     </div>
   );
 }
 
-/** A small on/off switch shown as a pill. */
-function Pill({ on, label, title, icon, disabled, onClick }: { on: boolean; label: string; title: string; icon: React.ReactNode; disabled?: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      title={title}
-      disabled={disabled}
-      onClick={onClick}
-      className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition disabled:opacity-50 ${on ? 'border-brand bg-brand-soft text-brand-dark' : 'border-line text-muted hover:border-brand hover:text-ink'}`}
-    >
-      {icon} {label} <span className={`h-2 w-2 rounded-full ${on ? 'bg-brand' : 'bg-line'}`} aria-hidden />
-    </button>
-  );
-}
-
-/** An on/off switch with a label. */
 /* Small flat drawings for the add tiles: shapes of the real thing (files, a browser, a call, a paper), no text. */
 function ArtFiles() {
   return (

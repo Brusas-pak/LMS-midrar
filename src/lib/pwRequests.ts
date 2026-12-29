@@ -44,7 +44,7 @@ export type PasswordRequest = { id: number; user_id: number; name: string; email
 
 export async function pendingRequests(): Promise<PasswordRequest[]> {
   const rows = await query<{ id: string; user_id: string; name: string; email: string; source: string; created_at: Date }>(
-    `SELECT r.id, r.user_id, u.name, u.email, r.source, r.created_at FROM password_requests r JOIN users u ON u.id = r.user_id
+    `SELECT r.id, r.user_id, u.name, u.email, r.source, r.created_at FROM password_requests r JOIN users u ON u.id = r.user_id AND u.deleted_at IS NULL
       WHERE r.status = 'pending' ORDER BY r.created_at LIMIT 100`
   );
   return rows.map((r) => ({ ...r, id: Number(r.id), user_id: Number(r.user_id) }));
