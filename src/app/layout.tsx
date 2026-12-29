@@ -3,6 +3,8 @@ import { Amiri, DM_Sans, Great_Vibes } from 'next/font/google';
 import { VersionWatch } from '@/components/VersionWatch';
 import { AppServiceWorker } from '@/components/AppInstall';
 import { AppBack } from '@/components/AppBack';
+import { Suspense } from 'react';
+import { TapBar } from '@/components/TapBar';
 import { PullRefresh } from '@/components/PullRefresh';
 import { ClassDock } from '@/components/ClassDock';
 import './globals.css';
@@ -38,7 +40,7 @@ export const viewport: Viewport = {
   ],
 };
 
-const THEME_SCRIPT = `try{if(localStorage.getItem('theme')==='dark')document.documentElement.classList.add('dark');if(localStorage.getItem('nav')==='closed')document.documentElement.dataset.nav='closed'}catch(e){}try{if(/AlMidrarApp/.test(navigator.userAgent)||matchMedia('(display-mode: standalone)').matches)document.documentElement.dataset.app='1'}catch(e){}`;
+const THEME_SCRIPT = `try{if(localStorage.getItem('theme')==='dark')document.documentElement.classList.add('dark');if(localStorage.getItem('nav')==='closed')document.documentElement.dataset.nav='closed'}catch(e){}try{if(/AlMidrarApp/.test(navigator.userAgent)||matchMedia('(display-mode: standalone)').matches)document.documentElement.dataset.app='1';var v=/[?&]view=(courses|explore|reminders)/.exec(location.search);if(v)document.documentElement.dataset.view=v[1]==='reminders'?'reminders':'courses'}catch(e){}`;
 
 // Next 16.4 joins the new section to the one the page was opened with ("/#welfare#courses").
 // Runs before the router starts, so every address it writes keeps only the last section.
@@ -53,6 +55,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
         <script dangerouslySetInnerHTML={{ __html: HASH_SCRIPT }} />
       </head>
       <body className="min-h-full">
+        <Suspense fallback={null}><TapBar /></Suspense>
         <PullRefresh />
         <AppBack />
         {children}

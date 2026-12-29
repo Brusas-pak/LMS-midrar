@@ -62,20 +62,24 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
   const batch = await openableBatch(user, id);
   if (!batch) notFound();
   const sp = await searchParams;
+  const student = user.role === 'student';
 
-  const subjects = await query<{ id: string; title: string }>(
-    'SELECT id, title FROM subjects WHERE batch_id = $1 AND NOT archived ORDER BY sort, id',
-    [id]
-  );
-  const resultOut = Boolean(await queryOne('SELECT 1 FROM batch_results WHERE batch_id = $1 AND published', [id]));
-  // Exams in any subject of this course, so a student on another subject tab still sees them.
-  const upcomingExams = user.role === 'student' ? await examsToTake(user.id, [Number(id)]) : [];
-  const lorHere = user.role === 'student' ? (await lorNotes(user.id)).notes.filter((n) => n.batchId === Number(id)) : [];
-  const all = user.role === 'student' ? await studentReminders(user.id) : null;
+  // Together: none of these waits for another.
+  const [subjects, result, upcomingExams, lor, all, decks] = await Promise.all([
+    query<{ id: string; title: string }>('SELECT id, title FROM subjects WHERE batch_id = $1 AND NOT archived ORDER BY sort, id', [id]),
+    queryOne('SELECT 1 FROM batch_results WHERE batch_id = $1 AND published', [id]),
+    // Exams in any subject of this course, so a student on another subject tab still sees them.
+    student ? examsToTake(user.id, [Number(id)]) : [],
+    student ? lorNotes(user.id) : null,
+    student ? studentReminders(user.id) : null,
+    deckSizes(id),
+  ]);
+  const resultOut = Boolean(result);
+  const lorHere = lor?.notes.filter((n) => n.batchId === Number(id)) ?? [];
   const mine = all && forBatch(all, Number(id));
   const wait = mine ? unreadMarks(mine).length : 0;
   const current = subjects.find((s) => Number(s.id) === Number(sp.subject)) ?? subjects[0];
-  const deckSize = current ? ((await deckSizes(id)).get(Number(current.id)) ?? 0) : 0;
+  const deckSize = current ? (decks.get(Number(current.id)) ?? 0) : 0;
   const toReview = deckSize ? ((await cardsToReview(user.id, [id])).find((d) => d.subjectId === Number(current!.id))?.count ?? 0) : 0;
   const sections = current
     ? await query<{ id: string; title: string }>(
@@ -110,7 +114,7 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
   const liveRows = await Promise.all(
     byTab('live')
       .filter((it) => it.start_at && it.zoom_meeting_id)
-      .map(async (it) => ({ it, state: await classStatus(it.start_at!, it.duration_min ?? 60, it.zoom_meeting_id!, it.zoom_account_id == null ? null : Number(it.zoom_account_id)) }))
+      .map(async (it) => ({ it, state: await classStatus(it.start_at!, it.duration_min ?? 60, it.zoom_meeting_id!, it.zoom_account_id == null ? null : Number(it.zoom_account_id), true) }))
   );
   const liveOpen = liveRows.some((r) => r.state === 'live' || r.state === 'waiting');
   const liveOn = liveRows.some((r) => r.state === 'live');

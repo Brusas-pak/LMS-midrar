@@ -35,7 +35,7 @@ export const staffClasses = cache(async (mine: number | null): Promise<StaffClas
     rows.map(async (c) => ({
       id: Number(c.id), batchId: Number(c.batch_id), title: c.title, course: c.course, batch: c.batch, startAt: new Date(c.start_at).toISOString(), minutes: c.duration_min,
       joined: Number(c.joined), enrolled: Number(c.enrolled),
-      status: await classStatus(c.start_at, c.duration_min, c.zoom_meeting_id, c.zoom_account_id === null ? null : Number(c.zoom_account_id)),
+      status: await classStatus(c.start_at, c.duration_min, c.zoom_meeting_id, c.zoom_account_id === null ? null : Number(c.zoom_account_id), true),
     }))
   );
 });

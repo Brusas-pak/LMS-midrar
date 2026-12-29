@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { House } from 'lucide-react';
 import { useWaiting } from './waiting';
+import { TAB_GOING } from './StudentTabs';
 
 export type Tab = { key: string; href: string; label: string; icon: typeof House; title?: string; badge?: true };
 
@@ -134,6 +135,7 @@ export function TabBar({ tabs, active }: { tabs: Tab[]; active: string }) {
       drag(null);
       if (!to || !(quick || Math.abs(dx) > window.innerWidth * 0.3)) return;
       setGoing({ key: to.key, from: url });
+      window.dispatchEvent(new CustomEvent(TAB_GOING, { detail: to.href }));
       router.push(to.href);
     };
     const cancel = () => {

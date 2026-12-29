@@ -1,5 +1,6 @@
 import { LIVE_TODAY } from './liveToday';
 import 'server-only';
+import { cache } from 'react';
 import { query, queryOne } from '@/lib/db';
 import type { CurrentUser } from '@/lib/auth';
 
@@ -153,7 +154,7 @@ export type MyBatch = {
 };
 
 /** All batches a student is enrolled in, with whether each is open, expired or blocked. */
-export async function myBatches(userId: number) {
+export const myBatches = cache(async (userId: number) => {
   return query<MyBatch>(
     `SELECT b.id, b.title, c.title AS course, b.status, b.start_date, to_char(b.end_date, 'YYYY-MM-DD') AS end_date, b.cover_key, e.expires_at,
             (SELECT r.status FROM access_requests r WHERE r.user_id = e.user_id AND r.batch_id = b.id ORDER BY r.id DESC LIMIT 1) AS ask,
@@ -172,7 +173,7 @@ export async function myBatches(userId: number) {
       ORDER BY e.created_at DESC`,
     [userId]
   );
-}
+});
 
 /** Admins reach every batch; a trainer only the batches they teach something in. For one subject's things use staffCanSeeSubject. */
 export async function staffCanSeeBatch(user: CurrentUser, batchId: number): Promise<boolean> {

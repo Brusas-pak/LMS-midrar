@@ -9,7 +9,7 @@ import { useClassDock } from '@/lib/classDock';
  * again when that is no longer what it shows (the teacher started or ended the class). One question per class,
  * however many places on the page show it; none while the page is out of sight.
  */
-type Watch = { shown: string; refresh: () => void };
+type Watch = { /** What the page was drawn with. */ page: string; shown: string; refresh: () => void };
 const watched = new Map<number, Set<Watch>>();
 let timer: ReturnType<typeof setInterval> | undefined;
 
@@ -22,7 +22,11 @@ async function ask(id: number) {
     const w = [...(watched.get(id) ?? [])].find((x) => x.shown !== d.status);
     if (!w) return;
     // Once per change, even if the page's own answer comes a moment later.
-    for (const x of watched.get(id) ?? []) x.shown = d.status;
+    for (const x of watched.get(id) ?? []) {
+      x.shown = d.status;
+      // Drawn again from an older answer (another server copy): the next question must see that and try once more.
+      setTimeout(() => (x.shown = x.page), 12_000);
+    }
     w.refresh();
   } catch {}
 }
@@ -35,12 +39,14 @@ export function LiveWatch({ id, status }: { id: number | string; status: string 
   const n = Number(id);
   useEffect(() => {
     if (status !== 'live' && status !== 'waiting') return;
-    const w: Watch = { shown: status, refresh: () => router.refresh() };
+    const w: Watch = { page: status, shown: status, refresh: () => router.refresh() };
     watched.set(n, (watched.get(n) ?? new Set()).add(w));
     if (!timer) {
       timer = setInterval(askAll, 15_000);
       document.addEventListener('visibilitychange', onShow);
     }
+    // The page may have come with Zoom's last known answer: asked once properly right after.
+    if (watched.get(n)?.size === 1) setTimeout(() => watched.has(n) && ask(n), 1500);
     return () => {
       watched.get(n)?.delete(w);
       if (!watched.get(n)?.size) watched.delete(n);

@@ -58,7 +58,7 @@ export default function MorePage(props: PageProps<'/admin/more'>) {
   return (
     <div className="mx-auto max-w-2xl">
       <h1 className="site-only mb-4 text-xl font-bold tracking-tight">More</h1>
-      <Suspense fallback={<Skeleton shape="rows" />}>
+      <Suspense fallback={<Skeleton shape="more" />}>
         <Content {...props} />
       </Suspense>
     </div>

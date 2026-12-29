@@ -339,8 +339,21 @@ html[data-menu='open'] .menu-shade { opacity: 1; pointer-events: auto; }
 .dash-main a.card, .dash-main .tap { transition: transform 0.3s var(--spring), border-color 0.2s, box-shadow 0.2s, background-color 0.2s; }
 .dash-main a.card:active, .dash-main .tap:active { transform: scale(0.985); }
 
+/* In the phone app things settle faster: no waiting for a page that is already here. */
+html[data-app] .dash-main .card, html[data-app] .dash-main .rise { animation-duration: 0.26s; animation-delay: calc(var(--n, 0) * 22ms) !important; }
+html[data-app] .dash-main[data-move] > :not([hidden]) { animation-duration: 0.26s; }
+
+/* A tapped link whose page is not here yet (TapBar.tsx). */
+.tap-bar { position: fixed; inset: env(safe-area-inset-top) 0 auto; height: 3px; z-index: 95; pointer-events: none; overflow: hidden; opacity: 0; transition: opacity 0.2s; }
+html[data-going] .tap-bar { opacity: 1; }
+html[data-going] .tap-bar::before { content: ''; position: absolute; inset: 0; border-radius: 0 3px 3px 0; background: var(--color-brand); transform-origin: left; animation: tap-bar 8s cubic-bezier(0.1, 0.75, 0.15, 1) both; }
+@keyframes tap-bar { from { transform: scaleX(0.08); } to { transform: scaleX(0.94); } }
+@media (prefers-reduced-motion: reduce) { html[data-going] .tap-bar::before { animation: none; transform: scaleX(0.6); } }
+@media print { .tap-bar { display: none; } }
+
 /* Loading: the shape of the page, breathing. */
 @layer components { .skeleton i { display: block; border-radius: 1rem; background: var(--line); } }
+html:not([data-view]) :is(.sk-courses, .sk-reminders), html[data-view='courses'] :is(.sk-home, .sk-reminders), html[data-view='reminders'] :is(.sk-home, .sk-courses) { display: none; }
 .skeleton { animation: breathe 1.5s ease-in-out infinite; }
 @layer components { .sk-card { border: 1px solid var(--line); border-radius: 1.125rem; background: var(--color-surface); } }
 @layer components { .sk-stage { min-height: min(34rem, 74svh); border-radius: 1.75rem; background: #14171d; } .sk-stage i { background: rgb(255 255 255 / 0.1); } }

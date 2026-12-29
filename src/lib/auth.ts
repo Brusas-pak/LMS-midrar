@@ -1,6 +1,7 @@
 import 'server-only';
 import crypto from 'node:crypto';
 import { promisify } from 'node:util';
+import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { query, queryOne } from '@/lib/db';
@@ -103,7 +104,11 @@ async function touchSession(sid: number, userId: number, lastIp: string) {
 /** The signed-in, active and approved user, or null. */
 export async function getCurrentUser(): Promise<CurrentUser | null> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  if (!token) return null;
+  return token ? userOf(token) : null;
+}
+
+/** Asked once while one page is drawn (its menu, header and content all need it). Never kept longer than that page. */
+const userOf = cache(async (token: string): Promise<CurrentUser | null> => {
   const row = await queryOne<{ id: string; name: string; email: string; role: Role; photo_key: string | null; super_admin: boolean; sid: string; stale: boolean; last_ip: string }>(
     `SELECT u.id, u.name, u.email, u.role, u.photo_key, u.super_admin, s.id AS sid, s.last_ip,
             (s.last_seen IS NULL OR s.last_seen < now() - interval '5 minutes') AS stale
@@ -116,7 +121,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   const rest = { id: row.id, name: row.name, email: row.email, role: row.role };
   const { photo_key, super_admin } = row;
   return { ...rest, id: Number(row.id), photo: photoVersion(photo_key), superAdmin: row.role === 'admin' && super_admin === true };
-}
+});
 
 /** The part of a photo key used to refresh cached copies; never the storage path itself. */
 export const photoVersion = (key: string | null) => (key ? key.slice(-12, -4).replace(/[^0-9a-f]/g, '') || null : null);

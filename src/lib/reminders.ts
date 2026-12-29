@@ -129,7 +129,7 @@ export const studentReminders = cache(async (userId: number): Promise<StudentRem
   const evs = await Promise.all(
     classes.map(async (c): Promise<Ev> => ({
       id: c.id, title: c.title, batch_id: String(c.batch_id), batch: c.batch, start_at: new Date(c.start_at).toISOString(), opens_at: opensAt(c.start_at, Number(c.lead_min ?? 15)).toISOString(), duration_min: c.duration_min,
-      status: await classStatus(c.start_at, c.duration_min, c.zoom_meeting_id, c.zoom_account_id === null ? null : Number(c.zoom_account_id)),
+      status: await classStatus(c.start_at, c.duration_min, c.zoom_meeting_id, c.zoom_account_id === null ? null : Number(c.zoom_account_id), true),
     }))
   );
   // Flashcards change their number all day long, so they count as new once a day; anything else when its words change.

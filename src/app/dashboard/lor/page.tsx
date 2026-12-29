@@ -174,7 +174,7 @@ async function Content({ searchParams }: { searchParams: Promise<{ batch?: strin
 export default function LorPage({ searchParams }: PageProps<'/dashboard/lor'>) {
   return (
     <StudentShell>
-      <Suspense fallback={<Skeleton shape="stack" />}>
+      <Suspense fallback={<Skeleton shape="letters" />}>
         <Content searchParams={searchParams} />
       </Suspense>
     </StudentShell>

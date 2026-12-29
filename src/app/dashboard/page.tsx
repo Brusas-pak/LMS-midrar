@@ -15,6 +15,8 @@ import { closeEndedBatches } from '@/lib/batchClose';
 import { InstallAppCard } from '@/components/AppInstall';
 import { PushCard } from '@/components/PushCard';
 import { StudentShell } from '@/components/StudentShell';
+import { StudentTabs } from '@/components/StudentTabs';
+import { inOurApp } from '@/lib/ourApp';
 import { BatchCover } from '@/components/BatchCover';
 import { query } from '@/lib/db';
 import { latestPosts } from '@/lib/blog';
@@ -98,26 +100,26 @@ function BatchCard({ b, progress, index }: { b: MyBatch; progress?: Progress; in
 async function Courses({ view }: { view: View }) {
   const user = await requireUser('student');
   await closeEndedBatches();
-  const all = await myBatches(user.id);
+  // Together: none of these waits for another. The app shows only its own version, so it is not sent the website's.
+  const [all, reminder, app] = await Promise.all([myBatches(user.id), studentReminders(user.id), inOurApp()]);
   const current = all.filter((b) => b.enrollment !== 'expired');
   const expired = all.filter((b) => b.enrollment === 'expired');
   const openIds = all.filter((b) => b.enrollment === 'open' && b.status !== 'coming_soon').map((b) => Number(b.id));
 
-  const reminder = await studentReminders(user.id);
   const { live: liveNow, upcoming } = reminder;
-  const notices = await todayNotices(openIds);
   const waiting = waitingCount(reminder);
   const unread = unreadMarks(reminder);
 
   // The Reminders page (a tab in the phone app): everything, with filters.
-  if (view === 'reminders')
+  if (view === 'reminders') {
+    const notices = await todayNotices(openIds);
     return (
       <div className="mx-auto max-w-3xl">
         <WaitingCount unread={unread} />
         <MarkRead unread={unread} />
         <NoticeList list={notices} open={reminder.open} only="popup" />
         <div className="app-only"><AppReminders r={reminder} notices={notices} /></div>
-        <div className="site-only">
+        {!app && <div className="site-only">
           <div className="mb-5">
             <h1 className="text-xl font-bold tracking-tight">Reminders</h1>
             <p className="text-sm text-muted">{waiting ? `${waiting} for you now` : 'Nothing waiting for you'}</p>
@@ -126,53 +128,58 @@ async function Courses({ view }: { view: View }) {
           <NoticeList list={notices} only="cards" />
           <Reminders r={reminder} wide />
           <ReviewCard />
-        </div>
+        </div>}
       </div>
     );
+  }
 
-  // Recordings watched per course.
-  const progressRows = openIds.length
-    ? await query<{ batch_id: string; total: string; done: string }>(
-        `SELECT s.batch_id, count(*) AS total, count(*) FILTER (WHERE w.completed) AS done
-           FROM activities a
-           JOIN sections x ON x.id = a.section_id AND NOT x.archived
-           JOIN subjects s ON s.id = x.subject_id AND NOT s.archived
-           LEFT JOIN watch_progress w ON w.activity_id = a.id AND w.user_id = $2
-          WHERE s.batch_id = ANY($1::bigint[]) AND a.kind IN ('video', 'audio') AND a.visible AND NOT a.archived
-          GROUP BY s.batch_id`,
-        [openIds, user.id]
-      )
-    : [];
+  // Joining and reading: the website's long page, and the app's Explore. The app's Home and Courses do not need them.
+  const explore = !app || view === 'explore';
+  const [notices, progressRows, comingSoon, more, offers, posts, initiatives] = await Promise.all([
+    todayNotices(openIds),
+    // Recordings watched per course.
+    openIds.length
+      ? query<{ batch_id: string; total: string; done: string }>(
+          `SELECT s.batch_id, count(*) AS total, count(*) FILTER (WHERE w.completed) AS done
+             FROM activities a
+             JOIN sections x ON x.id = a.section_id AND NOT x.archived
+             JOIN subjects s ON s.id = x.subject_id AND NOT s.archived
+             LEFT JOIN watch_progress w ON w.activity_id = a.id AND w.user_id = $2
+            WHERE s.batch_id = ANY($1::bigint[]) AND a.kind IN ('video', 'audio') AND a.visible AND NOT a.archived
+            GROUP BY s.batch_id`,
+          [openIds, user.id]
+        )
+      : [],
+    // Coming soon: every upcoming batch the student is not already in (for cross-selling, as in the prototype).
+    explore ? query<JoinBatch>(
+      `SELECT b.id, b.title, c.title AS course, b.start_date, b.short_desc, b.cover_key, b.price
+         FROM batches b JOIN courses c ON c.id = b.course_id AND NOT c.archived
+        WHERE b.status = 'coming_soon' AND NOT b.archived
+          AND NOT EXISTS (SELECT 1 FROM enrollments e WHERE e.batch_id = b.id AND e.user_id = $1)
+        ORDER BY b.start_date NULLS LAST, b.id DESC LIMIT 12`,
+      [user.id]
+    ) : [],
+    // The other open courses, one card each (newest batch), without the ones this student already has or that are coming soon.
+    explore ? query<JoinBatch>(
+      `SELECT * FROM (
+         SELECT DISTINCT ON (lower(c.title)) b.id, b.title, c.title AS course, b.start_date, b.short_desc, b.cover_key, b.price, q.sort AS qsort, c.sort AS csort
+           FROM batches b JOIN courses c ON c.id = b.course_id JOIN qualifications q ON q.id = c.qualification_id
+          WHERE b.status = 'published' AND NOT b.archived AND NOT c.archived AND NOT q.archived
+            AND NOT EXISTS (SELECT 1 FROM enrollments e JOIN batches eb ON eb.id = e.batch_id JOIN courses ec ON ec.id = eb.course_id
+                             WHERE e.user_id = $1 AND lower(ec.title) = lower(c.title))
+            AND NOT EXISTS (SELECT 1 FROM batches sb JOIN courses sc ON sc.id = sb.course_id
+                             WHERE sb.status = 'coming_soon' AND NOT sb.archived AND NOT sc.archived AND lower(sc.title) = lower(c.title))
+          ORDER BY lower(c.title), b.start_date DESC NULLS LAST, b.id DESC) x
+        ORDER BY (price = ''), qsort, csort, id LIMIT 12`,
+      [user.id]
+    ) : [],
+    explore ? openCampaigns() : [],
+    explore ? latestPosts(6) : [],
+    explore ? query<{ id: string; title: string; summary: string; image_key: string | null }>(
+      `SELECT id, title, summary, image_key FROM initiatives WHERE visible AND NOT archived ORDER BY sort, id LIMIT 12`
+    ) : [],
+  ]);
   const progress = new Map(progressRows.map((r) => [String(r.batch_id), { done: Number(r.done), total: Number(r.total) }]));
-
-  // Coming soon: every upcoming batch the student is not already in (for cross-selling, as in the prototype).
-  const comingSoon = await query<JoinBatch>(
-    `SELECT b.id, b.title, c.title AS course, b.start_date, b.short_desc, b.cover_key, b.price
-       FROM batches b JOIN courses c ON c.id = b.course_id AND NOT c.archived
-      WHERE b.status = 'coming_soon' AND NOT b.archived
-        AND NOT EXISTS (SELECT 1 FROM enrollments e WHERE e.batch_id = b.id AND e.user_id = $1)
-      ORDER BY b.start_date NULLS LAST, b.id DESC LIMIT 12`,
-    [user.id]
-  );
-  // The other open courses, one card each (newest batch), without the ones this student already has or that are coming soon.
-  const more = await query<JoinBatch>(
-    `SELECT * FROM (
-       SELECT DISTINCT ON (lower(c.title)) b.id, b.title, c.title AS course, b.start_date, b.short_desc, b.cover_key, b.price, q.sort AS qsort, c.sort AS csort
-         FROM batches b JOIN courses c ON c.id = b.course_id JOIN qualifications q ON q.id = c.qualification_id
-        WHERE b.status = 'published' AND NOT b.archived AND NOT c.archived AND NOT q.archived
-          AND NOT EXISTS (SELECT 1 FROM enrollments e JOIN batches eb ON eb.id = e.batch_id JOIN courses ec ON ec.id = eb.course_id
-                           WHERE e.user_id = $1 AND lower(ec.title) = lower(c.title))
-          AND NOT EXISTS (SELECT 1 FROM batches sb JOIN courses sc ON sc.id = sb.course_id
-                           WHERE sb.status = 'coming_soon' AND NOT sb.archived AND NOT sc.archived AND lower(sc.title) = lower(c.title))
-        ORDER BY lower(c.title), b.start_date DESC NULLS LAST, b.id DESC) x
-      ORDER BY (price = ''), qsort, csort, id LIMIT 12`,
-    [user.id]
-  );
-  const offers = await openCampaigns();
-  const posts = await latestPosts(6);
-  const initiatives = await query<{ id: string; title: string; summary: string; image_key: string | null }>(
-    `SELECT id, title, summary, image_key FROM initiatives WHERE visible AND NOT archived ORDER BY sort, id LIMIT 12`
-  );
 
   return (
     <>
@@ -184,7 +191,7 @@ async function Courses({ view }: { view: View }) {
         {view === 'courses' && <AppCourses current={current} expired={expired} progress={progress} />}
         {view === 'explore' && <AppExplore soon={comingSoon} more={more} initiatives={initiatives} posts={posts} offers={offers} />}
       </div>
-      <div className="site-only">
+      {!app && <div className="site-only">
       {/* Greeting */}
       <Greeting name={user.name}>
           <span className="rounded-full bg-white/20 px-3 py-1">
@@ -340,7 +347,7 @@ async function Courses({ view }: { view: View }) {
           </div>
         </div>
       </div>
-      </div>
+      </div>}
     </>
   );
 }
@@ -367,8 +374,10 @@ async function DashboardView({ searchParams }: { searchParams: PageProps<'/dashb
 export default function Dashboard(props: PageProps<'/dashboard'>) {
   return (
     <StudentShell>
-      <Suspense fallback={<Skeleton shape="home" />}>
-        <DashboardView searchParams={props.searchParams} />
+      <Suspense fallback={<Skeleton shape="student" />}>
+        <StudentTabs>
+          <DashboardView searchParams={props.searchParams} />
+        </StudentTabs>
       </Suspense>
     </StudentShell>
   );

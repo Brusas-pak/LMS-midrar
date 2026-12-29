@@ -435,6 +435,13 @@ Then run `npm install`.
 
 103. **Live class in one large window (2026-12-29).** `ClassDialog` (batches/[id]) makes and edits a live class: name, day tiles, time, length, Zoom account and recording, with what students will see beside it; a full sheet on phones. Same server actions as before. If new CSS is missing after a local build, Turbopack kept an old copy: move `.next/cache/turbopack` away and build again.
 
+104. **Zoom screens crash found, faster app, right loading shapes (2026-12-29).**
+   - The crash of Zoom's own class screens on the Galaxy Fold4 (report from app 1.4.2): `NoClassDefFoundError ZmBottomSheetContainerBinding`. Zoom's SDK 7.2.5 needs `androidx.viewbinding` and does not list it, so 2,072 of its layout classes could not load; the foldable window uses one at once. App 1.4.3 (versionCode 9) carries the two classes itself (`androidx/viewbinding` in the app's source). Still to prove on the phone, so `ZOOM_SCREENS` stays false until then. Also missing from Zoom's list and not added: `androidx.paging` (creating breakout rooms from the phone), Google Play billing, car and chat libraries.
+   - A page no longer waits for Zoom's servers to say whether a class is on: `classStatus(..., true)` uses the last answer (on: 20 s, not on: 60 s) or waits at most 0.4 s, and asks behind the page. Joining, attendance, the status question and phone reminders still ask properly. `LiveWatch` asks 1.5 s after the page opens and then every 15 s.
+   - The signed-in user and a student's batches are read once per page (`cache`). The dashboard and the course page read their data together, not one after another. Our own app (`inOurApp()`, by its user agent, for looks only) is not sent the website version of the dashboard: 33 KB became 14 KB.
+   - Home, Courses and Reminders share one address, so Next kept the old tab until the server answered. `StudentTabs` shows the coming tab's own shape on the tap; `TapBar` runs a thin line on top for every other link that takes longer than a moment.
+   - `vercel logs function-invocations` durations include the wait for idle database connections to close (about 5 s): they do not measure how fast a page is.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

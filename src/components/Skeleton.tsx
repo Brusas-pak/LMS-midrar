@@ -148,6 +148,14 @@ const SHAPES = {
   scanner: () => <div className="mt-6 grid items-start gap-5 md:grid-cols-[1.2fr_1fr]"><Box c="p-5"><i className="mx-auto aspect-square w-full max-w-md" /><i className="mt-5 h-11 rounded-full" /></Box><Form n={1} /></div>,
   /** A narrow column of rows (Waiting for you, More). */
   rows: () => <div className="space-y-6"><Rows n={4} /><Rows n={3} /></div>,
+  /** The app's More: search, then groups of rows. */
+  more: () => <><i className="h-12 rounded-full" /><Heading /><Rows n={6} end="h-4 w-4 rounded-full" /><Heading /><Rows n={4} end="h-4 w-4 rounded-full" /></>,
+  /** A short list of one's own (tickets, invoices). */
+  few: () => <><div className="site-only"><Table n={4} cols={5} /></div><Rows n={3} c="app-only" /></>,
+  /** Letter requests: what it is, then the requests. */
+  letters: () => <><div className="mb-6 flex gap-3.5"><i className="h-12 w-12 shrink-0" /><div className="flex-1"><i className="h-7 w-3/5" /><div className="mt-3"><Text n={3} /></div></div></div>{SHAPES.stack()}</>,
+  /** Office lists with a search on top (LoR requests). */
+  searchTable: () => <><Title button /><div className="app-only mb-4 space-y-4"><Chips n={2} />{range(3).map((i) => <div key={i}><i className="h-3 w-20" /><i className="mt-2 h-10" /></div>)}</div><Chips n={5} /><div className="mt-4"><TableOrRows n={6} cols={5} /></div></>,
   /** Cards one below another (requests, papers to mark). */
   stack: () => <div className="space-y-4">{range(3).map((i) => <Box key={i} c="p-5"><div className="flex items-center gap-3"><i className="h-10 w-10 rounded-full" /><div className="flex-1"><i className="h-4 w-44" /><i className="mt-2 h-3 w-28" /></div></div><div className="mt-5"><Text n={3} /></div></Box>)}</div>,
   titledStack: () => <><Title />{SHAPES.stack()}</>,
@@ -173,10 +181,27 @@ const SHAPES = {
       <div className="app-only"><div className="mb-6 flex items-center gap-3"><i className="h-11 w-11 rounded-full" /><i className="h-8 w-44" /></div><Hero /><div className="mt-4 grid grid-cols-4 gap-3">{range(4).map((i) => <i key={i} className="h-19" />)}</div><Heading /><Box c="flex gap-3 p-3.5"><i className="h-15 w-23 shrink-0" /><div className="flex-1"><i className="h-4 w-3/5" /><i className="mt-2.5 h-3 w-2/5" /><i className="mt-3 h-1.5" /></div></Box><Heading /><Rows n={3} /></div>
     </>
   ),
+  /** The student's Courses tab. The website shows its one long page there. */
+  courses: () => (
+    <>
+      <div className="site-only">{SHAPES.home()}</div>
+      <div className="app-only"><i className="h-13" /><Box c="mt-3.5 divide-y divide-line">{range(5).map((i) => <div key={i} className="flex items-center gap-3 p-3.5"><i className="h-15 w-23 shrink-0" /><div className="min-w-0 flex-1"><i className={`h-4 ${W[i % 5]}`} /><i className="mt-2.5 h-3 w-4/5" /><i className="mt-3 h-1.5" /></div></div>)}</Box><Heading /><Rows n={1} /></div>
+    </>
+  ),
+  /** The student's Reminders tab: filters, today, then what is for them. */
+  reminders: () => (
+    <div className="mx-auto max-w-3xl">
+      <Title />
+      <div className="app-only"><Chips n={4} /></div>
+      <Heading /><Rows n={2} end="h-4 w-4 rounded-full" /><Heading /><Rows n={6} end="h-4 w-4 rounded-full" />
+    </div>
+  ),
+  /** Before the address is known (first load only): <html data-view> from layout.tsx picks the tab. */
+  student: () => <><div className="sk-home">{SHAPES.home()}</div><div className="sk-courses">{SHAPES.courses()}</div><div className="sk-reminders">{SHAPES.reminders()}</div></>,
   /** Inside a course: its head, subjects, the five parts, the lessons; reminders beside it. */
   course: () => (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_310px]">
-      <div className="min-w-0"><i className="h-[9.5rem] rounded-3xl sm:h-[8rem]" /><div className="app-only mt-4"><i className="h-6 w-4/5" /><i className="mt-2.5 h-3 w-3/5" /><i className="mt-3 h-1.5" /></div><div className="mt-5"><Chips n={5} /></div><i className="mt-3 h-13" /><i className="mb-2.5 mt-6 h-3 w-28" /><Rows n={6} /></div>
+      <div className="min-w-0"><i className="h-[9.5rem] rounded-3xl sm:h-[8rem]" /><div className="app-only mt-4"><i className="h-6 w-4/5" /><i className="mt-2.5 h-3 w-3/5" /><i className="mt-3 h-1.5" /></div><div className="mt-4 lg:hidden"><Rows n={1} end="h-4 w-4 rounded-full" /></div><div className="mt-5"><Chips n={5} /></div><i className="mt-3 h-13" /><i className="mb-2.5 mt-6 h-3 w-28" /><Rows n={6} /></div>
       <div className="site-only"><Rows n={3} /></div>
     </div>
   ),

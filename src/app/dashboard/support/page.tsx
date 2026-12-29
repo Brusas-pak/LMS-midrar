@@ -28,7 +28,7 @@ export default function SupportPage(props: PageProps<'/dashboard/support'>) {
         </div>
         <Link href="/dashboard/support/new" className="btn-primary"><Plus size={16} /> New ticket</Link>
       </div>
-      <Suspense fallback={<div className="mt-6"><Skeleton shape="table" /></div>}>
+      <Suspense fallback={<div className="mt-6"><Skeleton shape="few" /></div>}>
         <List searchParams={props.searchParams} />
       </Suspense>
       <div className="mt-6"><HelpContact message="Assalam u alaikum, I need help with the LMS." /></div>

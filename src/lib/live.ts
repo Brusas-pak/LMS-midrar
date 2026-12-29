@@ -1,4 +1,5 @@
 import 'server-only';
+import { after } from 'next/server';
 import { query, queryOne } from '@/lib/db';
 import { getMeeting, zoomConfigured } from '@/lib/zoom';
 
@@ -82,6 +83,35 @@ async function zoomStarted(meetingId: string, account: number | null): Promise<b
   return started;
 }
 
+/** A page waits this long for Zoom (its servers are in America), then shows the last known answer. */
+const PAGE_WAIT_MS = 400;
+
+/**
+ * The same question for a page that only shows a class among other things. The last answer is used at once (an "on" for
+ * 20 seconds, a "not on" for a minute) and Zoom is asked behind the page. A page that shows the class keeps asking by
+ * itself (LiveWatch), so a teacher's start or end is on the screen seconds later. Joining always asks properly.
+ */
+async function zoomStartedForPage(meetingId: string, account: number | null): Promise<boolean> {
+  const hit = statusCache.get(meetingId);
+  const age = hit ? Date.now() - hit.at : Infinity;
+  const asking = zoomStarted(meetingId, account);
+  asking.catch(() => {});
+  // Keeps the server awake until Zoom has answered, so the next page has it.
+  try {
+    after(() => asking.then(() => {}, () => {}));
+  } catch {
+    // outside a request (scripts)
+  }
+  if (hit && age < (hit.started ? 20_000 : 60_000)) return hit.started;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<boolean>((r) => (timer = setTimeout(() => r(hit !== undefined && age < 5 * 60_000 && hit.started), PAGE_WAIT_MS)));
+  try {
+    return await Promise.race([asking, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export type ClassStatus = 'live' | 'waiting' | 'upcoming' | 'ended';
 
 /**
@@ -102,9 +132,9 @@ async function leadOf(meetingId: string): Promise<number> {
 }
 
 /** Before the meeting's start nothing opens, even if the teacher started Zoom early. */
-export async function classStatus(startAt: Date | string, durationMin: number, meetingId: string, account: number | null = null): Promise<ClassStatus> {
+export async function classStatus(startAt: Date | string, durationMin: number, meetingId: string, account: number | null = null, forPage = false): Promise<ClassStatus> {
   const lead = await leadOf(meetingId);
-  const started = mayBeOnAir(startAt, durationMin, Date.now(), lead) ? await zoomStarted(meetingId, account) : false;
+  const started = mayBeOnAir(startAt, durationMin, Date.now(), lead) ? await (forPage ? zoomStartedForPage : zoomStarted)(meetingId, account) : false;
   if (started) return 'live';
   const w = liveState(startAt, durationMin, Date.now(), lead);
   return w === 'open' ? 'waiting' : w;
