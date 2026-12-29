@@ -33,7 +33,7 @@
     window.removeEventListener = function (type, fn, opt) { return drop.call(window, type === 'beforeunload' ? 'pagehide' : type, fn, opt); };
   })();
   </script>
-  <!-- Zoom Meeting SDK, Client View 6.10.5 (UMD build, all files from Zoom's own CDN). -->
+  <!-- Zoom Meeting SDK, Client View 6.10.5 (UMD build, all files from Zoom's own CDN). A new version: change it in Stage.tsx (ZOOM_FILES) too. -->
   <script src="https://source.zoom.us/6.10.5/lib/vendor/react.min.js"></script>
   <script src="https://source.zoom.us/6.10.5/lib/vendor/react-dom.min.js"></script>
   <script src="https://source.zoom.us/6.10.5/lib/vendor/redux.min.js"></script>
@@ -189,7 +189,7 @@
           // Not started yet (or the teacher is reconnecting): wait here and try again by itself.
           if (c.status === 'waiting') {
             say('Waiting for the teacher to start the class. You will join by yourself as soon as it starts.');
-            return setTimeout(start, 15000);
+            return setTimeout(start, 8000);
           }
           if (!c.busy) return say(c.error || 'You cannot join this class.');
           if (!tabMode) say(c.error);

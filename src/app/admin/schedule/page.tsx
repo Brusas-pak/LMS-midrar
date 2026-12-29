@@ -73,6 +73,7 @@ function Classes({ list, now }: { list: Today[]; now: number }) {
                   <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
                     <p className="text-sm font-semibold"><bdi>{c.subject}</bdi></p>
                     <p className="text-xs text-muted">{c.course} · {c.batch}</p>
+                    {c.movable && <p className="mt-0.5 text-xs font-semibold text-emerald-700">Zoom link opens at {pkTime(c.opens_at)}</p>}
                   </div>
                   <Suspense fallback={null}><State c={c} /></Suspense>
                   {c.movable && <ChangeTimeButton id={Number(c.id)} name={c.subject} />}

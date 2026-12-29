@@ -156,10 +156,11 @@ function describe(rows: PlanRow[], accounts: Option[] = []) {
       }
       const zoom = r.action === 'create' ? ` · Zoom: ${accounts.find((a) => a.id === r.account)?.label ?? 'Main'}` : '';
       const when = r.when ? ` · ${r.when.slice(8, 10)}/${r.when.slice(5, 7)} ${pkTime(new Date(`${r.when}:00+05:00`))}` : '';
+      const link = r.when && r.lead ? ` (link ${pkTime(new Date(Date.parse(`${r.when}:00+05:00`) - r.lead * 60_000))} se)` : '';
       const off = r.on ? '' : ' (chhor di)';
       const was = r.action === 'update' && r.existingLabel ? ` (pehle ${r.existingLabel})` : '';
       const why = r.note && (!r.on || !r.batchId || (r.action === 'notice' && r.msgKind !== 'note') || (!r.subjectId && r.action === 'create')) ? `\n   ⚠ ${roman(r.note)}` : '';
-      return `${i + 1}. ${LABEL[r.action]}: ${r.batchLabel || r.heading} · ${r.topic}${when}${was}${zoom}${r.notify ? ' · students ko reminder' : ''}${off}${why}`;
+      return `${i + 1}. ${LABEL[r.action]}: ${r.batchLabel || r.heading} · ${r.topic}${when}${link}${was}${zoom}${r.notify ? ' · students ko reminder' : ''}${off}${why}`;
     })
     .join('\n');
 }
@@ -168,6 +169,8 @@ type Reply = string | { text: string; about: number[] } | null;
 
 /** The LMS keeps its own messages in English; over WhatsApp the assistant answers in Roman Urdu. */
 const RU: [RegExp, string][] = [
+  [/^Zoom class made\. The link opens at (.+?m)\./, 'Zoom class ban gayi. Link $1 se khul jayega.'],
+  [/^Time changed, in Zoom too\. The link opens at (.+?m)\./, 'Time badal gaya, Zoom mein bhi. Link $1 se khul jayega.'],
   [/^Zoom class made\./, 'Zoom class ban gayi.'],
   [/^Time changed, in Zoom too\./, 'Time badal gaya, Zoom mein bhi.'],
   [/^Class removed, in Zoom too\./, 'Class hata di, Zoom se bhi.'],
@@ -286,7 +289,7 @@ async function handle(s: State, m: Inbound): Promise<Reply> {
   if (TODAY.test(word)) {
     const list = await todaysClasses();
     return list.length
-      ? { text: `Aaj ki classes:\n${list.map((c) => `• ${pkTime(c.start_at)} · ${c.subject} · ${c.course} · ${c.batch}`).join('\n')}\n\nBadalna ho to isi par reply karen, maslan *Hadith wali cancel* ya *8 baje wali 9 baje kar do*.`, about: list.map((c) => Number(c.id)) }
+      ? { text: `Aaj ki classes:\n${list.map((c) => `• ${pkTime(c.start_at)} (link ${pkTime(c.opens_at)} se) · ${c.subject} · ${c.course} · ${c.batch}`).join('\n')}\n\nBadalna ho to isi par reply karen, maslan *Hadith wali cancel* ya *8 baje wali 9 baje kar do*.`, about: list.map((c) => Number(c.id)) }
       : 'Aaj abhi koi class nahi bani.';
   }
   if (NO.test(word)) {

@@ -43,7 +43,7 @@ export function StudentLive({ activityId, batchId, info }: { activityId: number;
     const onShow = () => {
       if (document.visibilityState === 'visible') check();
     };
-    const t = setInterval(check, 15000);
+    const t = setInterval(check, 8000);
     document.addEventListener('visibilitychange', onShow);
     return () => {
       stop = true;

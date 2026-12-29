@@ -405,6 +405,11 @@ Then run `npm install`.
     - A message that names Midrar but holds no schedule is taken as a notice: the assistant asks which course, or all ("sab").
     - Website settings, Campaigns: a page per campaign (`/offers/[id]`), on the home page, in the menu and to students. Hidden until switched on; its picture is public only then. The reserve form saves nothing, it opens WhatsApp. First one: Umrah, January 2027, from almidrar.com; it goes off after 13 January 2027.
 
+99. **Link time shown, class opens faster** (29 Dec 2026).
+    - The office gives the class time and the Zoom link opens 15 minutes before it (30 for a batch's first class), but the screens showed only the class time. Now the batch page, Daily schedule, the "Next class" card, the result line and the WhatsApp assistant also say when the link opens.
+    - While people wait on the class page, Zoom's files (about 4 MB) load in the background (`ZOOM_FILES` in Stage.tsx, the same version as meeting.html). The page asks every 8 s whether the class is on, and "not started" is remembered for 8 s instead of 20.
+    - The old LMS app opens classes with Zoom's own Android SDK (seen in its video); ours still uses the web client inside the app.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

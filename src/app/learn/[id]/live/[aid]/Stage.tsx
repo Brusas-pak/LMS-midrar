@@ -120,9 +120,25 @@ function Checks() {
   );
 }
 
+// Zoom's own files for the class (about 4 MB), the same version as public/zoom/meeting.html. Fetched while people wait, so the class opens at once.
+const ZOOM = 'https://source.zoom.us/';
+const ZOOM_FILES = [...['react', 'react-dom', 'redux', 'redux-thunk', 'react-redux', 'lodash'].map((f) => `${ZOOM}6.10.5/lib/vendor/${f}.min.js`), `${ZOOM}zoom-meeting-6.10.5.min.js`];
+
 /** The dark opening screen of a live class; the buttons under the countdown come from the page. */
 export function Stage({ info, children, checks = true }: { info: StageInfo; children: ReactNode; checks?: boolean }) {
   const live = info.state === 'live';
+  const soon = info.state !== 'ended';
+  useEffect(() => {
+    if (!soon) return;
+    for (const href of ZOOM_FILES) {
+      if (document.head.querySelector(`link[href="${href}"]`)) continue;
+      const l = document.createElement('link');
+      l.rel = 'prefetch';
+      l.as = 'script';
+      l.href = href;
+      document.head.append(l);
+    }
+  }, [soon]);
   const words = { live: 'Live now', waiting: 'Starting soon', upcoming: 'Upcoming', ended: 'Class over' }[info.state];
   return (
     <section className="stage" data-state={info.state}>

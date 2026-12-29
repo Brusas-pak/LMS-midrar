@@ -11,6 +11,7 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { BatchForm } from './BatchForm';
 import { SectionItems, type Item } from './SectionItems';
 import { formatClassTime } from '@/lib/live';
+import { pkTime } from '@/lib/scheduleToday';
 import { zoomConfigured } from '@/lib/zoom';
 import { Students, type Enrolled } from './Students';
 import { CoverEditor } from './CoverEditor';
@@ -79,10 +80,11 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
     ? await query<{
         id: string; section_id: string; kind: string; title: string; size_bytes: string | null;
         url: string | null; visible: boolean; allow_download: boolean; is_demo: boolean;
-        start_at: Date | string | null; duration_min: number | null; attended: string | null;
+        start_at: Date | string | null; opens_at: Date | string | null; duration_min: number | null; attended: string | null;
       }>(
         `SELECT a.id, a.section_id, a.kind, a.title, a.size_bytes, a.url, a.visible, a.allow_download, a.is_demo,
                 l.start_at, l.duration_min,
+                CASE WHEN l.start_at > now() THEN l.start_at - make_interval(mins => COALESCE(l.lead_min, 15)) END AS opens_at,
                 (SELECT count(DISTINCT t.user_id) FROM live_attendance t WHERE t.activity_id = a.id) AS attended
            FROM activities a LEFT JOIN live_classes l ON l.activity_id = a.id
           WHERE a.section_id = ANY($1::bigint[]) AND NOT a.archived ORDER BY a.sort, a.id`,
@@ -96,7 +98,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
       id: Number(r.id), kind: r.kind, title: r.title, size: r.size_bytes ? Number(r.size_bytes) : null,
       url: r.url, visible: r.visible, allowDownload: r.allow_download, demo: r.is_demo,
       live: r.start_at
-        ? { when: formatClassTime(r.start_at), local: karachiLocal(r.start_at), minutes: Number(r.duration_min), attended: Number(r.attended ?? 0), batchId: id }
+        ? { when: formatClassTime(r.start_at) + (r.opens_at ? ` · link opens ${pkTime(r.opens_at)}` : ''), local: karachiLocal(r.start_at), minutes: Number(r.duration_min), attended: Number(r.attended ?? 0), batchId: id }
         : undefined,
     });
     itemsBySection.set(String(r.section_id), list);

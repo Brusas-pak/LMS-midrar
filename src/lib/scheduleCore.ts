@@ -615,6 +615,11 @@ export async function runPlan(adminId: number, rows: PlanRow[], via: 'lms' | 'wh
       fail(res.error || 'Not done.');
       continue;
     }
+    if (r.action === 'create' || r.action === 'update') {
+      // Said every time: the office gives the class time, and the link opens before it.
+      const o = await queryOne<{ at: Date | string }>('SELECT start_at - make_interval(mins => COALESCE(lead_min, 15)) AS at FROM live_classes WHERE activity_id = $1', [madeId ?? existingId]);
+      if (o) text += ` The link opens at ${pkTime(o.at)}.`;
+    }
 
     // A short reminder for the students of this batch (once per batch and text).
     const kind: NoticeKind =
