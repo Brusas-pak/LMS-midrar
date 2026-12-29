@@ -92,8 +92,8 @@ export function RecordingSwitch({ on }: { on: boolean }) {
           onChange={(e) => start(async () => { await setRecordingAutoAdd(e.target.checked); router.refresh(); })}
         />
         <span className="text-sm">
-          <span className="block font-semibold">New classes: upload the recording by itself</span>
-          <span className="text-muted">{on ? 'The switch starts on for each new class.' : 'The switch starts off; turn it on per class.'}</span>
+          <span className="block font-semibold">Record new classes</span>
+          <span className="text-muted">{on ? '“Record this class” starts on for each new class.' : 'It starts off; turn it on per class.'}</span>
         </span>
       </label>
       {(

@@ -273,10 +273,10 @@ function AddBar({ sectionId, zoomReady, zoomAccounts, recDefault }: { sectionId:
       {open === 'live' && (
         <ClassDialog
           accounts={zoomAccounts}
-          start={{ record: recDefault, autoAdd: recDefault }}
+          start={{ record: recDefault }}
           pending={pending}
           error={error}
-          onSave={(c) => run(() => scheduleLiveClass(sectionId, c.title, c.when, c.minutes, { account: c.account, record: c.record, autoAdd: c.autoAdd }), done)}
+          onSave={(c) => run(() => scheduleLiveClass(sectionId, c.title, c.when, c.minutes, { account: c.account, record: c.record }), done)}
           onClose={close}
         />
       )}

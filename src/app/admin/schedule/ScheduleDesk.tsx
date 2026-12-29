@@ -330,10 +330,7 @@ export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: 
                               <p className="font-medium text-amber-700 dark:text-amber-300">Only the main Zoom account is added. A second account can be added by the super admin on the Zoom page.</p>
                             )}
                             <label className="flex items-center gap-1.5">
-                              <input type="checkbox" checked={r.record} disabled={locked || r.autoAdd} onChange={(e) => set(r.key, { record: e.target.checked })} /> Record in Zoom cloud
-                            </label>
-                            <label className="flex items-center gap-1.5">
-                              <input type="checkbox" checked={r.autoAdd} disabled={locked} onChange={(e) => set(r.key, { autoAdd: e.target.checked, record: e.target.checked || r.record })} /> Upload the recording here by itself
+                              <input type="checkbox" checked={r.record} disabled={locked} onChange={(e) => set(r.key, { record: e.target.checked, autoAdd: e.target.checked })} /> Record this class (the recording comes into its section)
                             </label>
                           </div>
                         )}

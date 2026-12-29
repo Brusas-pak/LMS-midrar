@@ -444,7 +444,7 @@ Then run `npm install`.
 
 105. **A window for each kind of content, delete with a movement, delete a user, logo to the website (2026-12-29).**
    - `components/Window.tsx` is the one large window; the class window uses it too. In a section: Upload (`UploadDialog`: name and choices for every file), Link (also changes the address later), Exam, and an edit window for what is already there (`ItemDialogs.tsx`, action `updateItem`). "Free demo" belongs to videos only (checked on the server, upload included), "Students can download" to files. The two "Next upload" pills are gone.
-   - New class: "Put the recording in this section" shows only when "Record this class" is on. Both need a paid Zoom plan.
+   - Recording is one choice now, "Record this class" (window, Daily schedule, settings): a recorded class always comes into its section (`createLive` sets both columns). Needs a paid Zoom plan. Today it arrives as a Zoom link (`syncRecordings`); copying the video to Bunny is to be built on the company server.
    - `lib/removeRow.ts` + `components/RemoveAsk.tsx` (staff layout): asks, the row falls away, the server is told, and the row comes back if it says no. Used for content, course tree, cards, exam questions, banners, welfare, blogs, campaigns and instructors.
    - Users: Delete and Restore (`setUserDeleted`, `users.deleted_at`). Admins only; an admin only by the super admin; never oneself or the super admin. The account is closed and leaves the lists; certificates, results and invoices stay. "Deleted" is a filter in the list.
    - Security: an ordinary admin could change the super admin's password, email or status through the server actions. Closed (`reach()` in actions/users.ts).

@@ -1,10 +1,10 @@
 'use client';
 
 import { useId, useState, type ReactNode } from 'react';
-import { CalendarDays, Clock, CloudUpload, Disc, Link2, Video } from 'lucide-react';
+import { CalendarDays, Clock, Disc, Link2, Video } from 'lucide-react';
 import { Switch, Switches, Window } from '@/components/Window';
 
-export type ClassInput = { title: string; when: string; minutes: number; account: number | null; record: boolean; autoAdd: boolean };
+export type ClassInput = { title: string; when: string; minutes: number; account: number | null; record: boolean };
 export type ZoomChoice = { id: number; label: string };
 
 const LENGTHS = [45, 60, 90, 120];
@@ -37,7 +37,6 @@ export function ClassDialog({ start, lead = 15, accounts, pending, error, onSave
   const [minutes, setMinutes] = useState(String(start?.minutes ?? 60));
   const [account, setAccount] = useState('');
   const [record, setRecord] = useState(!!start?.record);
-  const [autoAdd, setAutoAdd] = useState(!!start?.autoAdd);
 
   const at = date && time ? Date.parse(`${date}T${time}:00Z`) : NaN;
   const ready = !Number.isNaN(at);
@@ -49,7 +48,7 @@ export function ClassDialog({ start, lead = 15, accounts, pending, error, onSave
 
   const save = () => {
     if (missing || (past && !edit)) return;
-    onSave({ title, when: `${date}T${time}`, minutes: mins, account: account ? Number(account) : null, record, autoAdd });
+    onSave({ title, when: `${date}T${time}`, minutes: mins, account: account ? Number(account) : null, record });
   };
 
   return (
@@ -156,12 +155,7 @@ export function ClassDialog({ start, lead = 15, accounts, pending, error, onSave
           <div>
             <p className="cd-label">Recording</p>
             <Switches>
-              <Switch icon={<Disc size={19} />} on={record} label="Record this class" hint="Zoom records it in its cloud. Needs a paid Zoom plan." onChange={(v) => { setRecord(v); setAutoAdd(v); }} />
-              {record && (
-                <div className="unfold">
-                  <Switch icon={<CloudUpload size={19} />} on={autoAdd} label="Put the recording in this section" hint={autoAdd ? 'Added by itself after the class, so students can watch it.' : 'You download it from Zoom and upload it here yourself.'} onChange={setAutoAdd} />
-                </div>
-              )}
+              <Switch icon={<Disc size={19} />} on={record} label="Record this class" hint={record ? 'After the class the recording comes into this section by itself. Needs a paid Zoom plan.' : 'No recording. You can still upload a video yourself.'} onChange={setRecord} />
             </Switches>
           </div>
         </>

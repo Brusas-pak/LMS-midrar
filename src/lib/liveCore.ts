@@ -146,8 +146,8 @@ export async function createLive(
   if (account !== null && !(await queryOne('SELECT 1 FROM zoom_accounts WHERE id = $1 AND active', [account]))) {
     return { ok: false, error: 'That Zoom account is not available.' };
   }
-  const autoAdd = !!opts.autoAdd;
-  const record = !!opts.record || autoAdd; // uploading a recording needs one
+  const record = !!opts.record || !!opts.autoAdd;
+  const autoAdd = record; // one choice for the office: a recorded class always comes into its section
   const { zoomConfigured, createMeeting } = await import('@/lib/zoom');
   if (!zoomConfigured()) return { ok: false, error: 'Zoom keys are not set on the server yet.' };
   const t = cleanTitle(title);
