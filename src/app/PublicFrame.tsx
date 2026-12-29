@@ -8,6 +8,7 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 import { SocialIcon } from '@/components/SocialIcon';
 import { BackButton } from '@/components/BackButton';
 import { query } from '@/lib/db';
+import { openCampaigns } from '@/lib/campaigns';
 import { NavMenu, type NavProgramme } from './NavMenu';
 
 /** Contact strip and header of the public pages (home, course pages). */
@@ -179,9 +180,9 @@ async function AccountButton() {
   if (!user) return <GuestButtons />;
   const initials = user.name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('');
   return (
-    <Link href={homeFor(user.role)} className={`${pill} border-2 border-ink py-1.5 pl-1.5 text-ink hover:border-brand hover:text-brand`} title={user.name}>
+    <Link href={homeFor(user.role)} className={`${pill} border-2 border-ink py-1.5 pl-1.5 text-ink hover:border-brand hover:text-brand max-sm:pr-1.5`} title={user.name}>
       <span className="grid h-7 w-7 place-items-center rounded-full bg-brand text-[11px] text-white">{initials}</span>
-      {user.role === 'student' ? 'My courses' : 'Dashboard'}
+      <span className="max-sm:sr-only">{user.role === 'student' ? 'My courses' : 'Dashboard'}</span>
     </Link>
   );
 }
@@ -200,5 +201,6 @@ async function Nav() {
     p.courses.push({ id: Number(r.bid), title: r.course });
     map.set(p.id, p);
   }
-  return <NavMenu programmes={[...map.values()]} />;
+  const offers = (await openCampaigns()).slice(0, 3).map((c) => ({ id: c.id, title: [c.title, c.accent].filter(Boolean).join(' ').replace(/[.\s]+$/, '') }));
+  return <NavMenu programmes={[...map.values()]} offers={offers} />;
 }

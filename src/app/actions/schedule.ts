@@ -5,12 +5,15 @@ import { audit, queryOne } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import type { OffHow } from '@/lib/noticeText';
 import { decideWaitingPlan, takeWaitingPlan, tellOwner, waitingRows } from '@/lib/whatsappAgent';
-import { buildPlan, classRow, pickersFor, runPlan, subjectsOfBatches, takeOff, type ApplyResult, type Option, type PlanRow, type Preview } from '@/lib/scheduleCore';
+import { dropOpen, openRowById } from '@/lib/announcements';
+import { buildPlan, classRow, officeNote, pickersFor, runPlan, subjectsOfBatches, takeOff, type ApplyResult, type Option, type PlanRow, type Preview } from '@/lib/scheduleCore';
 
 /** Reads pasted schedule messages and proposes what to do. Changes nothing. */
 export async function previewSchedule(text: string): Promise<Preview> {
   await requireUser('admin');
-  return buildPlan(text, true);
+  const plan = await buildPlan(text, true);
+  const note = plan.ok ? null : officeNote(String(text ?? '').slice(0, 40_000));
+  return note ? pickersFor([note]) : plan;
 }
 
 /** Does the ticked rows after checking each again on the server. */
@@ -45,6 +48,22 @@ export async function editClass(id: number): Promise<Preview> {
   const n = Number(id);
   const row = Number.isSafeInteger(n) && n > 0 ? await classRow(n) : null;
   return row ? pickersFor([row]) : { ok: false, error: 'This class is over or was removed. Reload the page.' };
+}
+
+/** Admin: open one orientation in the editor to change its time or name. Changes nothing. */
+export async function editOpen(id: number): Promise<Preview> {
+  await requireUser('admin');
+  const n = Number(id);
+  const row = Number.isSafeInteger(n) && n > 0 ? await openRowById(n) : null;
+  return row ? pickersFor([row]) : { ok: false, error: 'This one is over or was removed. Reload the page.' };
+}
+
+/** Admin: take an orientation or a notice for every student off. The students are told when it had not started yet. */
+export async function takeOpenOff(id: number): Promise<{ ok: boolean; text: string }> {
+  const admin = await requireUser('admin');
+  const res = await dropOpen(admin.id, Number(id));
+  revalidatePath('/admin/schedule');
+  return res;
 }
 
 /** Admin: cancel or postpone one class from the list, and tell its students. */

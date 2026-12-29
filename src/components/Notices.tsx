@@ -1,6 +1,7 @@
 import { query } from '@/lib/db';
 import { NoticePopup } from './NoticePopup';
 import { NoticeCard, type NoticeItem } from './NoticeCard';
+import type { OpenItem } from '@/lib/announcements';
 import type { NoticeKind } from '@/lib/noticeText';
 
 type Row = { id: string; body: string; course: string; kind: NoticeKind; subject: string; at: Date | string | null };
@@ -31,18 +32,18 @@ export async function Notices({ batchIds }: { batchIds: number[] }) {
 }
 
 /** The cards and the pop-up. In the phone app the cards are left out where the page lists them in its own way, so each can be asked for alone. */
-export function NoticeList({ list, only }: { list: NoticeItem[]; only?: 'cards' | 'popup' }) {
-  if (!list.length) return null;
+export function NoticeList({ list, open = [], only }: { list: NoticeItem[]; /** For every student: only in the pop-up here, the page shows them itself. */ open?: OpenItem[]; only?: 'cards' | 'popup' }) {
+  if (!list.length && !open.length) return null;
   return (
     <>
-      {only !== 'popup' && (
+      {only !== 'popup' && list.length > 0 && (
         <section className="mt-4 mb-5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] gap-3" aria-label="Class reminders">
           {list.map((n) => (
             <NoticeCard key={n.id} n={n} />
           ))}
         </section>
       )}
-      {only !== 'cards' && <NoticePopup notices={list} />}
+      {only !== 'cards' && <NoticePopup notices={list} open={open} />}
     </>
   );
 }

@@ -18,7 +18,7 @@ export function parentOf(path: string, role?: 'admin' | 'trainer') {
   if (path === '/admin/waiting') return '/admin';
   if (path === '/admin/profile/password' || path === '/admin/profile/two-step') return '/admin/profile';
   if (path.startsWith('/admin/')) return role === 'trainer' ? '/admin/profile' : '/admin/more';
-  if (path.startsWith('/dashboard/initiatives')) return '/dashboard?view=explore';
+  if (path.startsWith('/dashboard/initiatives') || path.startsWith('/offers/')) return '/dashboard?view=explore';
   return path.startsWith('/dashboard/') ? '/dashboard/profile' : '/dashboard';
 }
 

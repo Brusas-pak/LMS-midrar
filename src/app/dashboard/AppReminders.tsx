@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { PlayCircle } from 'lucide-react';
 import type { Cat, StudentReminders } from '@/lib/reminders';
 import type { NoticeItem } from '@/components/NoticeCard';
+import { OpenCards } from '@/components/OpenCard';
 import { ClassRow, NoteRow, NoticeRow } from './AppRows';
 
 /** Short filter names, each with the kinds of reminder behind it. */
@@ -21,7 +22,7 @@ const FILTERS: { label: string; cats: Cat[] }[] = [
 export function AppReminders({ r, notices }: { r: StudentReminders; notices: NoticeItem[] }) {
   const [only, setOnly] = useState('');
   const classes = [...r.live, ...r.upcoming, ...r.past];
-  const today = classes.length + notices.length;
+  const today = classes.length + notices.length + r.open.length;
   const count = (cats: Cat[]) => (cats.includes('class') ? today : 0) + r.notes.filter((n) => cats.includes(n.cat)).length;
   const filters = FILTERS.filter((f) => count(f.cats) > 0);
   const cats = filters.find((f) => f.label === only)?.cats;
@@ -46,7 +47,8 @@ export function AppReminders({ r, notices }: { r: StudentReminders; notices: Not
         </div>
       )}
       <div key={only} className="settle-in">
-        {showToday && (
+        {showToday && <OpenCards list={r.open} className="mt-4" />}
+        {showToday && classes.length + notices.length > 0 && (
           <>
             <h2 className="ap-h">Today</h2>
             <div className="card divide-y divide-line overflow-hidden">

@@ -1,6 +1,7 @@
 import 'server-only';
 import { query } from '@/lib/db';
 import { myBatches, OPEN_ROW } from '@/lib/access';
+import { openDue, sendOpenSoon } from '@/lib/announcements';
 import { cardsToReview } from '@/lib/flashcards';
 import { listInvoices, money } from '@/lib/invoices';
 import { classStatus, formatClassTime } from '@/lib/live';
@@ -35,6 +36,7 @@ export async function sendDueReminders() {
   if (g.__pushRemindAt && now - g.__pushRemindAt < 50_000) return;
   g.__pushRemindAt = now;
   try {
+    await sendOpenSoon();
     // Live now: only classes not announced yet, so Zoom is asked about a class only until it starts.
     const waiting = await query<{ activity_id: string; title: string; batch_id: string; start_at: Date; duration_min: number; zoom_meeting_id: string; zoom_account_id: string | null }>(
       `SELECT l.activity_id, a.title, s.batch_id, l.start_at, l.duration_min, l.zoom_meeting_id, l.zoom_account_id FROM live_classes l
@@ -104,11 +106,12 @@ type Due = PushMessage & { key: string };
  * What this student's dashboard shows and no action has pushed already. Results, certificates, marked
  * answers and LoR decisions are pushed the moment they happen, so they are not repeated here.
  */
-async function dueFor(userId: number, hour: number, date: string): Promise<Due[]> {
+async function dueFor(userId: number, hour: number, date: string, forAll: Due[]): Promise<Due[]> {
   const all = await myBatches(userId);
   const open = all.filter((b) => b.enrollment === 'open' && b.status !== 'coming_soon').map((b) => Number(b.id));
   const day = hour >= 8 && hour < 22;
-  const due: Due[] = [];
+  // For every student: at once, except that the word of the day itself waits for the morning.
+  const due: Due[] = forAll.filter((d) => day || !d.key.startsWith('open-day-'));
   // Class notices (new, time changed, cancelled, recorded only, a note): on their own day, as on the dashboard.
   // At once when just written; one kept for a later day goes out at 8 in the morning, not at midnight.
   const notices = open.length
@@ -187,6 +190,7 @@ async function sendDashboardReminders() {
   g.__pushNotesAt = started;
   try {
     const { hour, date } = pkNow();
+    const forAll = await openDue();
     const users = (
       await query<{ user_id: string }>(
         `SELECT p.user_id FROM push_subscriptions p JOIN users u ON u.id = p.user_id AND u.role = 'student' AND u.active
@@ -197,7 +201,7 @@ async function sendDashboardReminders() {
       await Promise.all(
         users.slice(i, i + 5).map(async (id) => {
           try {
-            const due = await dueFor(id, hour, date);
+            const due = await dueFor(id, hour, date, forAll);
             if (!due.length) return;
             const fresh = new Set(
               (

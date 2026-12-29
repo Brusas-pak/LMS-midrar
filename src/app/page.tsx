@@ -14,6 +14,8 @@ import { InstructorCard } from '@/components/InstructorCard';
 import { LoopSlider } from '@/components/LoopSlider';
 import { CourseSlider } from '@/components/CourseSlider';
 import { WorldReach } from '@/components/WorldReach';
+import { CampaignCards } from '@/components/CampaignCards';
+import { openCampaigns } from '@/lib/campaigns';
 import { HomeBanners } from './HomeBanners';
 import { HeroPromo } from './HeroPromo';
 import { Admissions, type ScheduleItem } from './HomeSections';
@@ -89,6 +91,11 @@ export default function Home() {
             </Suspense>
           </div>
         </section>
+
+        {/* Campaigns: an Umrah group, an event (Website settings) */}
+        <Suspense fallback={null}>
+          <Offers />
+        </Suspense>
 
         {/* Admissions open: next batch with a countdown, and the schedule */}
         <section className="mx-auto max-w-6xl px-4 pt-16 sm:px-6">
@@ -366,6 +373,16 @@ async function Teachers() {
           })}
         </ul>
       </div>
+    </section>
+  );
+}
+
+async function Offers() {
+  const list = await openCampaigns();
+  if (!list.length) return null;
+  return (
+    <section id="offers" aria-label="Offers" className="mx-auto max-w-6xl scroll-mt-20 px-4 pt-16 sm:px-6">
+      <CampaignCards list={list} />
     </section>
   );
 }

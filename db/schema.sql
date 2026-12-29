@@ -1293,6 +1293,39 @@ CREATE TABLE IF NOT EXISTS trusted_devices (
 );
 CREATE INDEX IF NOT EXISTS trusted_devices_user_idx ON trusted_devices(user_id);
 
+-- For every student at once, whatever their course: an orientation on the office's own Zoom link, or a notice.
+CREATE TABLE IF NOT EXISTS announcements (
+  id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  title      text        NOT NULL CHECK (length(title) BETWEEN 2 AND 120),
+  body       text        NOT NULL DEFAULT '' CHECK (length(body) <= 600),
+  start_at   timestamptz,
+  link       text        NOT NULL DEFAULT '' CHECK (link = '' OR link ~ '^https://([a-z0-9-]+[.])*zoom[.]us/j/[0-9]{9,12}([?]pwd=[A-Za-z0-9._-]+)?$'),
+  meeting    text        NOT NULL DEFAULT '',
+  until      timestamptz NOT NULL,
+  archived   boolean     NOT NULL DEFAULT false,
+  created_by bigint      REFERENCES users(id),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CHECK ((start_at IS NULL) = (link = ''))
+);
+CREATE INDEX IF NOT EXISTS announcements_until_idx ON announcements(until) WHERE NOT archived;
+CREATE OR REPLACE TRIGGER announcements_no_delete BEFORE DELETE ON announcements FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+
+-- Campaign pages of the website (an Umrah trip, an event, a product). `data` is checked by lib/campaign.ts on every save.
+CREATE TABLE IF NOT EXISTS campaigns (
+  id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  title      text        NOT NULL CHECK (length(title) BETWEEN 2 AND 80),
+  image_key  text,
+  data       jsonb       NOT NULL DEFAULT '{}'::jsonb,
+  show_until date,
+  visible    boolean     NOT NULL DEFAULT false,
+  sort       integer     NOT NULL DEFAULT 0,
+  archived   boolean     NOT NULL DEFAULT false,
+  created_by bigint      REFERENCES users(id),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE OR REPLACE TRIGGER campaigns_no_delete BEFORE DELETE ON campaigns FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+
 -- org_id on every other table (also tables added later, since this runs on every start). Kept near the end.
 DO $$
 DECLARE t record;

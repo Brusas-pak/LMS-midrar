@@ -399,6 +399,12 @@ Then run `npm install`.
 
 97. **Donations for welfare projects (28 Dec 2026).** `components/DonateButtons.tsx` on `/welfare/[id]` and `/dashboard/initiatives/[id]`: "Donate now" opens the project's page on the foundation's site (only an https link on `midrarwelfarefoundation.com` gets that name; another link shows as "Learn more"), "Donate on WhatsApp" opens the foundation's published number with the project's name filled in. Number and site: `FOUNDATION` in `lib/institute.ts`; it is also an official number. No money, card or bank detail passes through the LMS.
 
+98. **Orientation for every student, office notices, campaigns** (29 Dec 2026).
+    - A Zoom invitation pasted to the WhatsApp assistant or the Daily schedule is read by `lib/openMeeting.ts` (topic, "Dec 28, 2026 06:00 PM", join link). After "yes" it goes to every active student (`announcements`, `lib/announcements.ts`): a blue card and popup with "Join on Zoom" (opens the Zoom app), a notification at once, again on the morning when it was sent earlier, and 15 minutes before. "orientation cancel" / "orientation 7 baje kar do" change it; so do the buttons in Daily schedule, Reminders.
+    - The link is rebuilt from its safe parts only (https, zoom.us, meeting number, passcode), checked again on save and by the database. Notifications never hold the link.
+    - A message that names Midrar but holds no schedule is taken as a notice: the assistant asks which course, or all ("sab").
+    - Website settings, Campaigns: a page per campaign (`/offers/[id]`), on the home page, in the menu and to students. Hidden until switched on; its picture is public only then. The reserve form saves nothing, it opens WhatsApp. First one: Umrah, January 2027, from almidrar.com; it goes off after 13 January 2027.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

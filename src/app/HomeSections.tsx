@@ -218,7 +218,7 @@ function DaysLeft({ to }: { to: string | null }) {
   return <>{days === 1 ? '1 day left' : `${days} days left`}</>;
 }
 
-function Countdown({ to }: { to: string }) {
+export function Countdown({ to }: { to: string }) {
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     const tick = () => setNow(Date.now());
@@ -234,7 +234,7 @@ function Countdown({ to }: { to: string }) {
     ['Secs', Math.floor(left / 1000) % 60],
   ] as const;
   return (
-    <div className="relative mt-2 grid grid-cols-4 gap-2" aria-label="Time until classes start">
+    <div className="relative mt-2 grid grid-cols-4 gap-2" aria-label="Time left">
       {parts.map(([k, v]) => (
         <span key={k} className="rounded-xl bg-white/10 py-2 text-center">
           <span className="block text-2xl font-extrabold tabular-nums">{now === null ? '--' : String(v).padStart(2, '0')}</span>

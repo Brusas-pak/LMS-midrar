@@ -2,8 +2,8 @@
 
 import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { CalendarClock, Check, Clock, Megaphone, Pencil, Trash2, Type, Video, X } from 'lucide-react';
-import { applySchedule, editClass, editWhatsAppPlan, hideNotice, previewSchedule, subjectsFor } from '@/app/actions/schedule';
+import { CalendarClock, Check, Clock, Megaphone, Pencil, Trash2, Type, Users, Video, X } from 'lucide-react';
+import { applySchedule, editClass, editOpen, editWhatsAppPlan, hideNotice, takeOpenOff, previewSchedule, subjectsFor } from '@/app/actions/schedule';
 import { retitle } from '@/lib/agentCommands';
 import type { ClassOption, Option, PlanRow } from '@/lib/scheduleCore';
 import { noticeFor, type NoticeKind } from '@/lib/noticeText';
@@ -13,6 +13,8 @@ const ACTION: Record<PlanRow['action'], { label: string; icon: typeof Video; cls
   update: { label: 'Change time', icon: Pencil, cls: 'bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-800' },
   cancel: { label: 'Cancel class', icon: Trash2, cls: 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-700' },
   notice: { label: 'Notice only', icon: Megaphone, cls: 'bg-sky-50 text-sky-800 dark:bg-sky-950 dark:text-sky-200' },
+  open: { label: 'Every student', icon: Users, cls: 'bg-blue-50 text-blue-700' },
+  openoff: { label: 'Cancel, tell everyone', icon: Trash2, cls: 'bg-red-50 text-red-700' },
 };
 
 const input = 'min-w-0 max-w-full rounded-lg border border-line bg-white px-3 py-2 text-sm dark:bg-paper';
@@ -93,13 +95,14 @@ export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: 
       });
     };
     const onClass = (e: Event) => {
+      const open = e.type === 'open-edit';
       const id = Number((e as CustomEvent).detail);
       if (!Number.isSafeInteger(id) || id <= 0) return;
       start(async () => {
         setError('');
         setResult({});
         setFromWa(null);
-        const res = await editClass(id);
+        const res = await (open ? editOpen(id) : editClass(id));
         if (!res.ok) {
           setRows(null);
           setError(res.error);
@@ -117,9 +120,11 @@ export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: 
     };
     window.addEventListener('wa-plan-edit', onEdit);
     window.addEventListener('class-time-edit', onClass);
+    window.addEventListener('open-edit', onClass);
     return () => {
       window.removeEventListener('wa-plan-edit', onEdit);
       window.removeEventListener('class-time-edit', onClass);
+      window.removeEventListener('open-edit', onClass);
     };
   }, []);
 
@@ -155,6 +160,9 @@ export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: 
         note: r.msgKind === 'not_live' ? 'Not live: the Zoom class is removed; the recording comes later.' : 'Cancelled: the Zoom class is removed.',
       });
   };
+
+  /** A notice for one batch, or for every student. */
+  const forEveryone = (key: string) => setRows((rs) => rs?.map((r) => (r.key === key ? { ...r, on: true, action: 'open' as const, batchId: null, batchLabel: '', existingId: null, title: 'Notice from Al Midrar', link: '', note: '' } : r)) ?? rs);
 
   // Another batch: the matched class and subject no longer apply.
   const pickBatch = (key: string, batchId: number | null) =>
@@ -245,14 +253,16 @@ export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: 
                     <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${A.cls}`}>
                       <A.icon size={12} /> {A.label}
                     </span>
-                    <span className="text-sm font-semibold">{r.heading}</span>
-                    <span className="text-sm text-muted">· {r.topic}</span>
+                    <span className="text-sm font-semibold">{A === ACTION.open || A === ACTION.openoff ? r.topic : r.heading}</span>
+                    {A !== ACTION.open && A !== ACTION.openoff && <span className="text-sm text-muted">· {r.topic}</span>}
                     {r.instructor && <span className="text-xs text-muted">· {r.instructor}</span>}
                   </div>
 
+                  {r.action === 'open' || r.action === 'openoff' ? <OpenLine r={r} locked={locked} set={(p) => set(r.key, p)} /> : <>
                   <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                    <select className={input} value={r.batchId ?? ''} disabled={locked} onChange={(e) => pickBatch(r.key, e.target.value ? Number(e.target.value) : null)} aria-label="Batch">
+                    <select className={input} value={r.batchId ?? ''} disabled={locked} onChange={(e) => (e.target.value === 'all' ? forEveryone(r.key) : pickBatch(r.key, e.target.value ? Number(e.target.value) : null))} aria-label="Batch">
                       <option value="">Pick the batch…</option>
+                      {r.action === 'notice' && <option value="all">Every student</option>}
                       {batches.map((b) => (
                         <option key={b.id} value={b.id}>{b.label}</option>
                       ))}
@@ -365,6 +375,7 @@ export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: 
                       />
                     )}
                   </div>
+                  </>}
                   {r.note && !done && <p className="mt-2 text-xs font-medium text-amber-700 dark:text-amber-300">{r.note}</p>}
                   {done && (
                     <p className={`mt-2 flex items-center gap-1 text-xs font-semibold ${done.ok ? 'text-emerald-700' : 'text-red-600'}`}>
@@ -384,6 +395,49 @@ export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: 
         </>
       )}
     </section>
+  );
+}
+
+/** One line for every student: an orientation on its own Zoom link, or a notice. */
+function OpenLine({ r, locked, set }: { r: PlanRow; locked: boolean; set: (p: Partial<PlanRow>) => void }) {
+  const [d = '', t = ''] = r.when.split('T');
+  if (r.action === 'openoff') return <p className="mt-2 text-sm text-muted">{r.existingLabel}. Every student gets a notification that it is cancelled.</p>;
+  return (
+    <div className="mt-2 space-y-2">
+      <input className={`${input} w-full`} value={r.title} maxLength={120} disabled={locked} onChange={(e) => set({ title: e.target.value })} aria-label="Name the students see" />
+      {r.link ? (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <input type="date" className={input} value={d} disabled={locked} onChange={(e) => set({ when: e.target.value ? `${e.target.value}T${t || '18:00'}` : '', on: true, note: '' })} aria-label="Date" />
+            <select className={input} value={t} disabled={locked || !d} onChange={(e) => set({ when: `${d}T${e.target.value}`, on: true, note: '' })} aria-label="Time (Pakistan)">
+              {!TIMES.includes(t) && <option value={t}>{t ? time12(t) : 'Time'}</option>}
+              {TIMES.map((x) => <option key={x} value={x}>{time12(x)}</option>)}
+            </select>
+          </div>
+          <p className="text-xs text-muted">Every student gets a reminder and a notification, with a button that opens the meeting in the Zoom app. It is not a class: no attendance and no recording here.</p>
+        </>
+      ) : (
+        <textarea className={`${input} w-full`} rows={3} value={r.notice} maxLength={600} disabled={locked} onChange={(e) => set({ notice: e.target.value })} aria-label="Notice for every student" />
+      )}
+    </div>
+  );
+}
+
+/** Beside an orientation the students see now: change its time, or take it off after a second press. */
+export function OpenButtons({ id, meeting, name }: { id: number; meeting: boolean; name: string }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [sure, setSure] = useState(false);
+  const cls = 'tap inline-flex h-11 items-center rounded-full px-3 text-xs font-semibold xl:h-9';
+  return (
+    <span className="-mr-2 flex shrink-0 items-center">
+      {meeting && !sure && <button type="button" className={`${cls} text-muted hover:text-ink`} aria-label={`Change the time of ${name}`} onClick={() => window.dispatchEvent(new CustomEvent('open-edit', { detail: id }))}>Change time</button>}
+      {sure && <button type="button" className={`${cls} text-muted`} disabled={pending} onClick={() => setSure(false)}>Keep it</button>}
+      <button type="button" disabled={pending} className={`${cls} ${sure ? 'text-red-600' : 'text-muted hover:text-red-600'}`} aria-label={`${meeting ? 'Cancel' : 'Hide'} ${name}`}
+        onClick={() => (meeting && !sure ? setSure(true) : start(async () => { await takeOpenOff(id); router.refresh(); }))}>
+        {pending ? 'Working…' : sure ? 'Yes, cancel and tell everyone' : meeting ? 'Cancel' : 'Hide'}
+      </button>
+    </span>
   );
 }
 

@@ -2,7 +2,9 @@ import 'server-only';
 import crypto from 'node:crypto';
 import { audit, query, queryOne } from '@/lib/db';
 import { pollUpdates, sendText, whatsappReady, type Inbound } from '@/lib/whatsapp';
-import { buildPlan, orderRow, runPlan, upcomingClasses, type Option, type PlanRow } from '@/lib/scheduleCore';
+import { batchNamed, buildPlan, officeNote, wholeNote, orderRow, runPlan, upcomingClasses, type Option, type PlanRow } from '@/lib/scheduleCore';
+import { openOrder } from '@/lib/announcements';
+import { noticeFor } from '@/lib/noticeText';
 import { applyWords, NO, skipNumbers, TODAY, YES } from '@/lib/scheduleWords';
 import { pkTime, todaysClasses } from '@/lib/scheduleToday';
 import { newWhen, onlyNumbers, parseCommand, pickClasses, retitle, type ClassItem, type Command } from '@/lib/agentCommands';
@@ -22,7 +24,7 @@ type State = {
   linkHash: string | null; // sha256 of the one-time link code
   linkUntil: number | null;
   linkBy: number | null;
-  pending: { rows: PlanRow[]; at: number; accounts?: Option[]; choose?: boolean; src?: string; msgIds?: string[] } | null;
+  pending: { rows: PlanRow[]; at: number; accounts?: Option[]; choose?: boolean; /** A notice whose students are not known yet: the next message names them. */ who?: boolean; src?: string; msgIds?: string[] } | null;
   refs: { m: string; ids: number[] }[]; // which classes each message was about, for replies ("ye wala delete kar do")
   recent: number[]; // the classes the last answer was about
   reminded: number[]; // live class ids already reminded
@@ -137,14 +139,21 @@ const HELP = [
   '• *yes* / *theek hai* — kar do   • *no* / *rehne do* — chhor do   • *skip 2,3* / *2 hata do* — yeh lines chhor do',
   '• Har class ka Zoom apne alfaaz mein: *Sem 2 ki dono classes Zoom 2 se, baqi main Zoom se* / *line 3 zoom 2 se*',
   '• Class badalni ho to apne alfaaz mein likhen, ya us class wale mere message par reply karen: *Hadith ki 8 baje wali class cancel* / *ye wala link delete kar do* / *Tafseer ka time saade 8 kar do* / *aaj wali class 30 min late kar do*',
+  '• Orientation ka Zoom invite waisa hi paste karen: tamam students ko reminder jayega, Zoom ke direct button ke sath. Baad mein *orientation cancel* ya *orientation 7 baje kar do* bhi likh sakte hain.',
   '• *today* / *aaj* — aaj ki classes',
 ].join('\n');
 
-const LABEL: Record<PlanRow['action'], string> = { create: 'Nayi class', update: 'Time badlo', cancel: 'Class cancel', notice: 'Sirf notice' };
+const LABEL: Record<PlanRow['action'], string> = { create: 'Nayi class', update: 'Time badlo', cancel: 'Class cancel', notice: 'Sirf notice', open: 'Tamam students ko', openoff: 'Cancel, tamam students ko batao' };
 
 function describe(rows: PlanRow[], accounts: Option[] = []) {
   return rows
     .map((r, i) => {
+      if (r.action === 'open' || r.action === 'openoff') {
+        const at = r.when ? ` · ${r.when.slice(8, 10)}/${r.when.slice(5, 7)} ${pkTime(new Date(`${r.when}:00+05:00`))}` : '';
+        const was = r.action === 'open' && r.existingLabel && r.existingId ? ` (pehle ${r.existingLabel})` : '';
+        const what = r.action === 'openoff' ? '' : r.link ? ' · reminder + notification, andar Zoom ka direct button' : `\n   “${r.notice}”`;
+        return `${i + 1}. ${LABEL[r.action]}: ${r.title}${at}${was}${what}${r.on ? '' : ' (chhor di)'}${r.note ? `\n   ⚠ ${roman(r.note)}` : ''}`;
+      }
       const zoom = r.action === 'create' ? ` · Zoom: ${accounts.find((a) => a.id === r.account)?.label ?? 'Main'}` : '';
       const when = r.when ? ` · ${r.when.slice(8, 10)}/${r.when.slice(5, 7)} ${pkTime(new Date(`${r.when}:00+05:00`))}` : '';
       const off = r.on ? '' : ' (chhor di)';
@@ -175,6 +184,16 @@ const RU: [RegExp, string][] = [
   [/^Postponed, but the message gives no new day.*/, 'Postpone hui hai lekin naya din nahi likha.'],
   [/^Which class is it\? Tick the right one\./, 'Yehi class hai?'],
   [/^No coming class found(?: for “(.*?)”)?:.*/, 'Is naam ki koi aane wali class nahi mili: sirf students ko reminder jayega, koi class cancel nahi hogi.'],
+  [/^It does not say orientation: check that it is for every student\./, 'Is mein orientation nahi likha: dekh len ke ye tamam students ke liye hai.'],
+  [/^The time in this invitation is not Pakistan time: set it\./, 'Is invite ka time Pakistan ka nahi hai.'],
+  [/^Every student is told, with a Join on Zoom button\./, 'Tamam students ko reminder chala gaya, Zoom ke direct button ke sath.'],
+  [/^Changed\. Every student is told\./, 'Badal gaya. Tamam students ko bata diya.'],
+  [/^Cancelled\. Every student is told\./, 'Cancel ho gaya. Tamam students ko bata diya.'],
+  [/^Notice sent to every student\./, 'Notice tamam students ko chala gaya.'],
+  [/^Hidden from the students\./, 'Students se hata diya.'],
+  [/^Already sent: students see it now\./, 'Ye pehle hi bheja ja chuka hai, students ko nazar aa raha hai.'],
+  [/^Already taken off\./, 'Ye pehle hi hataya ja chuka hai.'],
+  [/^This is not a Zoom join link\./, 'Ye Zoom ka join link nahi hai.'],
   [/^Too many rows\./, 'Bahut zyada lines hain.'],
   [/^That time has already passed\./, 'Yeh time guzar chuka hai.'],
   [/^This class is open now and students may be in it.*/, 'Yeh class abhi khuli hai aur students shayad us mein hain, is liye is ka time nahi badal sakta. Naam badal sakte hain ya class lambi kar sakte hain. Kisi aur time chahiye to nayi class banayen.'],
@@ -281,8 +300,24 @@ async function handle(s: State, m: Inbound): Promise<Reply> {
     for (const n of skip) if (s.pending.rows[n - 1]) s.pending.rows[n - 1].on = false;
     return `${describe(s.pending.rows, s.pending.accounts)}\n\nBaqi karna ho to *yes*, chhorna ho to *no*.`;
   }
+  // A notice without a batch: this message says whose it is.
+  if (s.pending?.who && !YES.test(word)) {
+    const all = /^(?:sab|sabko|sab ko|saare|sare|tamam|all|everyone|every student)(?:\s+(?:students?|ko|ke liye|bachon|bachchon))*$/.test(word);
+    const b = !all && text.length <= 120 ? await batchNamed(text) : null;
+    if (all || b) {
+      s.pending.rows = s.pending.rows.map((r) => {
+        const notice = (r.notice || noticeFor(r.msgKind === 'cancelled' || r.msgKind === 'postponed' || r.msgKind === 'not_live' ? r.msgKind : 'note', r.topic === 'Notice' ? '' : r.topic, '', today())).slice(0, 600);
+        return b
+          ? { ...r, on: true, batchId: b.id, batchLabel: b.label, note: '' }
+          : { ...r, on: true, action: 'open' as const, title: 'Notice from Al Midrar', link: '', notice, note: '' };
+      });
+      Object.assign(s.pending, { who: false, choose: false, at: Date.now() });
+      return `${describe(s.pending.rows)}\n\nKarna ho to *yes*, chhorna ho to *no*.`;
+    }
+    if (text.length <= 120) return 'Is naam ka course nahi mila. Course ka naam likhen, maslan *Seerah 360*, ya *sab* likhen. Chhorna ho to *no*.';
+  }
   // "Postponed" without a day: the answer is the new day ("kal", "parson 9 baje", "Monday").
-  const noDay = !!s.pending?.choose && s.pending.rows.every((r) => r.msgKind === 'postponed');
+  const noDay = !!s.pending?.choose && !s.pending.who && s.pending.rows.every((r) => r.msgKind === 'postponed');
   if (s.pending && noDay && short) {
     const c = parseCommand(`${text} kar do postpone`);
     const rows = c?.verb === 'move' ? s.pending.rows.map((r) => ({ r, when: newWhen(c, r.when, today()) })) : [];
@@ -292,7 +327,7 @@ async function handle(s: State, m: Inbound): Promise<Reply> {
       return `${describe(s.pending.rows)}\n\nKarna ho to *yes*, chhorna ho to *no*.`;
     }
   }
-  if (s.pending?.choose && !noDay) {
+  if (s.pending?.choose && !s.pending.who && !noDay) {
     const all = /^(dono|donon|sab|saari|sari|all|both|dono classes|sab classes)$/.test(word);
     const nums = all ? s.pending.rows.map((_, i) => i + 1) : onlyNumbers(word);
     if (nums) {
@@ -308,6 +343,7 @@ async function handle(s: State, m: Inbound): Promise<Reply> {
   }
   if (YES.test(word)) {
     if (!s.pending) return 'Abhi kuch baqi nahi. Pehle schedule paste karen.';
+    if (s.pending.who) return 'Pehle batayen kis ko bhejna hai: course ka naam, ya *sab*.';
     if (noDay) return 'Pehle naya din batayen, maslan *kal* ya *parson 8:30 baje*.';
     if (s.pending.choose) return 'Pehle batayen kaun si class: *sirf 1*, *1 aur 2*, ya *dono*.';
     if (!s.adminId) return 'System settings se dobara joren.';
@@ -323,7 +359,7 @@ async function handle(s: State, m: Inbound): Promise<Reply> {
     const about = res.done.filter((d) => d.ok && d.id).map((d) => d.id!);
     if (src && about.length) remember(s, src, about);
     return {
-      text: `${res.done.map((d) => `${d.ok ? '✅' : '❌'} ${byKey.get(d.key)}. ${roman(d.text)}\n   ${where.get(d.key) ?? ''}`).join('\n')}\n\nLMS mein dekhen: Daily schedule, ya batch ka page. Baad mein class badalni ho to isi message par reply karen, maslan *time 9 kar do* ya *delete kar do*.`,
+      text: `${res.done.map((d) => `${d.ok ? '✅' : '❌'} ${byKey.get(d.key)}. ${roman(d.text)}\n   ${where.get(d.key) ?? ''}`).join('\n')}\n\n${rows.every((r) => r.action === 'open' || r.action === 'openoff') ? 'LMS mein dekhen: Daily schedule, Reminders.' : 'LMS mein dekhen: Daily schedule, ya batch ka page. Baad mein class badalni ho to isi message par reply karen, maslan *time 9 kar do* ya *delete kar do*.'}`,
       about,
     };
   }
@@ -338,6 +374,17 @@ async function handle(s: State, m: Inbound): Promise<Reply> {
     }
   }
 
+  // About an orientation that is already announced: "orientation cancel", "orientation 7 baje kar do".
+  const open = /zoom\.us\/j\//i.test(text) ? null : await openOrder(text);
+  if (open) {
+    if (!open.length) return 'Naya time batayen, maslan *orientation 7 baje kar do*.';
+    const choose = open.length > 1;
+    s.pending = { rows: open, at: Date.now(), choose, src: m.id };
+    return choose
+      ? `Kaun si?\n${describe(open.map((r) => ({ ...r, on: true })))}\n\n*sirf 1* ya *sab* likhen. Chhorna ho to *no*.`
+      : `Main yeh karunga:\n${describe(open)}\n\nKarna ho to *yes*, chhorna ho to *no*.`;
+  }
+
   // An order about classes that exist: "Hadith ki 8 baje wali class cancel", "ye wala time 9 kar do".
   if (short) {
     const c = parseCommand(text);
@@ -345,9 +392,19 @@ async function handle(s: State, m: Inbound): Promise<Reply> {
   }
 
   const plan = await buildPlan(text);
-  if (!plan.ok) return `${roman(plan.error)}\n\n${HELP}`;
+  // Any message of the office's own (it names Midrar) is a schedule or a notice for students, never nothing.
+  const ours = text.length >= 40 && /midrar|مدرار/i.test(text);
+  const askWho = (found: PlanRow[]) => {
+    const rows = found.map((r) => ({ ...r, notice: r.notice || wholeNote(text) }));
+    s.pending = { rows, at: Date.now(), choose: true, who: true, src: m.id };
+    return `Yeh students ke liye notice lagta hai:\n“${rows[0].notice}”\n\nKis ko bhejna hai? Course ka naam likhen, maslan *Seerah 360*, ya *sab* likhen. Chhorna ho to *no*.`;
+  };
+  if (!plan.ok) {
+    const note = officeNote(text);
+    return note && !s.pending ? askWho([note]) : `${roman(plan.error)}\n\n${HELP}`;
+  }
   // Over WhatsApp nothing can be picked from a list, so a line with a missing batch or subject is left out.
-  for (const r of plan.rows) if (!r.batchId || (r.action === 'create' && (!r.subjectId || !r.when))) r.on = false;
+  for (const r of plan.rows) if (r.action !== 'open' && r.action !== 'openoff') if (!r.batchId || (r.action === 'create' && (!r.subjectId || !r.when))) r.on = false;
   // Nothing in it can be done: never let it replace a schedule that is still waiting.
   // The message is about a class, but more than one fits: ask which.
   const ask = !plan.rows.some((r) => r.on) && plan.rows.every((r) => r.action === 'cancel' && r.existingId);
@@ -360,12 +417,16 @@ async function handle(s: State, m: Inbound): Promise<Reply> {
     s.pending = { rows: plan.rows, at: Date.now(), accounts: plan.accounts, choose: true, src: m.id };
     return `Yeh message kis class ka hai?\n${describe(plan.rows.map((r) => ({ ...r, on: true, note: '' })))}\n\n*sirf 1*, *1 aur 2*, ya *sab* likhen. Chhorna ho to *no*.`;
   }
+  const invite = plan.rows.find((r) => r.action === 'open');
+  if (!plan.rows.some((r) => r.on) && invite) return `Yeh Zoom ka invite samajh aa gaya: *${invite.title}*${invite.when ? ` · ${invite.when.slice(8, 10)}/${invite.when.slice(5, 7)} ${pkTime(new Date(`${invite.when}:00+05:00`))}` : ''}\n\n⚠ ${roman(invite.note)}\nSahi date aur time wala invite dobara bhejen.${s.pending ? '\n\nPichla schedule abhi bhi intezar mein hai.' : ''}`;
+  if (!plan.rows.some((r) => r.on) && ours && !s.pending && plan.rows.every((r) => r.action === 'notice' && !r.batchId)) return askWho(plan.rows);
   if (!plan.rows.some((r) => r.on))
     return s.pending
       ? `Is message mein koi schedule nahi mila.\n\nPichla schedule abhi bhi intezar mein hai:\n${describe(s.pending.rows, s.pending.accounts)}\n\nKarna ho to *yes*, chhorna ho to *no*.`
       : `Is message mein koi schedule nahi mila. Office ka poora message paste karen.\n\n${HELP}`;
   s.pending = { rows: plan.rows, at: Date.now(), accounts: plan.accounts, src: m.id };
-  const warned = describe(plan.rows.filter((r) => r.action !== 'notice' || !r.batchId), plan.accounts).includes('⚠');
+  const warned = describe(plan.rows.filter((r) => r.action !== 'open' && r.action !== 'openoff' && (r.action !== 'notice' || !r.batchId)), plan.accounts).includes('⚠');
+  if (plan.rows.length === 1 && invite) return `Main yeh karunga:\n${describe(plan.rows)}\n\nKarna ho to *yes*, chhorna ho to *no*.`;
   return `Maine yeh parha:\n${describe(plan.rows, plan.accounts)}\n\nKarna ho to *yes*, koi line chhorni ho to *skip 2*, sab chhorna ho to *no*. Zoom apne alfaaz mein chunen, maslan *line 2 zoom 2 se*.${warned ? '\n⚠ = us line ka batch, subject ya time nahi mila: LMS (Daily schedule) mein theek karen ya skip karen.' : ''}`;
 }
 

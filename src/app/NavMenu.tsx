@@ -15,7 +15,7 @@ const ABOUT = [
 const item = 'flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-2 transition-colors hover:bg-night hover:text-white';
 
 /** Dropdown menu: opens on hover or keyboard focus with a short slide; a menu button on phones. */
-export function NavMenu({ programmes }: { programmes: NavProgramme[] }) {
+export function NavMenu({ programmes, offers = [] }: { programmes: NavProgramme[]; offers?: { id: number; title: string }[] }) {
   const [mobile, setMobile] = useState(false);
   return (
     <>
@@ -37,6 +37,12 @@ export function NavMenu({ programmes }: { programmes: NavProgramme[] }) {
         </Drop>
         <Link href="/#teachers" className={item}>Instructors</Link>
         <Link href="/#welfare" className={item}>Welfare</Link>
+        {offers.length === 1 && <Link href={`/offers/${offers[0].id}`} className={item}>{offers[0].title.split(' ')[0]}</Link>}
+        {offers.length > 1 && (
+          <Drop label="Offers">
+            {offers.map((o) => <Link key={o.id} href={`/offers/${o.id}`} className="block rounded-lg px-3 py-2 font-medium hover:bg-paper hover:text-brand">{o.title}</Link>)}
+          </Drop>
+        )}
         <Link href="/counseling" className={item}>Counseling</Link>
         <Link href="/#join" className={item}>How to join</Link>
         <Drop label="About">
@@ -69,6 +75,7 @@ export function NavMenu({ programmes }: { programmes: NavProgramme[] }) {
               ))}
               <Link href="/#teachers" className="block rounded-lg px-3 py-2.5 hover:bg-paper">Instructors</Link>
               <Link href="/#welfare" className="block rounded-lg px-3 py-2.5 hover:bg-paper">Welfare</Link>
+              {offers.map((o) => <Link key={o.id} href={`/offers/${o.id}`} className="block rounded-lg px-3 py-2.5 hover:bg-paper">{o.title}</Link>)}
               <Link href="/counseling" className="block rounded-lg px-3 py-2.5 hover:bg-paper">Counseling</Link>
               <Link href="/#join" className="block rounded-lg px-3 py-2.5 hover:bg-paper">How to join</Link>
               <Link href="/blog" className="block rounded-lg px-3 py-2.5 hover:bg-paper">Blogs</Link>

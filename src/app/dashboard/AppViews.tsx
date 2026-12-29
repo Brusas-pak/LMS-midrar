@@ -11,6 +11,9 @@ import { formatClassTime } from '@/lib/live';
 import { BatchCover } from '@/components/BatchCover';
 import { nextClassOf } from '@/components/NextClass';
 import type { NoticeItem } from '@/components/NoticeCard';
+import { CampaignCards } from '@/components/CampaignCards';
+import type { CampaignCard } from '@/lib/campaign';
+import { OpenCards } from '@/components/OpenCard';
 import { StartsIn } from '@/components/StartsIn';
 import { UserAvatar } from '@/components/UserAvatar';
 import { ClassRow, NoteRow, NoticeRow, clock } from './AppRows';
@@ -105,6 +108,7 @@ export async function AppHome({ user, r, notices, current, progress }: { user: C
         </Link>
       </header>
 
+      <OpenCards list={r.open} className="mb-3" />
       {hero ? (
         <Hero c={hero} />
       ) : later ? (
@@ -237,7 +241,7 @@ export function AppCourses({ current, expired, progress }: { current: MyBatch[];
 
 type Initiative = { id: string; title: string; summary: string; image_key: string | null };
 
-export function AppExplore({ soon, more, initiatives, posts }: { soon: JoinBatch[]; more: JoinBatch[]; initiatives: Initiative[]; posts: Awaited<ReturnType<typeof latestPosts>> }) {
+export function AppExplore({ soon, more, initiatives, posts, offers }: { offers: CampaignCard[]; soon: JoinBatch[]; more: JoinBatch[]; initiatives: Initiative[]; posts: Awaited<ReturnType<typeof latestPosts>> }) {
   const slide = (title: string, list: JoinBatch[], isSoon: boolean) =>
     list.length > 0 && (
       <>
@@ -248,6 +252,7 @@ export function AppExplore({ soon, more, initiatives, posts }: { soon: JoinBatch
   return (
     <div className="stack">
       <Segments on="explore" />
+      <CampaignCards list={offers} />
       {slide('Starting soon', soon, true)}
       {slide('Courses you can join', more, false)}
       {initiatives.length > 0 && (

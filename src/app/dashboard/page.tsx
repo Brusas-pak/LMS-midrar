@@ -1,5 +1,6 @@
 import { Skeleton } from '@/components/Skeleton';
 import { NoticeList, todayNotices } from '@/components/Notices';
+import { OpenCards } from '@/components/OpenCard';
 import { MarkRead, WaitingCount } from '@/components/waiting';
 import { Greeting } from '@/components/Greeting';
 import { Suspense } from 'react';
@@ -21,6 +22,8 @@ import { JoinCard, day, type JoinBatch } from './JoinCard';
 import { AppCourses, AppExplore, AppHome, type Progress, type View } from './AppViews';
 import { AppReminders } from './AppReminders';
 import { studentReminders, unreadMarks, waitingCount } from '@/lib/reminders';
+import { CampaignCards } from '@/components/CampaignCards';
+import { openCampaigns } from '@/lib/campaigns';
 import { Reminders } from '@/components/Reminders';
 
 export const metadata = { title: 'My Courses' };
@@ -110,13 +113,14 @@ async function Courses({ view }: { view: View }) {
       <div className="mx-auto max-w-3xl">
         <WaitingCount unread={unread} />
         <MarkRead unread={unread} />
-        <NoticeList list={notices} only="popup" />
+        <NoticeList list={notices} open={reminder.open} only="popup" />
         <div className="app-only"><AppReminders r={reminder} notices={notices} /></div>
         <div className="site-only">
           <div className="mb-5">
             <h1 className="text-xl font-bold tracking-tight">Reminders</h1>
             <p className="text-sm text-muted">{waiting ? `${waiting} for you now` : 'Nothing waiting for you'}</p>
           </div>
+          <OpenCards list={reminder.open} className="mb-4" />
           <NoticeList list={notices} only="cards" />
           <Reminders r={reminder} wide />
           <ReviewCard />
@@ -162,6 +166,7 @@ async function Courses({ view }: { view: View }) {
       ORDER BY (price = ''), qsort, csort, id LIMIT 12`,
     [user.id]
   );
+  const offers = await openCampaigns();
   const posts = await latestPosts(6);
   const initiatives = await query<{ id: string; title: string; summary: string; image_key: string | null }>(
     `SELECT id, title, summary, image_key FROM initiatives WHERE visible AND NOT archived ORDER BY sort, id LIMIT 12`
@@ -170,12 +175,12 @@ async function Courses({ view }: { view: View }) {
   return (
     <>
       <WaitingCount unread={unread} />
-      <NoticeList list={notices} only="popup" />
+      <NoticeList list={notices} open={reminder.open} only="popup" />
       {/* The phone app has its own Home, Courses and Explore; everything after this block is the website. */}
       <div className="app-only">
         {view === 'home' && <AppHome user={user} r={reminder} notices={notices} current={current} progress={progress} />}
         {view === 'courses' && <AppCourses current={current} expired={expired} progress={progress} />}
-        {view === 'explore' && <AppExplore soon={comingSoon} more={more} initiatives={initiatives} posts={posts} />}
+        {view === 'explore' && <AppExplore soon={comingSoon} more={more} initiatives={initiatives} posts={posts} offers={offers} />}
       </div>
       <div className="site-only">
       {/* Greeting */}
@@ -190,6 +195,7 @@ async function Courses({ view }: { view: View }) {
           )}
           {upcoming.length > 0 && <span className="rounded-full bg-white/20 px-3 py-1">{upcoming.length} upcoming today</span>}
       </Greeting>
+      <OpenCards list={reminder.open} />
       <NoticeList list={notices} only="cards" />
 
       {/* Live now: the most important thing on the page */}
@@ -244,6 +250,8 @@ async function Courses({ view }: { view: View }) {
           ))}
         </div>
       )}
+
+      <CampaignCards list={offers} className="mt-8" />
 
       {comingSoon.length > 0 && (
         <Slider title="Coming soon" subtitle="New batches you can join">

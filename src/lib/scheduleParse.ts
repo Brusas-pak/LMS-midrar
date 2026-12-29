@@ -45,6 +45,11 @@ function semester(s: string): number | null {
   return ROMAN[v] ?? (Number(v) || null);
 }
 
+/** A day as the office writes it, as YYYY-MM-DD, or ''. */
+export const dateIn = (s: string) => date(s);
+/** "6:00 PM" as 18:00, or ''. */
+export const timeIn = (s: string) => time(s);
+
 function date(s: string): string {
   // "(19-Dec-26)", "19-Dec-2026", "19 Dec 26"
   const m = /(\d{1,2})[\s-]+([A-Za-z]{3})[A-Za-z]*[\s-]+(\d{2,4})/.exec(s);
@@ -72,12 +77,13 @@ const field = (block: string, name: string) => new RegExp(`^${name}\\s*:\\s*(.+)
 const NOT_LIVE = /not\s+be\s+held\s+live|will\s+be\s+recorded|uploaded|made\s+available\s+on/i;
 // The office's rule: a cancelled class is off for this week (each subject meets once a week); a postponed one is held a day or two later.
 const POSTPONED = /postpon\w*|re-?schedul\w*|(?:shifted|moved|delayed)\s+to/i;
-const CANCELLED = /cancel|will\s+not\s+(?:be\s+(?:held|conducted)|take\s+place)|\bno\s+class|off\s+today/i;
+export const CANCELLED = /cancel|will\s+not\s+(?:be\s+(?:held|conducted)|take\s+place)|\bno\s+class|off\s+today/i;
 
 /** The course line: the first line after the greeting that is not a heading, a semester or empty. */
 function course(lines: string[]): string {
   for (const l of lines) {
     if (!l || /السلام|السّلام|assalam/i.test(l)) continue;
+    if (/^(?:team\s+)?al[\s-]?midrar(?:\s+institute)?\W*$/i.test(l)) continue; // the sender, not a course
     if (/^\(\s*sem/i.test(l)) continue;
     if (/notification|timetable|kindly note|^topic\s*:/i.test(l)) break;
     return l.replace(/^\(|\)$/g, '').trim();

@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { BookOpenText, CircleHelp, ShieldCheck, Clapperboard, ExternalLink, GraduationCap, HandHeart, HeartHandshake, Images, Megaphone, MessageSquareQuote } from 'lucide-react';
+import { BookOpenText, CircleHelp, ShieldCheck, Clapperboard, ExternalLink, GraduationCap, HandHeart, HeartHandshake, Images, Megaphone, MessageSquareQuote, Tent } from 'lucide-react';
 import { query } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { HomeEditor, type Banner } from '../homepage/HomeEditor';
@@ -10,6 +10,8 @@ import { Instructors, type CourseOption, type InstructorRow } from './Instructor
 import { CounselingRequests, type CounselingRow } from './CounselingRequests';
 import type { CounselingStatus } from '@/lib/counseling';
 import { OfficialNumbers, type ReportRow } from './OfficialNumbers';
+import { Campaigns, type CampaignRow } from './Campaigns';
+import { cleanCampaign } from '@/lib/campaign';
 import { HomeItems } from './HomeItems';
 import { Blogs, type BlogRow } from './Blogs';
 import { blogDay } from '@/lib/blog';
@@ -20,6 +22,7 @@ export const metadata = { title: 'Website settings' };
 
 const TABS = [
   { id: 'banners', label: 'Banners', icon: Images, note: 'Pictures that slide at the top of the home page. With none, a course banner is made from your batches.' },
+  { id: 'campaigns', label: 'Campaigns', icon: Tent, note: 'A page of its own for an Umrah group, an event or a product. It also shows on the home page and to every student. People send their details on WhatsApp.' },
   { id: 'courses', label: 'Courses & popup', icon: Megaphone, note: 'Which batches the home page shows, and which ones appear in the popup.' },
   { id: 'reviews', label: 'Reviews', icon: MessageSquareQuote, note: 'Students write reviews from their own account, with stars and an optional short video. Approve the ones to show on the home page.' },
   { id: 'videos', label: 'Videos', icon: Clapperboard, note: 'YouTube videos on the home page. Paste a link; it plays on the page without leaving the site.' },
@@ -57,6 +60,7 @@ async function Body({ searchParams }: { searchParams: PageProps<'/admin/website'
       </nav>
       <p className="mb-5 mt-4 text-sm text-muted">{now.note}</p>
       {tab === 'banners' && <Banners />}
+      {tab === 'campaigns' && <CampaignsTab />}
       {tab === 'courses' && <Courses />}
       {tab === 'welfare' && <Welfare canEdit={user.role === 'admin'} />}
       {tab === 'reviews' && (
@@ -75,6 +79,14 @@ async function Body({ searchParams }: { searchParams: PageProps<'/admin/website'
       {tab === 'counseling' && <CounselingTab />}
     </>
   );
+}
+
+async function CampaignsTab() {
+  const rows = await query<{ id: string; title: string; image_key: string | null; until: string | null; data: unknown; visible: boolean; over: boolean }>(
+    `SELECT id, title, image_key, to_char(show_until, 'YYYY-MM-DD') AS until, data, visible, COALESCE(show_until < (now() AT TIME ZONE 'Asia/Karachi')::date, false) AS over
+       FROM campaigns WHERE NOT archived ORDER BY sort, id DESC`
+  );
+  return <Campaigns rows={rows.map<CampaignRow>((r) => ({ id: Number(r.id), title: r.title, imageKey: r.image_key, showUntil: r.until ?? '', data: cleanCampaign(r.data), visible: r.visible, over: r.over }))} />;
 }
 
 async function ReviewsTab() {

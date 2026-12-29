@@ -6,6 +6,7 @@ import { query } from '@/lib/db';
 import { cardsToReview } from '@/lib/flashcards';
 import { listInvoices, money } from '@/lib/invoices';
 import { classStatus, opensAt } from '@/lib/live';
+import { openItems, type OpenItem } from '@/lib/announcements';
 import { LIVE_TODAY } from '@/lib/liveToday';
 import { examsToTake, lorNotes, markedExams, newResults, pkTime } from '@/lib/studentNotes';
 
@@ -15,7 +16,8 @@ export type Note = { key: string; cat: Cat; title: string; text: string; href: s
 /** `unread`: not yet shown on the Reminders page. `mark` is what is remembered when it has been. */
 type Seen = { mark: string; unread: boolean };
 export type Ev = { id: string; title: string; batch_id: string; batch: string; start_at: string; opens_at: string; duration_min: number; status: 'live' | 'waiting' | 'upcoming' | 'ended' } & Partial<Seen>;
-export type StudentReminders = { live: Ev[]; upcoming: Ev[]; past: Ev[]; notes: (Note & Partial<Seen>)[] };
+/** `open`: for every student, whatever their course (lib/announcements). */
+export type StudentReminders = { open: (OpenItem & Partial<Seen>)[]; live: Ev[]; upcoming: Ev[]; past: Ev[]; notes: (Note & Partial<Seen>)[] };
 
 const markOf = (...parts: string[]) => createHash('sha256').update(parts.join('|')).digest('hex').slice(0, 16);
 
@@ -36,7 +38,7 @@ export const studentReminders = cache(async (userId: number): Promise<StudentRem
     return b.enrollment !== 'blocked' && end !== null && end >= pkDay(-60) && end <= pkDay(14);
   });
 
-  const [certs, posted, exams, results, marked, lor, decks, fresh, invoices, tickets, classes, updates] = await Promise.all([
+  const [certs, posted, exams, results, marked, lor, decks, fresh, invoices, tickets, classes, updates, open] = await Promise.all([
     query<{ id: string; title: string; batch_id: string | null }>(
       `SELECT c.id, t.title, c.batch_id FROM certificates c JOIN certificate_templates t ON t.id = c.template_id
         WHERE c.user_id = $1 AND NOT c.revoked AND c.issued_on >= CURRENT_DATE - 30 ORDER BY c.id DESC LIMIT 3`,
@@ -89,6 +91,7 @@ export const studentReminders = cache(async (userId: number): Promise<StudentRem
          WHERE user_id = $1 AND created_at > now() - interval '3 days' ORDER BY about, id DESC) x ORDER BY id DESC LIMIT 8`,
       [userId]
     ),
+    openItems(),
   ]);
 
   const id = (v: string | null) => (v === null ? null : Number(v));
@@ -132,12 +135,14 @@ export const studentReminders = cache(async (userId: number): Promise<StudentRem
   // Flashcards change their number all day long, so they count as new once a day; anything else when its words change.
   const noteMark = (n: Note) => (n.cat === 'study' ? markOf(n.key, today) : n.ver ? markOf(n.key, n.ver) : markOf(n.key, n.title, n.text));
   const evMark = (c: Ev) => markOf('class', c.id, c.status);
-  const marks = [...notes.map(noteMark), ...evs.map(evMark)];
+  const openMark = (o: OpenItem) => markOf('open', String(o.id), o.start_at ?? '');
+  const marks = [...notes.map(noteMark), ...evs.map(evMark), ...open.map(openMark)];
   const read = new Set(
     marks.length ? (await query<{ mark: string }>('SELECT mark FROM reminders_read WHERE user_id = $1 AND mark = ANY($2::text[])', [userId, marks])).map((r) => r.mark) : []
   );
   for (const c of evs) Object.assign(c, { mark: evMark(c), unread: !read.has(evMark(c)) });
   return {
+    open: open.map((o) => ({ ...o, mark: openMark(o), unread: !read.has(openMark(o)) })),
     live: evs.filter((c) => c.status === 'live' || c.status === 'waiting'),
     upcoming: evs.filter((c) => c.status === 'upcoming'),
     past: evs.filter((c) => c.status === 'ended').reverse().slice(0, 5),
@@ -146,13 +151,13 @@ export const studentReminders = cache(async (userId: number): Promise<StudentRem
 });
 
 /** How many things want the student's attention now (classes to join and notes). */
-export const waitingCount = (r: StudentReminders) => r.live.length + r.notes.length;
+export const waitingCount = (r: StudentReminders) => r.open.length + r.live.length + r.notes.length;
 
 /** The marks of those the student has not seen yet: the number on the bell. */
-export const unreadMarks = (r: StudentReminders) => [...r.live, ...r.notes].filter((x) => x.unread && x.mark).map((x) => x.mark!);
+export const unreadMarks = (r: StudentReminders) => [...r.open, ...r.live, ...r.notes].filter((x) => x.unread && x.mark).map((x) => x.mark!);
 
 /** Only what belongs to one course. */
 export const forBatch = (r: StudentReminders, batchId: number): StudentReminders => {
   const mine = (e: Ev) => Number(e.batch_id) === batchId;
-  return { live: r.live.filter(mine), upcoming: r.upcoming.filter(mine), past: r.past.filter(mine), notes: r.notes.filter((n) => n.batchId === batchId) };
+  return { open: [], live: r.live.filter(mine), upcoming: r.upcoming.filter(mine), past: r.past.filter(mine), notes: r.notes.filter((n) => n.batchId === batchId) };
 };

@@ -1,7 +1,7 @@
 import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import Link from 'next/link';
-import { Bell, CalendarPlus, CircleX, Clock, PlayCircle, type LucideIcon } from 'lucide-react';
+import { Bell, CalendarPlus, CircleX, Clock, PlayCircle, Users, type LucideIcon } from 'lucide-react';
 import { query } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { classStatus } from '@/lib/live';
@@ -9,7 +9,8 @@ import { KIND_LABEL, type NoticeKind } from '@/lib/noticeText';
 import { pkTime as clock, todaysClasses } from '@/lib/scheduleToday';
 import { todayLog } from '@/lib/scheduleLog';
 import { Board, Until } from './Board';
-import { ScheduleDesk, ChangeTimeButton, HideNoticeButton } from './ScheduleDesk';
+import { openItems } from '@/lib/announcements';
+import { ScheduleDesk, ChangeTimeButton, HideNoticeButton, OpenButtons } from './ScheduleDesk';
 import { CancelClassButton } from './CancelClass';
 import { WaitingPlan } from './WaitingPlan';
 import { waitingPlan } from '@/lib/whatsappAgent';
@@ -91,7 +92,7 @@ function Classes({ list, now }: { list: Today[]; now: number }) {
 
 async function Body() {
   await requireUser('admin');
-  const [today, log, notices, waiting] = await Promise.all([
+  const [today, log, notices, waiting, open] = await Promise.all([
     todaysClasses(),
     todayLog(),
     query<Notice>(
@@ -102,6 +103,7 @@ async function Body() {
         ORDER BY (COALESCE(n.at, n.created_at) AT TIME ZONE 'Asia/Karachi')::date, COALESCE(n.at, n.created_at), n.created_at DESC LIMIT 50`
     ),
     waitingPlan(),
+    openItems(),
   ]);
   const now = nowMs();
   const next = today.find((c) => ms(c.start_at) > now);
@@ -128,9 +130,19 @@ async function Body() {
         panels={[
           { tab: 'Classes', title: "Today's classes", count: today.length, rows: today.length, body: <Classes list={today} now={now} /> },
           {
-            tab: 'Reminders', title: 'Students see now', count: notices.filter((n) => !n.later).length, rows: notices.length,
-            body: notices.length === 0 ? <Empty>Students see no reminder now.</Empty> : (
+            tab: 'Reminders', title: 'Students see now', count: open.length + notices.filter((n) => !n.later).length, rows: open.length + notices.length,
+            body: open.length + notices.length === 0 ? <Empty>Students see no reminder now.</Empty> : (
               <ul className="divide-y divide-line">
+                {open.map((x) => (
+                  <li key={`o${x.id}`} className="flex gap-3 px-4 py-3.5 sm:px-5">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-700"><Users size={18} /></span>
+                    <div className="min-w-0 flex-1">
+                      <p className="line-clamp-4 break-words text-sm font-medium" dir="auto">{x.link ? x.title : x.body}</p>
+                      <p className="mt-0.5 text-xs text-muted">Every student{x.start_at ? ` · Zoom · ${new Date(x.start_at).toLocaleDateString('en-GB', { timeZone: 'Asia/Karachi', day: 'numeric', month: 'short' })}, ${pkTime(x.start_at)}` : ''}</p>
+                      <div className="flex justify-end"><OpenButtons id={x.id} meeting={!!x.link} name={x.title} /></div>
+                    </div>
+                  </li>
+                ))}
                 {notices.map((n) => (
                   <li key={n.id} className="flex gap-3 px-4 py-3.5 sm:px-5">
                     <Mark kind={n.kind} />

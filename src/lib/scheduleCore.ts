@@ -4,17 +4,20 @@ import { revalidatePath } from 'next/cache';
 import { audit, query, queryOne } from '@/lib/db';
 import { beforePostponed, noticeDays, offWords, postponedTo, parseSchedule, semesterIn, similarity, subjectsNamed, type ParsedMessage } from '@/lib/scheduleParse';
 import { changeLive, createLive, removeActivity } from '@/lib/liveCore';
-import { noticeFor, offText, shortNote, KIND_LABEL, whenText, type NoticeKind, type OffHow } from '@/lib/noticeText';
+import { offNote, noticeFor, offText, shortNote, KIND_LABEL, whenText, type NoticeKind, type OffHow } from '@/lib/noticeText';
 import { recordRun } from '@/lib/scheduleLog';
 import { newWhen, parseOrder, pickClasses, retitle } from '@/lib/agentCommands';
 import { pkTime } from '@/lib/scheduleToday';
+import { splitInvites } from '@/lib/openMeeting';
+import { dropOpen, openOrder, saveOpen } from '@/lib/announcements';
 
 export type Option = { id: number; label: string };
 
 /** One proposed step. Nothing happens until the admin confirms; the server checks every row again then. */
 export type PlanRow = {
   key: string;
-  action: 'create' | 'update' | 'cancel' | 'notice';
+  /** open / openoff: a Zoom invitation or a notice for every student, no batch (lib/announcements). */
+  action: 'create' | 'update' | 'cancel' | 'notice' | 'open' | 'openoff';
   on: boolean; // ticked by default
   heading: string; // "Diploma Islamic Studies · Sem-II"
   topic: string;
@@ -34,6 +37,7 @@ export type PlanRow = {
   notify: boolean; // tell the batch's students with a short reminder
   notice: string; // the admin's own words for that reminder ('' = the short automatic text)
   note: string; // why this row looks like this
+  link?: string; // open: the Zoom join link ('' = only a notice)
   lead?: number; // for show: how many minutes before the class the Zoom link (and Join) opens
 };
 
@@ -126,6 +130,28 @@ function pickBatch(batches: BatchRow[], m: ParsedMessage, date: string, mem: Mem
   });
   const found = best as { id: number; score: number } | null;
   return found && found.score > 0 ? found.id : null;
+}
+
+/** The office's words as a notice: greetings, sign-off and a line with only the institute's name left out. */
+export const wholeNote = (text: string) => offNote(text.split('\n').filter((l) => !/^[\s*_~]*al[\s-]?midrar(\s+institute)?[\s*_~:]*$/i.test(l)).join('\n')) || text.replace(/\s+/g, ' ').trim().slice(0, 600);
+
+/** A message that names Midrar but holds no schedule is a notice for students: a line that waits for whom to tell. */
+export function officeNote(text: string): PlanRow | null {
+  if (!/midrar|مدرار/i.test(text) || text.trim().length < 40) return null;
+  const notice = wholeNote(text);
+  if (notice.length < 10) return null;
+  return {
+    key: 'w0', action: 'notice', on: false, heading: 'Al Midrar', topic: 'Notice', instructor: '', batchId: null, batchLabel: '', subjectId: null, msgKind: 'note', existingId: null, existingLabel: '',
+    title: '', when: '', minutes: 60, record: false, autoAdd: false, account: null, notify: true, notice, note: 'No class found in it: pick whom this notice is for.',
+  };
+}
+
+/** The batch meant by a few words from the office ("Seerah 360", "Diploma Arabic sem 2"). */
+export async function batchNamed(text: string): Promise<{ id: number; label: string } | null> {
+  const [batches, mem] = await Promise.all([allBatches(), batchMemory()]);
+  const id = pickBatch(batches, { course: text.replace(/\b(ki|ka|ke|ko|wale|wali|walon|students?|batch|sirf|only)\b/gi, ' ').trim(), semester: semesterIn(text), kind: 'note', classes: [], topic: '', text }, todayPk(), mem);
+  const b = batches.find((x) => Number(x.id) === id);
+  return b ? { id: Number(b.id), label: `${b.course} · ${b.batch}` } : null;
 }
 
 export async function subjectsOfBatches(ids: number[]) {
@@ -363,12 +389,23 @@ export async function pickersFor(rows: PlanRow[]): Promise<Preview> {
 
 /** Reads pasted schedule messages and proposes what to do. Changes nothing. `typed` = also understand plain orders about classes. */
 export async function buildPlan(text: string, typed = false): Promise<Preview> {
-  const messages = parseSchedule(String(text ?? ''));
-  if (!messages.length) return { ok: false, error: 'No schedule found in this text. Paste the office message as it is.' };
+  // Zoom invitations for everyone (an orientation) come out first; the rest is read as before.
+  const { invites, rest } = splitInvites(text);
+  const today = todayPk();
+  const openRows = invites.map((i, k): PlanRow => {
+    const past = !!i.when && Date.parse(`${i.when}:00+05:00`) < Date.now();
+    return {
+      key: `i${k}`, action: 'open', on: !!i.when && i.zoneOk && !past, heading: 'Every student', topic: i.title, instructor: '', batchId: null, batchLabel: '', subjectId: null, msgKind: 'new',
+      existingId: null, existingLabel: '', title: i.title, when: i.when, minutes: 60, record: false, autoAdd: false, account: null, notify: true, notice: '', link: i.link,
+      note: !i.when ? 'Date or time missing: set it.' : past ? 'That time has already passed.' : !i.zoneOk ? 'The time in this invitation is not Pakistan time: set it.' : i.orientation ? '' : 'It does not say orientation: check that it is for every student.',
+    };
+  });
+  if (!invites.length) openRows.push(...((await openOrder(rest)) ?? []));
+  const messages = !invites.length && openRows.length ? [] : parseSchedule(rest);
+  if (!messages.length && !openRows.length) return { ok: false, error: 'No schedule found in this text. Paste the office message as it is.' };
 
   const [batches, mem] = await Promise.all([allBatches(), batchMemory()]);
-  const today = todayPk();
-  const rows: PlanRow[] = [];
+  const rows: PlanRow[] = [...openRows];
   const picked = new Set<number>();
   const plan: { m: ParsedMessage; batchId: number | null }[] = [];
   for (const m of messages) {
@@ -502,6 +539,14 @@ export async function runPlan(adminId: number, rows: PlanRow[], via: 'lms' | 'wh
     const batchId = Math.trunc(Number(r.batchId));
     const subjectId = r.subjectId == null ? null : Math.trunc(Number(r.subjectId));
     const fail = (text: string) => done.push({ key, ok: false, text });
+
+    // For every student: no batch, no class.
+    if (r.action === 'open' || r.action === 'openoff') {
+      const x = r.action === 'open' ? await saveOpen(adminId, r) : await dropOpen(adminId, Number(r.existingId));
+      done.push({ key, ...x });
+      if (x.ok) log.push([r.action === 'openoff' ? KIND_LABEL.cancelled : r.link ? 'Orientation' : KIND_LABEL.note, String(r.title ?? '').slice(0, 80), 'Every student', r.link && r.when ? whenText(String(r.when), today) : ''].filter(Boolean).join(' · '));
+      continue;
+    }
 
     // Batch and subject must exist and belong together.
     if (!Number.isSafeInteger(batchId) || batchId <= 0 || !(await queryOne('SELECT 1 FROM batches WHERE id = $1 AND NOT archived', [batchId]))) {
