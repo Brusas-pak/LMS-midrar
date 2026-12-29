@@ -179,7 +179,7 @@ async function Overview() {
                           <span className="block truncate text-sm font-semibold" dir="auto">{w.name}</span>
                           <span className="block truncate text-xs text-muted" dir="auto">{K.what} · {w.what}</span>
                         </span>
-                        <span className="shrink-0 text-right text-[11px] font-semibold text-amber-800">{w.step}<span className="block font-normal text-muted">{ago(w.at)}</span></span>
+                        <span className="shrink-0 text-right text-[12px] font-semibold text-amber-800">{w.step}<span className="block font-normal text-muted">{ago(w.at)}</span></span>
                       </Link>
                     </li>
                   );
@@ -221,7 +221,7 @@ async function Overview() {
 
 export default function AdminHome() {
   return (
-    <Suspense fallback={<Skeleton />}>
+    <Suspense fallback={<Skeleton shape="overview" />}>
       <Overview />
     </Suspense>
   );

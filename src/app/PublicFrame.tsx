@@ -42,7 +42,7 @@ export function PublicHeader() {
             <Image className="logo-img" src="/logo.png" alt="" width={50} height={35} priority style={{ height: 'auto' }} />
             <span className="hidden border-l border-line pl-3 leading-none sm:block">
               <span className="block text-xl font-extrabold tracking-tight text-brand">AL MIDRAR</span>
-              <span className="mt-1 block whitespace-nowrap text-[9px] font-semibold tracking-[0.12em] text-muted">PURPOSE | PERCEPTION | PEACE</span>
+              <span className="mt-1 block whitespace-nowrap text-[12px] font-semibold tracking-[0.12em] text-muted">PURPOSE | PERCEPTION | PEACE</span>
             </span>
           </Link>
           <BackButton />
@@ -181,7 +181,7 @@ async function AccountButton() {
   const initials = user.name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('');
   return (
     <Link href={homeFor(user.role)} className={`${pill} border-2 border-ink py-1.5 pl-1.5 text-ink hover:border-brand hover:text-brand max-sm:pr-1.5`} title={user.name}>
-      <span className="grid h-7 w-7 place-items-center rounded-full bg-brand text-[11px] text-white">{initials}</span>
+      <span className="grid h-7 w-7 place-items-center rounded-full bg-brand text-[12px] text-white">{initials}</span>
       <span className="max-sm:sr-only">{user.role === 'student' ? 'My courses' : 'Dashboard'}</span>
     </Link>
   );

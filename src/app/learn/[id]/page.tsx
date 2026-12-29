@@ -3,6 +3,8 @@ import { Notices } from '@/components/Notices';
 import { LIVE_TODAY } from '@/lib/liveToday';
 import { Suspense } from 'react';
 import Link from 'next/link';
+import { ClassHere } from '@/components/ClassHere';
+import { LiveWatch } from '@/components/LiveWatch';
 import { notFound, redirect } from 'next/navigation';
 import { Activity, Award, BellRing, CheckCircle2, ChevronDown, ChevronLeft, ClipboardCheck, Download, ExternalLink, FileSignature, FileText, Layers, Lock, PlayCircle, Video } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
@@ -325,7 +327,10 @@ function LiveList({ batchId, rows }: { batchId: number; rows: { it: Row; state: 
         <span className={`ap-pill ${state === 'live' ? 'bg-[#c02626] text-white' : 'bg-brand text-night'}`}>{state === 'live' ? <><span className="live-dot bg-white" /> Live now</> : 'Starting soon'}</span>
         <h2 dir="auto">{it.title}</h2>
         <p>{formatClassTime(it.start_at!)}</p>
-        <Link href={`/learn/${batchId}/live/${it.id}`} className="btn-primary mt-4 min-h-12 w-full justify-center text-[15px]"><Video size={19} /> Join class</Link>
+        <LiveWatch id={it.id} status={state} />
+        <ClassHere id={it.id} className="mt-4">
+          <Link href={`/learn/${batchId}/live/${it.id}`} className="btn-primary mt-4 min-h-12 w-full justify-center text-[15px]"><Video size={19} /> Join class</Link>
+        </ClassHere>
       </section>
     ))}
     <ul className="space-y-2">
@@ -338,7 +343,7 @@ function LiveList({ batchId, rows }: { batchId: number; rows: { it: Row; state: 
             style={{ animationDelay: `${i * 50}ms` }}
           >
             <div className={`grid w-14 shrink-0 place-items-center rounded-xl py-2 ${state === 'live' ? 'bg-red-50 text-red-600' : 'bg-paper text-ink'}`}>
-              <span className="text-[10px] font-bold uppercase">{d.toLocaleString('en-GB', { timeZone: 'Asia/Karachi', month: 'short' })}</span>
+              <span className="text-[12px] font-bold uppercase">{d.toLocaleString('en-GB', { timeZone: 'Asia/Karachi', month: 'short' })}</span>
               <span className="text-xl font-bold leading-none">{d.toLocaleString('en-GB', { timeZone: 'Asia/Karachi', day: 'numeric' })}</span>
             </div>
             <div className="min-w-0 flex-1">
@@ -354,9 +359,11 @@ function LiveList({ batchId, rows }: { batchId: number; rows: { it: Row; state: 
               </p>
             </div>
             {state === 'live' || state === 'waiting' ? (
-              <Link href={`/learn/${batchId}/live/${it.id}`} className="btn-primary shrink-0">
-                Join
-              </Link>
+              <ClassHere id={it.id} className="!w-auto">
+                <Link href={`/learn/${batchId}/live/${it.id}`} className="btn-primary shrink-0">
+                  Join
+                </Link>
+              </ClassHere>
             ) : (
               <span className="shrink-0 rounded-full bg-paper px-3 py-1 text-xs text-muted">{state === 'upcoming' ? 'Upcoming' : 'Ended'}</span>
             )}
@@ -454,7 +461,7 @@ function ItemRow({ batchId, it, index }: { batchId: number; it: Row; index: numb
 export default function LearnPage(props: PageProps<'/learn/[id]'>) {
   return (
     <StudentShell>
-      <Suspense fallback={<Skeleton label="Loading course…" />}>
+      <Suspense fallback={<Skeleton shape="course" label="Loading course…" />}>
         <Course {...props} />
       </Suspense>
     </StudentShell>

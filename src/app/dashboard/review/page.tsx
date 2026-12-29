@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import { requireUser } from '@/lib/auth';
 import { query } from '@/lib/db';
@@ -41,7 +42,7 @@ export default function ReviewPage() {
         How was your course? Your words, and a short video if you like, can help others start learning. After the office approves it,
         your review appears on our website with your first name only.
       </p>
-      <Suspense fallback={<p className="mt-6 text-sm text-muted">Loading…</p>}>
+      <Suspense fallback={<div className="mt-6"><Skeleton shape="stack" /></div>}>
         <List />
       </Suspense>
     </StudentShell>

@@ -20,7 +20,7 @@ export function InstructorCard({ t, showCourses = true }: { t: PublicInstructor;
       {showCourses && t.courses.length > 0 && (
         <ul className="mt-auto flex flex-wrap justify-center gap-1.5 pt-4">
           {t.courses.slice(0, 6).map((c) => (
-            <li key={c} className="rounded-full bg-paper px-2.5 py-0.5 text-[11px] font-semibold text-muted">{c}</li>
+            <li key={c} className="rounded-full bg-paper px-2.5 py-0.5 text-[12px] font-semibold text-muted">{c}</li>
           ))}
         </ul>
       )}

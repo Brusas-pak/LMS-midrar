@@ -62,7 +62,7 @@ async function Posts({ searchParams }: PageProps<'/blog'>) {
 
 export default function BlogPage(props: PageProps<'/blog'>) {
   return (
-    <div className="min-h-screen overflow-x-clip">
+    <div className="min-h-svh overflow-x-clip">
       <PublicHeader />
       <main>
         <section className="bg-night text-white">
@@ -72,7 +72,7 @@ export default function BlogPage(props: PageProps<'/blog'>) {
           </div>
         </section>
         <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-          <Suspense fallback={<div className="h-[70vh] animate-pulse rounded-2xl bg-surface" />}>
+          <Suspense fallback={<div className="h-[70svh] animate-pulse rounded-2xl bg-surface" />}>
             <Posts {...props} />
           </Suspense>
         </div>

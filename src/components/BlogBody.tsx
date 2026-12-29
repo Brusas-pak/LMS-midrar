@@ -51,7 +51,7 @@ export function BlogBody({ id, body }: { id: number; body: string }) {
       i++;
       out.push(
         // eslint-disable-next-line @next/next/no-img-element
-        <img key={key} src={`/api/blog/${id}/${pic[2]}`} alt={pic[1]} loading="lazy" className="mx-auto max-h-[70vh] w-auto max-w-full rounded-xl" />
+        <img key={key} src={`/api/blog/${id}/${pic[2]}`} alt={pic[1]} loading="lazy" className="mx-auto max-h-[70svh] w-auto max-w-full rounded-xl" />
       );
     } else if (l.startsWith('## ')) {
       i++;

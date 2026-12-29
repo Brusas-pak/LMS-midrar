@@ -71,7 +71,7 @@ export default function InvoicesPage(props: PageProps<'/admin/invoices'>) {
     <div className="mx-auto max-w-[1680px]">
       <h1 className="site-only text-2xl font-bold tracking-tight">Invoices</h1>
       <p className="mb-5 text-sm text-muted">Fees per student. The status follows the payments you record. Invoices are cancelled, never deleted.</p>
-      <Suspense fallback={<Skeleton />}>
+      <Suspense fallback={<Skeleton shape="invoices" />}>
         <Content searchParams={props.searchParams} />
       </Suspense>
     </div>

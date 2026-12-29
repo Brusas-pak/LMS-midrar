@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -270,7 +271,7 @@ export default function WebsitePage(props: PageProps<'/admin/website'>) {
         </div>
         <a href="/" target="_blank" rel="noopener" className="btn-ghost inline-flex items-center gap-2"><ExternalLink size={15} /> Open the website</a>
       </div>
-      <Suspense fallback={<p className="mt-6 text-sm text-muted">Loading…</p>}>
+      <Suspense fallback={<div className="mt-6"><Skeleton shape="table" /></div>}>
         <Body searchParams={props.searchParams} />
       </Suspense>
     </div>

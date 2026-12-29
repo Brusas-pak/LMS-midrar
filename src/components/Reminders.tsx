@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { ClassHere } from './ClassHere';
+import { LiveWatch } from './LiveWatch';
 import { Award, BellRing, CalendarClock, ChevronRight, ClipboardCheck, FileSignature, Layers, LifeBuoy, PlayCircle, ReceiptText, Sparkles, Video } from 'lucide-react';
 import type { Cat, Ev, StudentReminders } from '@/lib/reminders';
 import { StartsIn } from './StartsIn';
@@ -26,9 +28,11 @@ function ClassLine({ c }: { c: Ev }) {
   const href = c.status === 'ended' ? `/learn/${c.batch_id}?tab=recordings` : now ? `/learn/${c.batch_id}/live/${c.id}` : `/learn/${c.batch_id}?tab=live`;
   return (
     <li>
+      <ClassHere id={c.id} title={c.title} className="!border-0 !shadow-none">
+      <LiveWatch id={c.id} status={c.status} />
       <Link href={href} className={`tap flex items-center gap-3 rounded-xl px-3 py-2.5 ${c.status === 'live' ? 'bg-red-50 ring-1 ring-red-200' : 'hover:bg-paper'}`}>
         <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-1.5 text-[11px] font-semibold text-muted">
+          <span className="flex items-center gap-1.5 text-[12px] font-semibold text-muted">
             {c.status === 'live' && <span className="live-dot" />}
             {c.status === 'live' ? 'Live now' : c.status === 'waiting' ? `Starting soon · ${time(c.start_at)}` : c.status === 'ended' ? `Ended · ${time(c.start_at)}` : time(c.start_at)}
           </span>
@@ -38,6 +42,7 @@ function ClassLine({ c }: { c: Ev }) {
         </span>
         <span className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold ${now ? 'bg-red-600 text-white' : 'bg-paper text-muted'}`}>{now ? 'Join' : c.status === 'ended' ? 'Recordings' : 'Later'}</span>
       </Link>
+      </ClassHere>
     </li>
   );
 }

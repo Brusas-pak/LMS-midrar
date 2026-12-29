@@ -28,8 +28,8 @@ export function NoticeCard({ n, glass }: { n: NoticeItem; glass?: boolean }) {
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${look.tone}`}>{KIND_LABEL[n.kind] ?? 'Notice'}</span>
-          {n.time && <span className="rounded-full bg-slate-900/5 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums dark:bg-white/10">{n.time}</span>}
+          <span className={`rounded-full px-2.5 py-0.5 text-[12px] font-bold ${look.tone}`}>{KIND_LABEL[n.kind] ?? 'Notice'}</span>
+          {n.time && <span className="rounded-full bg-slate-900/5 px-2.5 py-0.5 text-[12px] font-semibold tabular-nums dark:bg-white/10">{n.time}</span>}
         </div>
         <p className="mt-1.5 font-medium leading-snug">{n.body}</p>
         <p className="mt-0.5 truncate text-xs text-muted">{n.course}</p>

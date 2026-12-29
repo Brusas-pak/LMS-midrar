@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
@@ -26,7 +27,7 @@ export default function AdminTicketPage(props: PageProps<'/admin/support/[id]'>)
       <Link href="/admin/support" className="site-only mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> Support tickets
       </Link>
-      <Suspense fallback={<p className="mt-6 text-sm text-muted">Loading…</p>}>
+      <Suspense fallback={<div className="mt-6"><Skeleton shape="chat" /></div>}>
         <Ticket params={props.params} />
       </Suspense>
     </div>

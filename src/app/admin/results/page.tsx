@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { ChevronRight, ClipboardList } from 'lucide-react';
@@ -57,7 +58,7 @@ export default function ResultsIndex() {
     <div className="mx-auto max-w-[1680px]">
       <h1 className="site-only text-2xl font-bold tracking-tight">Results</h1>
       <p className="site-only mt-1 text-sm text-muted">Marks come from the exams inside each subject. Release a batch&apos;s result to let its students see their result card.</p>
-      <Suspense fallback={<p className="mt-6 text-sm text-muted">Loading…</p>}>
+      <Suspense fallback={<div className="mt-6"><Skeleton shape="table" /></div>}>
         <List />
       </Suspense>
     </div>

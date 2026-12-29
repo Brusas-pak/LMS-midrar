@@ -31,7 +31,7 @@ async function Profile() {
       {/* Student card */}
       <section className="rise h-fit overflow-hidden rounded-3xl border border-line bg-surface shadow-sm">
         <div className="relative h-28 bg-gradient-to-br from-brand to-[#c2410c]">
-          <span className="absolute left-5 top-4 text-[11px] font-bold uppercase tracking-[0.2em] text-white/80">Student card</span>
+          <span className="absolute left-5 top-4 text-[12px] font-bold uppercase tracking-[0.2em] text-white/80">Student card</span>
         </div>
         <div className="-mt-12 px-6 pb-6 text-center">
           <PhotoPicker id={user.id} name={u.name} photo={user.photo} />
@@ -60,7 +60,7 @@ async function Profile() {
 export default function ProfilePage() {
   return (
     <StudentShell>
-      <Suspense fallback={<Skeleton />}>
+      <Suspense fallback={<Skeleton shape="me" />}>
         <Profile />
       </Suspense>
     </StudentShell>

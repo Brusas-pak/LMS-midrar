@@ -31,7 +31,7 @@ export function GlassDialog({ label, icon, title, onClose, children }: { label: 
       <div
         ref={box}
         tabIndex={-1}
-        className="bubble-in relative max-h-[85vh] w-full max-w-md overflow-y-auto overflow-x-hidden rounded-[28px] border border-white/60 bg-white/85 p-6 shadow-[0_30px_80px_-20px_rgba(15,23,42,0.45)] outline-none backdrop-blur-2xl dark:border-white/10 dark:bg-slate-900/85"
+        className="bubble-in relative max-h-[85svh] w-full max-w-md overflow-y-auto overflow-x-hidden rounded-[28px] border border-white/60 bg-white/85 p-6 shadow-[0_30px_80px_-20px_rgba(15,23,42,0.45)] outline-none backdrop-blur-2xl dark:border-white/10 dark:bg-slate-900/85"
       >
         <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[28px]" aria-hidden>
           <div className="absolute -right-10 -top-12 h-40 w-40 rounded-full bg-brand/25 blur-3xl" />

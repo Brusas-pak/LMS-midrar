@@ -38,5 +38,5 @@ async function Content({ searchParams }: { searchParams: Promise<{ tab?: string 
 }
 
 export default function LetterSettingsPage(props: { searchParams: Promise<{ tab?: string }> }) {
-  return <Suspense fallback={<Skeleton />}><Content {...props} /></Suspense>;
+  return <Suspense fallback={<Skeleton shape="editor" />}><Content {...props} /></Suspense>;
 }

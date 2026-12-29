@@ -75,7 +75,7 @@ function Request({ r, now }: { r: MyLor; now: number }) {
           {steps.map((st, i) => (
             <li key={i} className="text-center">
               <span className={`block h-1.5 rounded-full ${st.state === 'done' ? (st.label === 'Not approved' ? 'bg-red-400' : 'bg-brand') : 'bg-line'}`} />
-              <span className={`mt-1 block text-[11px] ${st.state === 'done' ? 'font-semibold' : 'text-muted'}`}>{st.label}</span>
+              <span className={`mt-1 block text-[12px] ${st.state === 'done' ? 'font-semibold' : 'text-muted'}`}>{st.label}</span>
             </li>
           ))}
         </ol>
@@ -174,7 +174,7 @@ async function Content({ searchParams }: { searchParams: Promise<{ batch?: strin
 export default function LorPage({ searchParams }: PageProps<'/dashboard/lor'>) {
   return (
     <StudentShell>
-      <Suspense fallback={<Skeleton />}>
+      <Suspense fallback={<Skeleton shape="stack" />}>
         <Content searchParams={searchParams} />
       </Suspense>
     </StudentShell>

@@ -90,7 +90,7 @@ export default function WaitingPage(props: PageProps<'/admin/waiting'>) {
   return (
     <div className="mx-auto max-w-3xl">
       <h1 className="site-only mb-4 text-xl font-bold tracking-tight">Waiting for you</h1>
-      <Suspense fallback={<Skeleton />}>
+      <Suspense fallback={<Skeleton shape="stack" />}>
         <Content {...props} />
       </Suspense>
     </div>

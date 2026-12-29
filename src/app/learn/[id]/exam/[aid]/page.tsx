@@ -183,7 +183,7 @@ async function Exam({ params }: PageProps<'/learn/[id]/exam/[aid]'>) {
 export default function ExamPage(props: PageProps<'/learn/[id]/exam/[aid]'>) {
   return (
     <StudentShell focus>
-      <Suspense fallback={<Skeleton />}>
+      <Suspense fallback={<Skeleton shape="exam" />}>
         <Exam {...props} />
       </Suspense>
     </StudentShell>

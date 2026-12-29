@@ -82,9 +82,9 @@ export function ResultCard({
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="rounded-xl border border-line px-2 py-2.5">
-      <p className="text-[11px] uppercase tracking-wider text-muted">{label}</p>
+      <p className="text-[12px] uppercase tracking-wider text-muted">{label}</p>
       <p className="text-lg font-bold">{value}</p>
-      {sub && <p className="text-[11px] text-muted">{sub}</p>}
+      {sub && <p className="text-[12px] text-muted">{sub}</p>}
     </div>
   );
 }

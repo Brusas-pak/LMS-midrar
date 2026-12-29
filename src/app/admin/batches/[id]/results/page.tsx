@@ -42,7 +42,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
 export default function ResultsPage(props: PageProps<'/admin/batches/[id]/results'>) {
   return (
     <div className="mx-auto max-w-[1680px]">
-      <Suspense fallback={<Skeleton />}>
+      <Suspense fallback={<Skeleton shape="report" />}>
         <Content params={props.params} />
       </Suspense>
     </div>

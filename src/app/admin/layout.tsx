@@ -51,7 +51,7 @@ async function Who() {
 
 export default function AdminLayout({ children }: LayoutProps<'/admin'>) {
   return (
-    <div className="dash flex min-h-screen">
+    <div className="dash flex min-h-svh">
       {/* Computer: the header button slides the menu out to the left and back (kept in this browser). Phone: it slides over the page. */}
       <aside id="side-nav" className="side-nav site-only">
         <div className="mb-5 flex items-start justify-between gap-2">

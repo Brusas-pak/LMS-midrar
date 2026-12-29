@@ -59,5 +59,5 @@ async function Content() {
 }
 
 export default function CoordinatorsPage() {
-  return <Suspense fallback={<Skeleton />}><Content /></Suspense>;
+  return <Suspense fallback={<Skeleton shape="titledStack" />}><Content /></Suspense>;
 }

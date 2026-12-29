@@ -25,7 +25,7 @@ export default function StaffHelpPage() {
   return (
     <div className="mx-auto max-w-2xl">
       <h1 className="site-only mb-5 text-xl font-bold tracking-tight">Help</h1>
-      <Suspense fallback={<Skeleton />}>
+      <Suspense fallback={<Skeleton shape="text" />}>
         <Content />
       </Suspense>
     </div>

@@ -46,7 +46,7 @@ export default function AdminProfile() {
   return (
     <div className="mx-auto max-w-5xl">
       <h1 className="site-only mb-5 text-xl font-bold tracking-tight">My profile</h1>
-      <Suspense fallback={<Skeleton />}>
+      <Suspense fallback={<Skeleton shape="profile" />}>
         <Me />
       </Suspense>
     </div>

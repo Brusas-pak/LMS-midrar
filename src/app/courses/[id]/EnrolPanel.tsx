@@ -39,7 +39,7 @@ export function EnrolPanel({ course, batch, whatsapp }: { course: string; batch:
         {STEPS.map((s, i) => (
           <li key={s} aria-current={i === step ? 'step' : undefined}>
             <span className={`block h-1 rounded-full ${i <= step ? 'bg-brand' : 'bg-line'}`} />
-            <span className={`mt-1.5 block text-[11px] font-bold uppercase tracking-wide ${i === step ? 'text-brand-dark' : 'text-muted'}`}>{s}</span>
+            <span className={`mt-1.5 block text-[12px] font-bold uppercase tracking-wide ${i === step ? 'text-brand-dark' : 'text-muted'}`}>{s}</span>
           </li>
         ))}
       </ol>

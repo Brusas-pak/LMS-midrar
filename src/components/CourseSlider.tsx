@@ -64,7 +64,7 @@ function CourseCard({ c, copy = false }: { c: Card; copy?: boolean }) {
                   // eslint-disable-next-line @next/next/no-img-element
                   <img key={t.id} src={`/api/instructor/${t.id}`} alt="" loading="lazy" className="h-9 w-9 rounded-full object-cover ring-2 ring-night" />
                 ) : (
-                  <span key={t.id} className="grid h-9 w-9 place-items-center rounded-full bg-brand-soft text-[11px] font-bold text-brand-dark ring-2 ring-night">{initialsOf(t.name)}</span>
+                  <span key={t.id} className="grid h-9 w-9 place-items-center rounded-full bg-brand-soft text-[12px] font-bold text-brand-dark ring-2 ring-night">{initialsOf(t.name)}</span>
                 )
               )}
             </span>

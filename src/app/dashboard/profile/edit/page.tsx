@@ -23,7 +23,7 @@ async function Edit() {
 export default function EditPage() {
   return (
     <StudentShell>
-      <Suspense fallback={<Skeleton />}>
+      <Suspense fallback={<Skeleton shape="form" />}>
         <Edit />
       </Suspense>
     </StudentShell>

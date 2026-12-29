@@ -158,7 +158,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
 
 export default function LorRequestPage(props: { params: Promise<{ id: string }> }) {
   return (
-    <Suspense fallback={<Skeleton />}>
+    <Suspense fallback={<Skeleton shape="editor" />}>
       <Content {...props} />
     </Suspense>
   );

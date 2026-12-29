@@ -8,6 +8,7 @@ import { classStatus } from '@/lib/live';
 import { KIND_LABEL, type NoticeKind } from '@/lib/noticeText';
 import { pkTime as clock, todaysClasses } from '@/lib/scheduleToday';
 import { todayLog } from '@/lib/scheduleLog';
+import { LiveWatch } from '@/components/LiveWatch';
 import { Board, Until } from './Board';
 import { openItems } from '@/lib/announcements';
 import { ScheduleDesk, ChangeTimeButton, HideNoticeButton, OpenButtons } from './ScheduleDesk';
@@ -17,13 +18,17 @@ import { waitingPlan } from '@/lib/whatsappAgent';
 
 export const metadata = { title: 'Daily schedule' };
 
-type Notice = { id: string; body: string; kind: NoticeKind; batch: string; course: string; until: Date | string; later: string | null };
+type Notice = { id: string; batch_id: string; body: string; kind: NoticeKind; batch: string; course: string; until: Date | string; later: string | null };
 type Today = Awaited<ReturnType<typeof todaysClasses>>[number];
 
 const pkTime = (d: Date | string) => clock(d).toUpperCase();
 const ms = (d: Date | string) => new Date(d).getTime();
 const nowMs = () => Date.now();
 const endOf = (c: Today) => ms(c.start_at) + c.duration_min * 60_000;
+
+/** Its place in the course; the class itself while it is not over. */
+const lessonOf = (c: Today) => `/admin/batches/${c.batch_id}?subject=${c.subject_id}`;
+const placeOf = (c: Today, now: number) => (endOf(c) > now ? `/admin/batches/${c.batch_id}/live/${c.id}` : lessonOf(c));
 
 const LOOK: Record<NoticeKind, { icon: LucideIcon; cls: string }> = {
   new: { icon: CalendarPlus, cls: 'bg-emerald-50 text-emerald-700' },
@@ -45,8 +50,8 @@ const Empty = ({ children }: { children: string }) => <p className="px-5 py-10 t
 /** Asks Zoom only for a class whose time has come, so it loads by itself and never holds up the page. */
 async function State({ c }: { c: Today }) {
   const s = await classStatus(c.start_at, c.duration_min, c.zoom_meeting_id, c.zoom_account_id === null ? null : Number(c.zoom_account_id));
-  if (s === 'live') return <span className="shrink-0 rounded-full bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white dark:text-[#1d1b19]">Live now</span>;
-  if (s === 'waiting') return <span className="shrink-0 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800">Not started</span>;
+  if (s === 'live') return <><LiveWatch id={c.id} status={s} /><span className="shrink-0 rounded-full bg-red-600 px-2.5 py-1 text-[12px] font-semibold text-white dark:text-[#1d1b19]">Live now</span></>;
+  if (s === 'waiting') return <><LiveWatch id={c.id} status={s} /><span className="shrink-0 rounded-full bg-amber-50 px-2.5 py-1 text-[12px] font-semibold text-amber-800">Not started</span></>;
   return null;
 }
 
@@ -70,15 +75,15 @@ function Classes({ list, now }: { list: Today[]; now: number }) {
             <ul className="space-y-2">
               {cs.map((c) => (
                 <li key={c.id} className={`flex min-h-12 flex-wrap items-center gap-1.5 border-l-[3px] sm:flex-nowrap pl-3 sm:gap-2 ${on ? 'border-brand' : 'border-line'}`}>
-                  <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
-                    <p className="text-sm font-semibold"><bdi>{c.subject}</bdi></p>
+                  <Link href={placeOf(c, now)} className="group/class min-w-0 basis-full rounded-lg py-1 sm:flex-1 sm:basis-0">
+                    <p className="text-sm font-semibold group-hover/class:text-brand-dark group-hover/class:underline"><bdi>{c.subject}</bdi></p>
                     <p className="text-xs text-muted">{c.course} · {c.batch}</p>
                     {c.movable && <p className="mt-0.5 text-xs font-semibold text-emerald-700">Zoom link opens at {pkTime(c.opens_at)}</p>}
-                  </div>
+                  </Link>
                   <Suspense fallback={null}><State c={c} /></Suspense>
                   {c.movable && <ChangeTimeButton id={Number(c.id)} name={c.subject} />}
                   {endOf(c) > now && <CancelClassButton id={Number(c.id)} subject={c.subject} batch={`${c.course} · ${c.batch}`} startAt={ms(c.start_at)} movable={c.movable} />}
-                  <Link href={`/admin/batches/${c.batch_id}`} aria-label={`Open the batch of ${c.subject}`} className="tap inline-flex h-11 shrink-0 items-center justify-center rounded-full border border-line px-3 text-xs font-semibold sm:h-9 sm:px-3.5 hover:border-brand">
+                  <Link href={lessonOf(c)} aria-label={`Open the batch of ${c.subject}`} className="tap inline-flex h-11 shrink-0 items-center justify-center rounded-full border border-line px-3 text-xs font-semibold sm:h-9 sm:px-3.5 hover:border-brand">
                     Open
                   </Link>
                 </li>
@@ -97,7 +102,7 @@ async function Body() {
     todaysClasses(),
     todayLog(),
     query<Notice>(
-      `SELECT n.id, n.body, n.kind, b.title AS batch, c.title AS course, n.until,
+      `SELECT n.id, n.body, n.kind, n.batch_id, b.title AS batch, c.title AS course, n.until,
               CASE WHEN (n.at AT TIME ZONE 'Asia/Karachi')::date > (now() AT TIME ZONE 'Asia/Karachi')::date THEN to_char(n.at AT TIME ZONE 'Asia/Karachi', 'FMDD Mon') END AS later
          FROM notices n JOIN batches b ON b.id = n.batch_id JOIN courses c ON c.id = b.course_id
         WHERE NOT n.archived AND n.until > now()
@@ -108,21 +113,27 @@ async function Body() {
   ]);
   const now = nowMs();
   const next = today.find((c) => ms(c.start_at) > now);
+  // A reminder or a done line leads to the class it is about; to its batch when that class is not on today's list.
+  const about = (text: string, batch: string) => today.find((c) => c.batch === batch && text.includes(c.subject)) ?? null;
   const day = new Date(now).toLocaleDateString('en-GB', { timeZone: 'Asia/Karachi', weekday: 'long', day: 'numeric', month: 'long' });
   const done = [...log].reverse().flatMap((r) => r.lines.map((line) => {
     const [label, subject, ...rest] = line.split(' · ');
     return { r, label, subject, rest: rest.join(' · ') };
   }));
 
+  const noticePlace = (n: Notice) => {
+    const c = about(n.body, n.batch);
+    return c ? placeOf(c, now) : `/admin/batches/${n.batch_id}`;
+  };
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted">{day} · {today.length === 0 ? 'no class yet' : `${today.length} ${today.length === 1 ? 'class' : 'classes'} today`}</p>
         {next && (
-          <p className="flex min-w-0 max-w-full items-center gap-2.5 rounded-full bg-[#1d1b19] py-2 pl-2.5 pr-4 text-sm font-semibold text-white dark:bg-[#232a35]">
+          <Link href={placeOf(next, now)} className="tap flex min-w-0 max-w-full items-center gap-2.5 rounded-full bg-[#1d1b19] py-2 pl-2.5 pr-4 text-sm font-semibold text-white dark:bg-[#232a35]">
             <span className="shrink-0 rounded-full bg-brand px-2.5 py-0.5 text-xs text-[#1d1b19]">Next</span>
             <span className="truncate">{pkTime(next.start_at)} · <bdi>{next.subject}</bdi></span>
-          </p>
+          </Link>
         )}
       </div>
       {waiting && <WaitingPlan at={waiting.at} rows={waiting.rows} accounts={waiting.accounts} choose={waiting.choose} />}
@@ -148,8 +159,10 @@ async function Body() {
                   <li key={n.id} className="flex gap-3 px-4 py-3.5 sm:px-5">
                     <Mark kind={n.kind} />
                     <div className="min-w-0 flex-1">
-                      <p className="line-clamp-4 whitespace-pre-line break-words text-sm font-medium" dir="auto">{n.body}</p>
-                      <p className="mt-0.5 text-xs text-muted">{n.course} · {n.batch}</p>
+                      <Link href={noticePlace(n)} className="group/class block">
+                        <p className="line-clamp-4 whitespace-pre-line break-words text-sm font-medium group-hover/class:text-brand-dark" dir="auto">{n.body}</p>
+                        <p className="mt-0.5 text-xs text-muted">{n.course} · {n.batch}</p>
+                      </Link>
                       <div className="flex items-center justify-between gap-2">
                         <p className="text-xs text-muted">{n.later ? `Shows on ${n.later}, the day of the class` : `Shown until ${pkTime(n.until)}`}</p>
                         <HideNoticeButton id={Number(n.id)} />
@@ -164,12 +177,14 @@ async function Body() {
             tab: 'Done', title: 'Done today', count: done.length, rows: done.length,
             body: done.length === 0 ? <Empty>Today&apos;s schedule is not sent yet, here or on WhatsApp.</Empty> : (
               <ul className="divide-y divide-line">
-                {done.map(({ r, label, subject, rest }, i) => (
+                {done.map(({ r, label, subject, rest }, i) => {
+                  const c = subject ? today.find((x) => x.subject === subject && rest.includes(x.batch)) : undefined;
+                  return (
                   <li key={i} className="flex gap-3 px-4 py-3.5 sm:px-5">
                     <Mark kind={kindOf(label)} />
                     <div className="min-w-0 flex-1">
                       <p className="flex flex-col items-start gap-1 text-sm font-semibold">
-                        <bdi className="max-w-full break-words">{subject || label}</bdi>
+                        {c ? <Link href={placeOf(c, now)} className="max-w-full break-words hover:text-brand-dark hover:underline"><bdi>{subject}</bdi></Link> : <bdi className="max-w-full break-words">{subject || label}</bdi>}
                         <span className={`rounded-full px-2.5 py-0.5 text-xs ${LOOK[kindOf(label)].cls}`}>{label}</span>
                       </p>
                       {rest && <p className="mt-0.5 text-xs text-muted">{rest}</p>}
@@ -178,7 +193,8 @@ async function Body() {
                       </p>
                     </div>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             ),
           },
@@ -192,7 +208,7 @@ export default function SchedulePage() {
   return (
     <div className="mx-auto max-w-[1280px]">
       <h1 className="site-only mb-1 text-xl font-bold tracking-tight">Daily schedule</h1>
-      <Suspense fallback={<Skeleton />}>
+      <Suspense fallback={<Skeleton shape="schedule" />}>
         <Body />
       </Suspense>
     </div>

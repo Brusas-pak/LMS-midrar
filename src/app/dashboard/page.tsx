@@ -5,6 +5,8 @@ import { MarkRead, WaitingCount } from '@/components/waiting';
 import { Greeting } from '@/components/Greeting';
 import { Suspense } from 'react';
 import Link from 'next/link';
+import { ClassHere } from '@/components/ClassHere';
+import { LiveWatch } from '@/components/LiveWatch';
 import { CalendarDays, ChevronRight, HeartHandshake, Lock, PlayCircle, Star, Video } from 'lucide-react';
 import { Slider } from '@/components/Slider';
 import { requireUser } from '@/lib/auth';
@@ -200,8 +202,9 @@ async function Courses({ view }: { view: View }) {
 
       {/* Live now: the most important thing on the page */}
       {liveNow.map((c, i) => (
+        <ClassHere key={c.id} id={c.id} title={c.title} className="mt-4">
+        <LiveWatch id={c.id} status={c.status} />
         <Link
-          key={c.id}
           href={`/learn/${c.batch_id}/live/${c.id}`}
           className={`rise group mt-4 flex items-center gap-4 rounded-2xl border bg-surface p-4 transition hover:shadow-md ${
             c.status === 'live' ? 'border-red-400 bg-red-50 ring-1 ring-red-300 hover:border-red-500' : 'border-amber-200 hover:border-amber-400'
@@ -228,6 +231,7 @@ async function Courses({ view }: { view: View }) {
           </div>
           <span className="btn-primary shrink-0">Join class</span>
         </Link>
+        </ClassHere>
       ))}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_310px]">
@@ -363,7 +367,7 @@ async function DashboardView({ searchParams }: { searchParams: PageProps<'/dashb
 export default function Dashboard(props: PageProps<'/dashboard'>) {
   return (
     <StudentShell>
-      <Suspense fallback={<Skeleton />}>
+      <Suspense fallback={<Skeleton shape="home" />}>
         <DashboardView searchParams={props.searchParams} />
       </Suspense>
     </StudentShell>

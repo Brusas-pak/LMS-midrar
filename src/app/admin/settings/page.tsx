@@ -76,7 +76,7 @@ export default function SettingsPage() {
   return (
     <div className="mx-auto max-w-5xl">
       <h1 className="site-only mb-5 text-xl font-bold tracking-tight">System settings</h1>
-      <Suspense fallback={<Skeleton />}>
+      <Suspense fallback={<Skeleton shape="settings" />}>
         <Body />
       </Suspense>
     </div>

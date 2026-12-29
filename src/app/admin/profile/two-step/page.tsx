@@ -13,7 +13,7 @@ async function Content() {
 export default function StaffTwoStepPage() {
   return (
     <div className="mx-auto max-w-xl">
-      <Suspense fallback={<Skeleton />}>
+      <Suspense fallback={<Skeleton shape="form" />}>
         <Content />
       </Suspense>
     </div>

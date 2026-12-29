@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { ExternalLink, Video } from 'lucide-react';
 import { leaveInBrowser, openClass, useClassDock } from '@/lib/classDock';
+import { LiveWatch } from '@/components/LiveWatch';
+import { useZoomScreensTest } from '@/lib/appNative';
 import { Stage, type StageInfo } from './Stage';
 
 /**
@@ -14,9 +16,10 @@ export function LiveFrame({ activityId, backHref, info }: { activityId: number; 
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const here = () => {
+  const canTest = useZoomScreensTest();
+  const here = (zoomScreens = false) => {
     setMsg('');
-    if (!openClass({ id: activityId, title: info.title, href: `${backHref}/live/${activityId}`, back: backHref, staff: true })) setMsg(`You are in another class now: ${open?.title}. Leave it first.`);
+    if (!openClass({ id: activityId, title: info.title, href: `${backHref}/live/${activityId}`, back: backHref, staff: true, zoomScreens })) setMsg(`You are in another class now: ${open?.title}. Leave it first.`);
   };
   const openApp = async () => {
     setMsg('');
@@ -52,14 +55,16 @@ export function LiveFrame({ activityId, backHref, info }: { activityId: number; 
 
   return (
     <Stage info={info}>
+      <LiveWatch id={activityId} status={info.state} />
       <div className="flex flex-wrap justify-center gap-2.5">
-        <button type="button" onClick={here} className="btn-primary px-7 py-3 text-base">
+        <button type="button" onClick={() => here()} className="btn-primary px-7 py-3 text-base">
           <Video size={18} /> {left === activityId ? 'Join again' : info.state === 'live' ? 'Join here' : 'Start the class here'}
         </button>
         <button type="button" onClick={openApp} disabled={busy} className="stage-ghost">
           <ExternalLink size={17} /> Open in Zoom Workplace
         </button>
       </div>
+      {canTest && <button type="button" onClick={() => here(true)} className="stage-ghost">Test Zoom&apos;s own screens</button>}
       <p className="max-w-md text-sm text-white/70" role="status">{msg || 'Here, the class stays open while you use other pages of the portal. Whoever starts first is the host.'}</p>
     </Stage>
   );

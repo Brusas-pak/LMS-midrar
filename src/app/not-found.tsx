@@ -6,7 +6,7 @@ export const metadata = { title: 'Page not found' };
 /** Any address that does not exist, or that this person may not open (we do not say which). */
 export default function NotFound() {
   return (
-    <div className="grid min-h-[70vh] place-items-center px-5 py-16 text-center">
+    <div className="grid min-h-[70svh] place-items-center px-5 py-16 text-center">
       <div className="max-w-md">
         <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-brand-soft text-brand-dark"><SearchX size={28} /></span>
         <h1 className="mt-5 text-2xl font-bold tracking-tight">This page is not open</h1>

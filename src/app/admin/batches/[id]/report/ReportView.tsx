@@ -427,7 +427,7 @@ export function ReportView({ batch, students, sessions, today }: { batch: { id: 
                       <td className="px-3 py-2">
                         <span className="font-medium">{r.name}</span>
                         {riskIds.has(r.id) && (
-                          <span className="ml-1.5 inline-flex items-center gap-0.5 rounded-full bg-red-50 px-1.5 text-[11px] text-red-700">
+                          <span className="ml-1.5 inline-flex items-center gap-0.5 rounded-full bg-red-50 px-1.5 text-[12px] text-red-700">
                             <AlertTriangle size={11} /> at risk
                           </span>
                         )}
@@ -438,7 +438,7 @@ export function ReportView({ batch, students, sessions, today }: { batch: { id: 
                               {' · '}
                               <a href={`tel:${r.phone.replace(/[^\d+]/g, '')}`} className="hover:text-ink">{r.phone}</a>
                               {waLink(r.phone) && (
-                                <a href={waLink(r.phone)!} target="_blank" rel="noopener noreferrer" className="no-print ml-1.5 rounded-full bg-green-50 px-1.5 text-[11px] text-green-700 hover:bg-green-100">
+                                <a href={waLink(r.phone)!} target="_blank" rel="noopener noreferrer" className="no-print ml-1.5 rounded-full bg-green-50 px-1.5 text-[12px] text-green-700 hover:bg-green-100">
                                   WhatsApp
                                 </a>
                               )}

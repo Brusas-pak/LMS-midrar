@@ -343,7 +343,7 @@ function QuestionForm({ examId, initial, onDone, translateReady }: { examId: num
       <textarea data-field="prompt" dir={style.dir} className="input min-h-20" placeholder="Write the question (Urdu or English)" value={prompt} onChange={(e) => setPrompt(e.target.value)} />
       {(prompt.includes('**') || style.size !== 'base') && prompt.trim() && (
         <div className="rounded-xl bg-paper/60 px-3 py-2">
-          <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted">Students will see</p>
+          <p className="mb-1 text-[12px] font-semibold uppercase tracking-wider text-muted">Students will see</p>
           <p dir={style.dir} className={`whitespace-pre-line ${SIZE_CLASS[style.size]}`}>
             <RichText text={prompt} />
           </p>

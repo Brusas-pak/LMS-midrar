@@ -16,7 +16,7 @@ export function AuthTabs({ tab, heading, children }: { tab: 'login' | 'register'
     </Link>
   );
   return (
-    <div className="auth-shell flex min-h-screen flex-col bg-surface">
+    <div className="auth-shell flex min-h-svh flex-col bg-surface">
       <PublicHeader />
       <main className="flex-1 px-4 pb-20 pt-12">
         <div className="mx-auto w-full max-w-sm">

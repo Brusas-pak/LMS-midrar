@@ -21,7 +21,7 @@ export default function NewTicketPage() {
           <ChevronLeft size={16} /> Help center
         </Link>
         <h1 className="site-only mb-5 text-2xl font-bold tracking-tight">New ticket</h1>
-        <Suspense fallback={<Skeleton />}>
+        <Suspense fallback={<Skeleton shape="form" />}>
           <Form />
         </Suspense>
       </div>

@@ -50,9 +50,9 @@ export function Students({ rows, isAdmin, reopen, batchEnd }: { rows: Enrolled[]
               )}
             </div>
             {!isAdmin ? null : r.status === 'blocked' ? (
-              <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700">Unenrolled</span>
+              <span className="rounded-full bg-red-50 px-2 py-0.5 text-[12px] font-semibold text-red-700">Unenrolled</span>
             ) : r.expired ? (
-              <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">Expired</span>
+              <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[12px] font-semibold text-amber-700">Expired</span>
             ) : null}
           </li>
         ))}

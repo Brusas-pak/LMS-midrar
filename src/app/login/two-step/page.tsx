@@ -14,7 +14,7 @@ async function Step() {
 export default function TwoStepPage() {
   return (
     <AuthTabs tab={null} heading="Two-step sign-in">
-      <Suspense fallback={<Skeleton />}>
+      <Suspense fallback={<Skeleton shape="form" />}>
         <Step />
       </Suspense>
       <details className="mt-8 border-t border-line pt-2">

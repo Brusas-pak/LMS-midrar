@@ -52,7 +52,7 @@ async function Watch({ params }: PageProps<'/learn/[id]/watch/[aid]'>) {
 export default function WatchPage(props: PageProps<'/learn/[id]/watch/[aid]'>) {
   return (
     <StudentShell>
-      <Suspense fallback={<Skeleton />}>
+      <Suspense fallback={<Skeleton shape="player" />}>
         <Watch {...props} />
       </Suspense>
     </StudentShell>

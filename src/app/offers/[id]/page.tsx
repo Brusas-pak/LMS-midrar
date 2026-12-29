@@ -119,10 +119,10 @@ async function Content({ params }: PageProps<'/offers/[id]'>) {
 
 export default function OfferPage(props: PageProps<'/offers/[id]'>) {
   return (
-    <div className="min-h-screen overflow-x-clip">
+    <div className="min-h-svh overflow-x-clip">
       <PublicHeader />
       <main>
-        <Suspense fallback={<div className="h-[80vh] bg-[#171310]" />}>
+        <Suspense fallback={<div className="h-[80svh] bg-[#171310]" />}>
           <Content {...props} />
         </Suspense>
       </main>

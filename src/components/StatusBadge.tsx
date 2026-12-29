@@ -7,5 +7,5 @@ const STYLE: Record<string, { label: string; cls: string }> = {
 
 export function StatusBadge({ status }: { status: string }) {
   const s = STYLE[status] ?? STYLE.draft;
-  return <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${s.cls}`}>{s.label}</span>;
+  return <span className={`shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold ${s.cls}`}>{s.label}</span>;
 }

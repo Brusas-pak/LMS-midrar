@@ -425,6 +425,14 @@ Then run `npm install`.
     - `<details>` and `.unfold` boxes grow open and their rows (`.open-row`) follow one by one. IDs stand last in every row.
     - A local build can keep old CSS from `.next/cache/turbopack`; when a style is missing, move that folder away and build again.
 
+102. **App crash reports, "You are in the class", honest "Live now", own loading shapes (2026-12-29).**
+   - Zoom's own class screens close the app on a real phone (1.4.0 and 1.4.1, Galaxy Fold4, Android 16). Cause **not known**: the report never reached us, because the app asked for the page address on the wrong thread and the site asked only once, on the login page. App 1.4.2 (versionCode 8) saves the Java error, Android's own exit record (native crashes too) and the last steps; `sendAppCrash()` tries on every page and the app forgets a report only after the server has it (audit action `crash`). Until a real phone has shown a class in those screens, `ZOOM_SCREENS = false` in `src/lib/appNative.ts`: everybody's classes open in the web window. An admin or teacher with 1.4.2 has "Test Zoom's own screens" on the class page.
+   - `ClassHere` replaces every Join button of the class a person is in with "You are in the class", Go to class and Leave. `LiveWatch` asks `/api/live/[id]/status` every 15 s while the page is visible and draws the page again when the status changed; Zoom's answer is cached 10 s while on.
+   - Daily schedule: a class opens its class page; "Next", reminders and "Done today" lines link too.
+   - `Skeleton` takes a `shape` per kind of page (app and web versions). A new page needs its own shape. The rules for it sit in `@layer components` so Tailwind classes can change them.
+   - `/download` offers `public/app/AlMidrar-LMS-1.3.0.apk` (3 MB, Android 8+, no Zoom screens inside) and reads the phone's Android version in the browser only; an older phone is told to use the web app. Change `APP` in `download/AndroidApp.tsx` with a new version.
+   - Polish: link preview picture and text (`openGraph`, course name and cover), warm shadows, focus ring on public pages, `svh` heights, nothing under 12 px, balanced headings, softer picture shade.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

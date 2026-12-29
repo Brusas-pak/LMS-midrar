@@ -257,7 +257,7 @@ async function Courses({ id, active }: { id: number; active: boolean }) {
                       </span>
                       <span className="text-sm font-semibold tabular-nums">{pct}%</span>
                     </div>
-                    <p className="mt-1 text-[11px] text-muted">
+                    <p className="mt-1 text-[12px] text-muted">
                       {parts.length ? parts.map((x) => `${Math.min(x.done, x.total)}/${x.total} ${x.label}`).join(' · ') : 'Nothing to count yet'}
                     </p>
                   </td>
@@ -265,7 +265,7 @@ async function Courses({ id, active }: { id: number; active: boolean }) {
                     {blocked ? (r.expires_at ? dateText(r.expires_at) : 'No limit') : <AccessDate id={Number(r.id)} name={r.batch} until={r.expires_at} batchEnd={r.batch_end} expired={r.expired} />}
                   </td>
                   <td className="px-4 py-3">
-                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${blocked ? 'bg-red-50 text-red-700' : r.expired ? 'bg-amber-50 text-amber-700' : 'bg-green-50 text-green-700'}`}>
+                    <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${blocked ? 'bg-red-50 text-red-700' : r.expired ? 'bg-amber-50 text-amber-700' : 'bg-green-50 text-green-700'}`}>
                       {blocked ? 'Unenrolled' : r.expired ? 'Expired' : 'Enrolled'}
                     </span>
                   </td>
@@ -407,7 +407,7 @@ async function Activity({ id }: { id: number }) {
 
 export default function UserProfilePage(props: PageProps<'/admin/users/[id]'>) {
   return (
-    <Suspense fallback={<Skeleton label="Loading profile…" />}>
+    <Suspense fallback={<Skeleton shape="person" label="Loading profile…" />}>
       <Content {...props} />
     </Suspense>
   );

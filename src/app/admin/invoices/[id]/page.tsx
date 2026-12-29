@@ -54,7 +54,7 @@ export default function AdminInvoicePage(props: PageProps<'/admin/invoices/[id]'
       <Link href="/admin/invoices" className="site-only no-print mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> Invoices
       </Link>
-      <Suspense fallback={<Skeleton />}>
+      <Suspense fallback={<Skeleton shape="paper" />}>
         <Content params={props.params} />
       </Suspense>
     </div>

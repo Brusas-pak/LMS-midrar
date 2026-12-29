@@ -59,7 +59,7 @@ async function Content() {
 
 export default function CoursesPage() {
   return (
-    <Suspense fallback={<Skeleton label="Loading courses…" />}>
+    <Suspense fallback={<Skeleton shape="board" label="Loading courses…" />}>
       <Content />
     </Suspense>
   );

@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import { requireUser } from '@/lib/auth';
 import { query } from '@/lib/db';
@@ -45,7 +46,7 @@ export default function CertificatesPage() {
       <p className="mt-1 text-sm text-muted">
         Upload a designed certificate without a name, mark where the name and date go, then give it to students of a batch.
       </p>
-      <Suspense fallback={<p className="mt-6 text-sm text-muted">Loading…</p>}>
+      <Suspense fallback={<div className="mt-6"><Skeleton shape="designs" /></div>}>
         <Content />
       </Suspense>
     </div>

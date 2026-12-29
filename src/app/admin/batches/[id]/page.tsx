@@ -375,7 +375,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
 
 export default function BatchPage(props: PageProps<'/admin/batches/[id]'>) {
   return (
-    <Suspense fallback={<Skeleton label="Loading batch…" />}>
+    <Suspense fallback={<Skeleton shape="batch" label="Loading batch…" />}>
       <Content {...props} />
     </Suspense>
   );

@@ -19,7 +19,7 @@ async function Password() {
 export default function PasswordPage() {
   return (
     <StudentShell>
-      <Suspense fallback={<Skeleton />}>
+      <Suspense fallback={<Skeleton shape="form" />}>
         <Password />
       </Suspense>
     </StudentShell>

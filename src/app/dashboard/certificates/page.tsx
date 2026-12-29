@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
@@ -44,7 +45,7 @@ export default function CertificatesPage() {
       </Link>
       <h1 className="site-only text-2xl font-bold tracking-tight">My certificates</h1>
       <p className="mt-1 text-sm text-muted">Download them as PDF, or ask for a printed copy to be posted to you.</p>
-      <Suspense fallback={<p className="mt-6 text-sm text-muted">Loading…</p>}>
+      <Suspense fallback={<div className="mt-6"><Skeleton shape="papers" /></div>}>
         <List />
       </Suspense>
     </StudentShell>

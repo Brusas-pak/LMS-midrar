@@ -1,5 +1,7 @@
 'use client';
 
+import { useSyncExternalStore } from 'react';
+
 /**
  * Browser things a phone app's WebView cannot do by itself, done by our Android app (AppTools plugin).
  * Outside the app (or in an older app without the plugin) the normal browser way is used.
@@ -10,6 +12,7 @@ type AppTools = {
   classOn?: (o: { title: string }) => Promise<void>;
   classOff?: () => Promise<void>;
   lastCrash: () => Promise<{ text: string }>;
+  crashSent: () => Promise<void>;
   zoomOpen: (o: object) => Promise<void>;
   zoomBack: () => Promise<void>;
   zoomLeave: () => Promise<void>;
@@ -40,23 +43,39 @@ const appCan = (method: string) =>
   !!(window as unknown as { Capacitor?: Cap }).Capacitor?.PluginHeaders?.some((p) => p.name === 'AppTools' && p.methods?.some((m) => m.name === method));
 
 /** The app closed by itself last time: its reason goes to the audit log. Quiet on every other start and in a browser. */
+let crashAsked = false;
 export function sendAppCrash() {
   const t = tools();
-  if (!t || !appCan('lastCrash') || /^\/(login|signup)/.test(location.pathname)) return;
+  // 1.4.1 cannot answer this (it asked for the page's address on the wrong thread), so its reports wait for the update.
+  if (!t || crashAsked || !appCan('crashSent') || /^\/(login|signup)/.test(location.pathname)) return;
+  crashAsked = true;
   t.lastCrash()
-    .then(({ text }) => {
-      if (text) return fetch('/api/app-crash', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+    .then(async ({ text }) => {
+      if (!text) return;
+      const r = await fetch('/api/app-crash', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+      // The app forgets the report only when it is safe on the server.
+      if (r.ok) await t.crashSent();
+      else crashAsked = false;
     })
-    .catch(() => {});
+    .catch(() => {
+      crashAsked = false;
+    });
 }
 
 /**
- * Zoom's own class screens inside our app. Null in a browser or an older app: the web class is used. `lastCrash` came
- * with 1.4.1; version 1.4.0 has the screens too but they close the app, so it is left out.
+ * Classes in Zoom's own screens for everybody. Off since 2026-12-29: those screens close the app on a real phone
+ * (1.4.0 and 1.4.1) and the reason is not known yet. Until then classes open in the web window, which works, and an
+ * admin can try the screens from the class page. Turn on after a real phone has shown a class in them.
+ */
+export const ZOOM_SCREENS = false;
+
+/**
+ * Zoom's own class screens inside our app. Null in a browser or an older app: the web class is used. `crashSent` came
+ * with 1.4.2, the first version whose crashes reach us. See ZOOM_SCREENS.
  */
 export function zoomInApp() {
   const t = tools();
-  if (!t || !appCan('zoomOpen') || !appCan('lastCrash')) return null;
+  if (!t || !appCan('zoomOpen') || !appCan('crashSent')) return null;
   const quiet = (p: Promise<void>) => void p.catch(() => {});
   return {
     open: (c: { signature?: string; meetingNumber?: string; passWord?: string; userName?: string; userEmail?: string; zak?: string; customerKey?: string; host?: boolean }) =>
@@ -115,3 +134,7 @@ export async function saveFile(blob: Blob, name: string) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
+
+const never = () => () => {};
+/** Staff in our app may try Zoom's own screens while they are off for everybody (a crash there is then reported). */
+export const useZoomScreensTest = () => useSyncExternalStore(never, () => !ZOOM_SCREENS && zoomInApp() !== null, () => false);

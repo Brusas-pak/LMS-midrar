@@ -56,11 +56,11 @@ export async function markHost(activityId: number, on: boolean) {
 /**
  * Is the class really on? Zoom's meeting status decides. It can lag a little, so a host who is inside the
  * meeting in the portal right now counts too (seen in the last 90 seconds and not left).
- * Cached per meeting: 20 s while on, 8 s while not, so waiting students get in soon after the teacher starts.
+ * Cached per meeting: 10 s while on, 8 s while not, so students get in, and "Live now" goes away, soon after the teacher starts or ends.
  */
 async function zoomStarted(meetingId: string, account: number | null): Promise<boolean> {
   const hit = statusCache.get(meetingId);
-  if (hit && Date.now() - hit.at < (hit.started ? 20_000 : 8_000)) return hit.started;
+  if (hit && Date.now() - hit.at < (hit.started ? 10_000 : 8_000)) return hit.started;
   let started = false;
   const ours = await query<{ on: boolean }>(
     `SELECT COALESCE(host_seen_at > now() - ${HOST_SEEN} AND (host_left_at IS NULL OR host_left_at < host_seen_at), false) AS on

@@ -84,7 +84,7 @@ export function LocationButton({
           {busy ? 'Getting your location…' : 'Use my current location'}
         </button>
       )}
-      <span className="text-[11px] text-muted">
+      <span className="text-[12px] text-muted">
         {hint}
         {!pin && ' · If your phone or browser asks, please press “Allow”.'}
       </span>

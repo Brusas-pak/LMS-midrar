@@ -17,7 +17,7 @@ async function Live({ params }: PageProps<'/admin/batches/[id]/live/[aid]'>) {
 export default function StaffLivePage(props: PageProps<'/admin/batches/[id]/live/[aid]'>) {
   return (
     <div className="mx-auto max-w-6xl">
-      <Suspense fallback={<Skeleton />}>
+      <Suspense fallback={<Skeleton shape="stage" />}>
         <Live {...props} />
       </Suspense>
     </div>

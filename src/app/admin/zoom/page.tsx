@@ -61,7 +61,7 @@ export default function ZoomPage() {
     <div className="mx-auto max-w-2xl">
       <h1 className="site-only text-xl font-bold tracking-tight">Zoom accounts</h1>
       <p className="mb-5 mt-1 text-sm text-muted">Super admin only, behind its own password.</p>
-      <Suspense fallback={<Skeleton />}>
+      <Suspense fallback={<Skeleton shape="form" />}>
         <Body />
       </Suspense>
     </div>

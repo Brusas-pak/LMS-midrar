@@ -1,5 +1,6 @@
 import { cache } from 'react';
 import Link from 'next/link';
+import { ClassHere } from './ClassHere';
 import type { CurrentUser } from '@/lib/auth';
 import { myBatches, teachesSubject } from '@/lib/access';
 import { query } from '@/lib/db';
@@ -39,9 +40,11 @@ export async function NextClass({ user }: { user: CurrentUser }) {
       <p className="truncate text-xs text-white/65">{c.batch}</p>
       <p className="text-xs text-white/65">{formatClassTime(c.start_at)}</p>
       {c.opens_at && <p className="text-xs font-semibold text-white/85">Link opens at {pkTime(c.opens_at)}</p>}
+      <ClassHere id={c.id} className="mt-3">
       <Link href={student ? (c.today ? `/learn/${c.batch_id}/live/${c.id}` : `/learn/${c.batch_id}?tab=live`) : `/admin/batches/${c.batch_id}/live/${c.id}`} className="btn-primary mt-3 w-full">
         {c.today ? 'Open class' : 'See class'}
       </Link>
+      </ClassHere>
     </div>
   );
 }

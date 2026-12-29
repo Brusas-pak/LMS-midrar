@@ -24,7 +24,7 @@ export default function AddUsersPage() {
   return (
     <div className="mx-auto max-w-xl">
       <h1 className="site-only mb-4 text-xl font-bold tracking-tight">Add users</h1>
-      <Suspense fallback={<Skeleton />}>
+      <Suspense fallback={<Skeleton shape="form" />}>
         <Content />
       </Suspense>
     </div>

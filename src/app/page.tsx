@@ -32,7 +32,7 @@ export const metadata = {
 /* Home page before sign-in. The frame is static (fast); courses and teachers stream in from the database. */
 export default function Home() {
   return (
-    <div className="min-h-screen overflow-x-clip">
+    <div className="min-h-svh overflow-x-clip">
       <Suspense fallback={null}>
         <SetupCheck />
       </Suspense>

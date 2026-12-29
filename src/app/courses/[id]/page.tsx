@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { formatPrice } from '@/lib/price';
 import Link from 'next/link';
@@ -17,7 +18,21 @@ import { InstructorCard } from '@/components/InstructorCard';
 import { CourseSlider } from '@/components/CourseSlider';
 import { PublicFooter, PublicHeader } from '../../PublicFrame';
 
-export const metadata = { title: 'Course' };
+/** The course's own name, line and picture, also for the preview a link shows in WhatsApp. Public courses only. */
+export async function generateMetadata({ params }: PageProps<'/courses/[id]'>): Promise<Metadata> {
+  const id = Number((await params).id);
+  const b = Number.isSafeInteger(id) && id > 0
+    ? await queryOne<{ course: string; batch: string; short_desc: string; cover: boolean }>(
+        `SELECT c.title AS course, b.title AS batch, b.short_desc, b.cover_key IS NOT NULL AS cover
+           FROM batches b JOIN courses c ON c.id = b.course_id JOIN qualifications q ON q.id = c.qualification_id
+          WHERE b.id = $1 AND NOT b.archived AND NOT c.archived AND NOT q.archived AND b.status IN ('published', 'coming_soon')`,
+        [id]
+      )
+    : null;
+  if (!b) return { title: 'Course' };
+  const description = b.short_desc || `${b.batch} at Al Midrar Institute`;
+  return { title: b.course, description, ...(b.cover ? { openGraph: { siteName: 'Al Midrar LMS', type: 'website', images: [{ url: `/api/cover/${id}`, alt: b.course }] } } : {}) };
+}
 
 /** Course overview copied from the institute's own almidrar.com course page (courses.overview). */
 type Overview = {
@@ -195,7 +210,7 @@ async function Content({ params }: PageProps<'/courses/[id]'>) {
                   <details key={n} open={n === Math.max(0, here)} className="card group overflow-hidden open:border-l-4 open:border-l-brand">
                     <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 text-sm font-bold uppercase tracking-wide [&::-webkit-details-marker]:hidden">
                       <span className="min-w-0 flex-1">{c.title}</span>
-                      {n === here && <span className="shrink-0 rounded-full bg-brand-soft px-2.5 py-0.5 text-[11px] font-semibold normal-case tracking-normal text-brand-dark">This batch</span>}
+                      {n === here && <span className="shrink-0 rounded-full bg-brand-soft px-2.5 py-0.5 text-[12px] font-semibold normal-case tracking-normal text-brand-dark">This batch</span>}
                       <ChevronDown size={18} className="shrink-0 text-muted transition-transform group-open:rotate-180" />
                     </summary>
                     {c.summary && <p className="border-t border-line px-4 py-2.5 text-sm text-muted">{c.summary}</p>}
@@ -325,9 +340,9 @@ async function Content({ params }: PageProps<'/courses/[id]'>) {
 
 export default function CoursePage(props: PageProps<'/courses/[id]'>) {
   return (
-    <div className="min-h-screen overflow-x-clip">
+    <div className="min-h-svh overflow-x-clip">
       <PublicHeader />
-      <Suspense fallback={<div className="mx-auto h-[60vh] max-w-6xl animate-pulse px-4 py-10" />}>
+      <Suspense fallback={<div className="mx-auto h-[60svh] max-w-6xl animate-pulse px-4 py-10" />}>
         <Content {...props} />
       </Suspense>
       <PublicFooter />

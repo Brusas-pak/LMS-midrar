@@ -40,7 +40,7 @@ async function Content({ params, searchParams }: { params: Promise<{ id: string 
 export default function CardsPage(props: { params: Promise<{ id: string }>; searchParams: Promise<{ subject?: string }> }) {
   return (
     <StudentShell>
-      <Suspense fallback={<Skeleton />}>
+      <Suspense fallback={<Skeleton shape="cards" />}>
         <Content {...props} />
       </Suspense>
     </StudentShell>

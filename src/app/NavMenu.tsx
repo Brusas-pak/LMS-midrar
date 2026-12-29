@@ -104,7 +104,7 @@ function Drop({ label, href, children }: { label: string; href?: string; childre
       {href ? <Link href={href} className={item}>{head}</Link> : <button type="button" className={`${item} uppercase`}>{head}</button>}
       {/* the padding bridges the gap so the menu stays open while the pointer moves down */}
       <div className="invisible absolute left-0 top-full z-40 pt-3 opacity-0 transition-all duration-200 ease-out translate-y-2 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">
-        <div className="max-h-[70vh] w-72 overflow-y-auto rounded-2xl border border-line bg-surface p-2 text-[13px] normal-case tracking-normal shadow-2xl shadow-black/10">
+        <div className="max-h-[70svh] w-72 overflow-y-auto rounded-2xl border border-line bg-surface p-2 text-[13px] normal-case tracking-normal shadow-2xl shadow-black/10">
           {children}
         </div>
       </div>

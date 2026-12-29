@@ -125,7 +125,7 @@ async function Content({ searchParams }: { searchParams: Params }) {
 
 export default function AdminLorPage(props: { searchParams: Params }) {
   return (
-    <Suspense fallback={<Skeleton />}>
+    <Suspense fallback={<Skeleton shape="titledTable" />}>
       <Content {...props} />
     </Suspense>
   );

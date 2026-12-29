@@ -52,7 +52,7 @@ export function ActiveToggle({ id, active, self }: { id: number; active: boolean
   const [error, setError] = useState('');
   return (
     <div className="flex items-center gap-2">
-      <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${active ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-600'}`}>
+      <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${active ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-600'}`}>
         {active ? 'Active' : 'Disabled'}
       </span>
       {!self && (

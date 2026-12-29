@@ -44,9 +44,9 @@ async function Content({ params }: PageProps<'/welfare/[id]'>) {
 
 export default function WelfarePage(props: PageProps<'/welfare/[id]'>) {
   return (
-    <div className="min-h-screen overflow-x-clip">
+    <div className="min-h-svh overflow-x-clip">
       <PublicHeader />
-      <Suspense fallback={<div className="mx-auto h-[60vh] max-w-3xl animate-pulse px-4 py-10" />}>
+      <Suspense fallback={<div className="mx-auto h-[60svh] max-w-3xl animate-pulse px-4 py-10" />}>
         <Content {...props} />
       </Suspense>
       <PublicFooter />

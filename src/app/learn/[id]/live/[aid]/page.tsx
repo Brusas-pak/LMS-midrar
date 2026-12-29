@@ -18,7 +18,7 @@ async function Live({ params }: PageProps<'/learn/[id]/live/[aid]'>) {
 export default function LivePage(props: PageProps<'/learn/[id]/live/[aid]'>) {
   return (
     <StudentShell>
-      <Suspense fallback={<Skeleton />}>
+      <Suspense fallback={<Skeleton shape="stage" />}>
         <Live {...props} />
       </Suspense>
     </StudentShell>

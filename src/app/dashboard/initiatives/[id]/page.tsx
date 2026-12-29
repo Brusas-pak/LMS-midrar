@@ -47,7 +47,7 @@ async function Initiative({ params }: PageProps<'/dashboard/initiatives/[id]'>) 
 export default function InitiativePage(props: PageProps<'/dashboard/initiatives/[id]'>) {
   return (
     <StudentShell>
-      <Suspense fallback={<Skeleton />}>
+      <Suspense fallback={<Skeleton shape="text" />}>
         <Initiative {...props} />
       </Suspense>
     </StudentShell>

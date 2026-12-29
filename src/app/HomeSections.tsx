@@ -177,9 +177,9 @@ export function Admissions({ items }: { items: ScheduleItem[] }) {
                   {cur?.id === i.id && <span className="absolute inset-y-3 left-0 w-1 rounded-full bg-brand" />}
                   <span className={`grid h-14 w-14 shrink-0 place-items-center rounded-xl text-center leading-none ${i.upcoming ? 'bg-brand-soft text-brand-dark' : 'bg-emerald-50 text-emerald-700'}`}>
                     {i.upcoming && d ? (
-                      <span><span className="block text-xl font-extrabold">{d[2]}</span><span className="text-[10px] font-bold uppercase">{MONTHS[d[1] - 1]}</span></span>
+                      <span><span className="block text-xl font-extrabold">{d[2]}</span><span className="text-[12px] font-bold uppercase">{MONTHS[d[1] - 1]}</span></span>
                     ) : (
-                      <span className="text-[10px] font-extrabold uppercase"><Radio size={16} className="mx-auto mb-0.5" />Live</span>
+                      <span className="text-[12px] font-extrabold uppercase"><Radio size={16} className="mx-auto mb-0.5" />Live</span>
                     )}
                   </span>
                   <span className="min-w-0 flex-1">
@@ -188,7 +188,7 @@ export function Admissions({ items }: { items: ScheduleItem[] }) {
                   </span>
                   <span className="shrink-0 text-right">
                     {i.price && <span className="block font-bold">{i.price}</span>}
-                    <span className={`text-[11px] font-semibold ${i.upcoming ? 'text-brand-dark' : 'text-emerald-700'}`}>{!i.upcoming ? 'In progress' : soon ? 'Admissions open' : <DaysLeft to={i.start} />}</span>
+                    <span className={`text-[12px] font-semibold ${i.upcoming ? 'text-brand-dark' : 'text-emerald-700'}`}>{!i.upcoming ? 'In progress' : soon ? 'Admissions open' : <DaysLeft to={i.start} />}</span>
                   </span>
                 </button>
               </li>
@@ -238,7 +238,7 @@ export function Countdown({ to }: { to: string }) {
       {parts.map(([k, v]) => (
         <span key={k} className="rounded-xl bg-white/10 py-2 text-center">
           <span className="block text-2xl font-extrabold tabular-nums">{now === null ? '--' : String(v).padStart(2, '0')}</span>
-          <span className="text-[10px] font-bold uppercase tracking-wider text-white/60">{k}</span>
+          <span className="text-[12px] font-bold uppercase tracking-wider text-white/60">{k}</span>
         </span>
       ))}
     </div>
@@ -263,7 +263,7 @@ export function VideoCard({ id, title }: { id: string; title: string }) {
           <button type="button" onClick={() => setPlay(true)} className="absolute inset-0" aria-label={`Play: ${title}`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={`https://i.ytimg.com/vi/${id}/hqdefault.jpg`} alt="" loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
-            <span className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
+            <span className="scrim absolute inset-0" />
             <span className="absolute left-1/2 top-1/2 grid h-14 w-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-brand text-white shadow-lg shadow-black/30 transition group-hover:scale-110">
               <svg viewBox="0 0 24 24" className="ml-1 h-6 w-6 fill-current" aria-hidden><path d="M8 5v14l11-7z" /></svg>
             </span>
@@ -306,7 +306,7 @@ export function ReviewVideo({ id, name }: { id: number; name: string }) {
       {on &&
         createPortal(
           <GlassDialog label={`${name}'s video review`} title={name} onClose={close}>
-            <video src={`/api/review-video/${id}`} controls autoPlay playsInline className="max-h-[62vh] w-full rounded-2xl bg-black object-contain" />
+            <video src={`/api/review-video/${id}`} controls autoPlay playsInline className="max-h-[62svh] w-full rounded-2xl bg-black object-contain" />
           </GlassDialog>,
           document.body
         )}

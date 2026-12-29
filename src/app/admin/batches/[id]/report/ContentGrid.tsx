@@ -138,7 +138,7 @@ export function ContentGrid({ batch, students, items, cells, staff }: { batch: {
       </div>
 
       <div className="card overflow-hidden">
-        <div className="max-h-[70vh] overflow-auto overscroll-contain" tabIndex={0} role="region" aria-label="Activity of every student">
+        <div className="max-h-[70svh] overflow-auto overscroll-contain" tabIndex={0} role="region" aria-label="Activity of every student">
           <table className="content-grid border-separate border-spacing-0 text-sm">
             <thead>
               <tr>
@@ -177,7 +177,7 @@ export function ContentGrid({ batch, students, items, cells, staff }: { batch: {
                         ) : v === 0 ? (
                           <X size={16} className="mx-auto text-red-600" aria-label="Not opened" />
                         ) : (
-                          <span className="inline-flex flex-col items-center text-[11px] font-semibold leading-tight text-emerald-700">
+                          <span className="inline-flex flex-col items-center text-[12px] font-semibold leading-tight text-emerald-700">
                             <Check size={17} strokeWidth={2.6} aria-label="Opened" />
                             {v}
                           </span>

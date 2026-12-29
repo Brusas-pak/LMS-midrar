@@ -24,7 +24,7 @@ async function Card() {
 export default function CardPage() {
   return (
     <StudentShell>
-      <Suspense fallback={<Skeleton />}>
+      <Suspense fallback={<Skeleton shape="idcard" />}>
         <Card />
       </Suspense>
     </StudentShell>

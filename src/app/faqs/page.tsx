@@ -29,7 +29,7 @@ async function Questions() {
 
 export default function FaqsPage() {
   return (
-    <div className="min-h-screen overflow-x-clip">
+    <div className="min-h-svh overflow-x-clip">
       <PublicHeader />
       <main>
         <section className="bg-night text-white">

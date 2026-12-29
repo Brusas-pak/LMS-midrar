@@ -63,7 +63,7 @@ export default function TemplatePage(props: PageProps<'/admin/certificates/[id]'
       <Link href="/admin/certificates" className="site-only mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> Certificates
       </Link>
-      <Suspense fallback={<Skeleton />}>
+      <Suspense fallback={<Skeleton shape="editor" />}>
         <Content params={props.params} />
       </Suspense>
     </div>

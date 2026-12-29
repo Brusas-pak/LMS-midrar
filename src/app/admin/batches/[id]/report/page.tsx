@@ -72,7 +72,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]/
 export default function ReportPage(props: PageProps<'/admin/batches/[id]/report'>) {
   return (
     <div className="mx-auto max-w-[1680px]">
-      <Suspense fallback={<Skeleton label="Loading the report…" />}>
+      <Suspense fallback={<Skeleton shape="report" label="Loading the report…" />}>
         <Content {...props} />
       </Suspense>
     </div>

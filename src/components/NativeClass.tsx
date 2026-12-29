@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { LogOut, Minimize2, Smartphone, Video } from 'lucide-react';
 import { zoomInApp, type ZoomEvent } from '@/lib/appNative';
-import { classClosed, classOnWeb, classPhase, phaseNow, takeClassHere, useClassDock, type OpenClass } from '@/lib/classDock';
+import { classClosed, classHands, classOnWeb, classPhase, phaseNow, takeClassHere, useClassDock, type OpenClass } from '@/lib/classDock';
 
 type Join = {
   ok: boolean; error?: string; status?: string; busy?: boolean; moved?: boolean; host?: boolean; track?: boolean;
@@ -154,14 +154,22 @@ export function NativeClass({ open }: { open: OpenClass }) {
     // Zoom answers "left" by itself; when it never opened, close here.
     if (phase !== 'in') classClosed();
   };
+  useEffect(() =>
+    classHands({
+      leave: () => {
+        zoomInApp()?.leave();
+        if (phaseNow() !== 'in') classClosed();
+      },
+      back: () => zoomInApp()?.back(),
+    }), []);
   const stuck = phase === 'busy' || phase === 'kicked';
 
   if (!full)
     return (
       <div className="class-native" role="region" aria-label={`Live class: ${title}`}>
         <span className="live-dot shrink-0" />
-        <button type="button" className="min-w-0 flex-1 truncate text-left" dir="auto" onClick={() => (phase === 'in' ? back() : router.push(open.href))}>{title}<small>Tap to go back to the class</small></button>
-        <button type="button" className="leave" aria-label="Leave the class" onClick={leave}><LogOut size={17} /></button>
+        <button type="button" className="min-w-0 flex-1 truncate text-left" dir="auto" onClick={() => (phase === 'in' ? back() : router.push(open.href))}>{phase === 'in' ? 'You are in the class' : 'Opening the class…'}<small dir="auto">{title}</small></button>
+        <button type="button" className="leave" onClick={leave}><LogOut size={16} /> Leave</button>
       </div>
     );
   return (

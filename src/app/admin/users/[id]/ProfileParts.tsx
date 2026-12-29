@@ -188,11 +188,11 @@ export function EnrollPanel({ userId, batches }: { userId: number; batches: Avai
                   <span className="block truncate text-xs text-muted">{b.course}</span>
                 </span>
                 {b.enrolled && (
-                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${b.over ? 'bg-amber-50 text-amber-700' : 'bg-green-50 text-green-700'}`}>
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold ${b.over ? 'bg-amber-50 text-amber-700' : 'bg-green-50 text-green-700'}`}>
                     {b.over ? 'Access ended · tick to give it again' : 'Already enrolled'}
                   </span>
                 )}
-                <span className="shrink-0 rounded-full bg-paper px-2 py-0.5 text-[11px] font-semibold capitalize text-muted">
+                <span className="shrink-0 rounded-full bg-paper px-2 py-0.5 text-[12px] font-semibold capitalize text-muted">
                   {b.ended ? 'Ended' : b.status.replace('_', ' ')}
                 </span>
               </label>

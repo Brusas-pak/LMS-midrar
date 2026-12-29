@@ -3,8 +3,8 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Expand, LogOut, Maximize2, Minimize2, Smartphone } from 'lucide-react';
-import { classClosed, classPhase, takeClassHere, useClassDock } from '@/lib/classDock';
-import { classInApp, sendAppCrash, zoomInApp } from '@/lib/appNative';
+import { classClosed, classHands, classPhase, takeClassHere, useClassDock } from '@/lib/classDock';
+import { ZOOM_SCREENS, classInApp, sendAppCrash, zoomInApp } from '@/lib/appNative';
 import { NativeClass } from './NativeClass';
 
 /** Width of the small window; the class inside keeps its full size and is only drawn smaller, so Zoom never re-lays itself out. */
@@ -17,9 +17,11 @@ const miniWidth = () => (window.innerWidth < 640 ? 132 : 320);
  */
 function Dock() {
   const { open, web } = useClassDock();
-  useEffect(sendAppCrash, []);
+  // On every page until it is done: the app may have opened on the sign-in page, where nothing can be sent.
+  const path = usePathname();
+  useEffect(sendAppCrash, [path]);
   // A class opens only on a press or a countdown in the browser, so the server never draws either window.
-  return open && !web && zoomInApp() ? <NativeClass key={open.id} open={open} /> : <WebDock />;
+  return open && !web && (ZOOM_SCREENS || open.zoomScreens) && zoomInApp() ? <NativeClass key={open.id} open={open} /> : <WebDock />;
 }
 
 function WebDock() {
@@ -39,6 +41,9 @@ function WebDock() {
     frame.current?.contentWindow?.postMessage({ source: 'lms-dock', op: 'leave' }, location.origin);
     setTimeout(classClosed, 1800);
   };
+
+  const isOpen = !!open;
+  useEffect(() => (isOpen ? classHands({ leave }) : undefined), [isOpen]);
 
   useEffect(() => {
     if (!open) return;

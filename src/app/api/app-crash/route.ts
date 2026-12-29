@@ -9,13 +9,13 @@ export async function POST(request: Request) {
   const v = await hit('appCrash', user.id);
   if (!v.ok) return tooMany(v.retryAfter);
   const raw = await request.text().catch(() => '');
-  if (raw.length > 9000) return Response.json({ ok: false }, { status: 413 });
+  if (raw.length > 24_000) return Response.json({ ok: false }, { status: 413 });
   let text = '';
   try {
     text = String(JSON.parse(raw)?.text ?? '');
   } catch {}
   // Plain text only; long numbers (a meeting, a phone) and tokens never belong in a log.
-  text = text.replace(/[^\x20-\x7e\n\t]/g, '').replace(/\d{8,}/g, '#').replace(/[A-Za-z0-9_-]{40,}/g, '#').slice(0, 6000).trim();
+  text = text.replace(/[^\x20-\x7e\n\t]/g, '').replace(/\d{8,}/g, '#').replace(/[A-Za-z0-9_-]{40,}/g, '#').slice(0, 11_500).trim();
   if (!text) return Response.json({ ok: false }, { status: 400 });
   await audit(user.id, 'crash', 'app', null, { text });
   return Response.json({ ok: true });

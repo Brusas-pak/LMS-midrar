@@ -57,10 +57,10 @@ async function Post({ params }: PageProps<'/blog/[slug]'>) {
 /** One blog post. Only posts switched on in Website settings open. */
 export default function BlogPostPage(props: PageProps<'/blog/[slug]'>) {
   return (
-    <div className="min-h-screen overflow-x-clip">
+    <div className="min-h-svh overflow-x-clip">
       <PublicHeader />
       <main>
-        <Suspense fallback={<div className="mx-auto h-[70vh] max-w-3xl animate-pulse px-4 py-10" />}>
+        <Suspense fallback={<div className="mx-auto h-[70svh] max-w-3xl animate-pulse px-4 py-10" />}>
           <Post {...props} />
         </Suspense>
       </main>

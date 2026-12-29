@@ -1,6 +1,6 @@
 import { query } from '@/lib/db';
 
-type Today = { id: string; title: string; start_at: Date | string; duration_min: number; subject: string; batch_id: string; batch: string; course: string; movable: boolean; opens_at: Date | string; zoom_meeting_id: string; zoom_account_id: string | null };
+type Today = { id: string; title: string; start_at: Date | string; duration_min: number; subject: string; subject_id: string; batch_id: string; batch: string; course: string; movable: boolean; opens_at: Date | string; zoom_meeting_id: string; zoom_account_id: string | null };
 
 export const pkTime = (d: Date | string) =>
   new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(d));
@@ -8,7 +8,7 @@ export const pkTime = (d: Date | string) =>
 /** Today's classes across every batch (Pakistan date), so the office sees the whole day at once. */
 export async function todaysClasses() {
   return query<Today>(
-    `SELECT a.id, a.title, l.start_at, l.duration_min, s.title AS subject, b.id AS batch_id, b.title AS batch, c.title AS course,
+    `SELECT a.id, a.title, l.start_at, l.duration_min, s.title AS subject, s.id AS subject_id, b.id AS batch_id, b.title AS batch, c.title AS course,
             l.zoom_meeting_id, l.zoom_account_id,
             (l.start_at - make_interval(mins => COALESCE(l.lead_min, 15))) AS opens_at,
             (l.start_at - make_interval(mins => COALESCE(l.lead_min, 15)) > now()) AS movable

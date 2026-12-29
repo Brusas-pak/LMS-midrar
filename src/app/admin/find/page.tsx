@@ -101,7 +101,7 @@ export default function FindPage({ searchParams }: { searchParams: Promise<{ q?:
         <h1 className="site-only text-xl font-bold tracking-tight">Find by ID</h1>
         <p className="text-sm text-muted">Every item has an ID: C- content, SE- section, S- subject, B- batch, CR- course. Click an ID chip to copy it.</p>
       </div>
-      <Suspense fallback={<Skeleton label="Looking…" />}>
+      <Suspense fallback={<Skeleton shape="rows" label="Looking…" />}>
         <Body searchParams={searchParams} />
       </Suspense>
     </div>

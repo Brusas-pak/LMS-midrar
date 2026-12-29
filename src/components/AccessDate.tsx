@@ -50,7 +50,7 @@ export function AccessDate({ id, name, until, batchEnd, expired }: { id: number;
         aria-label={`Change access for ${name}: ${until ? nice(until) : 'no limit'}`}
       >
         {until ? nice(until) : 'No limit'}
-        <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${expired ? 'bg-brand text-night' : 'bg-paper text-muted group-hover:text-brand-dark'}`}>
+        <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-semibold ${expired ? 'bg-brand text-night' : 'bg-paper text-muted group-hover:text-brand-dark'}`}>
           <Pencil size={11} /> {expired ? 'Give more time' : 'Change'}
         </span>
       </button>

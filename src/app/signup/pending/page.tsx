@@ -7,7 +7,7 @@ export const metadata = { title: 'Account waiting for approval' };
 
 export default function SignupPending() {
   return (
-    <div className="min-h-screen overflow-x-clip">
+    <div className="min-h-svh overflow-x-clip">
       <PublicHeader />
       <main className="mx-auto max-w-xl px-4 py-16 sm:px-6">
         <div className="card p-8 text-center">

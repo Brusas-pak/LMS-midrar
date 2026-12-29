@@ -199,7 +199,7 @@ export function ExamRunner({
                     onChange={(e) => type(q, e.target.value)}
                     onBlur={() => { if (timers.current[q.id]) flushText(); }}
                   />
-                  <p className="mt-1 text-[11px] text-muted">{text.length} / {q.kind === 'long' ? 8000 : 1000} · a teacher marks this answer after you submit</p>
+                  <p className="mt-1 text-[12px] text-muted">{text.length} / {q.kind === 'long' ? 8000 : 1000} · a teacher marks this answer after you submit</p>
                 </>
               )}
               <ul className={isText ? 'hidden' : 'mt-3 space-y-2'}>
@@ -237,7 +237,7 @@ export function ExamRunner({
                   );
                 })}
               </ul>
-              <p className="mt-2 h-4 text-right text-[11px] text-muted">
+              <p className="mt-2 h-4 text-right text-[12px] text-muted">
                 {status[q.id] === 'saving' ? 'Saving…' : status[q.id] === 'saved' ? 'Saved' : status[q.id] === 'error' ? 'Not saved' : ''}
               </p>
             </li>

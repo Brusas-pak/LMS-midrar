@@ -26,7 +26,7 @@ export default function AttendancePage() {
       <p className="mb-5 text-sm text-muted">
         Choose the batch, then point the camera at the QR on the student&rsquo;s card (Profile page in their account). Each student is marked once a day.
       </p>
-      <Suspense fallback={<Skeleton />}>
+      <Suspense fallback={<Skeleton shape="scanner" />}>
         <Body />
       </Suspense>
     </div>

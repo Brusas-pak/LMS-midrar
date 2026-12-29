@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { Plus } from 'lucide-react';
@@ -27,7 +28,7 @@ export default function SupportPage(props: PageProps<'/dashboard/support'>) {
         </div>
         <Link href="/dashboard/support/new" className="btn-primary"><Plus size={16} /> New ticket</Link>
       </div>
-      <Suspense fallback={<p className="mt-6 text-sm text-muted">Loading…</p>}>
+      <Suspense fallback={<div className="mt-6"><Skeleton shape="table" /></div>}>
         <List searchParams={props.searchParams} />
       </Suspense>
       <div className="mt-6"><HelpContact message="Assalam u alaikum, I need help with the LMS." /></div>

@@ -150,10 +150,10 @@ export function ResultsBoard({
                   {r.subjects.map((s) => (
                     <th key={s.id} className="p-2.5 text-center normal-case tracking-normal" dir="auto">
                       {s.title}
-                      <span className="block text-[10px] font-normal text-muted">{s.total} · pass {s.passing}</span>
+                      <span className="block text-[12px] font-normal text-muted">{s.total} · pass {s.passing}</span>
                     </th>
                   ))}
-                  <th className="p-2.5 text-center">Total<span className="block text-[10px] font-normal normal-case">of {r.total}</span></th>
+                  <th className="p-2.5 text-center">Total<span className="block text-[12px] font-normal normal-case">of {r.total}</span></th>
                   <th className="p-2.5 text-center">%</th>
                   <th className="p-2.5 text-center">Grade</th>
                   <th className="p-2.5 text-center">Status</th>

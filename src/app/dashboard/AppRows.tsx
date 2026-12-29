@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { ClassHere } from '@/components/ClassHere';
+import { LiveWatch } from '@/components/LiveWatch';
 import { Award, CalendarClock, CalendarPlus, CalendarX2, ChevronRight, ClipboardCheck, Clock3, FileSignature, Layers, LifeBuoy, Megaphone, ReceiptText, Sparkles, Video, VideoOff } from 'lucide-react';
 import type { Cat, Ev, Note } from '@/lib/reminders';
 import { KIND_LABEL, type NoticeKind } from '@/lib/noticeText';
@@ -32,6 +34,8 @@ export function ClassRow({ c }: { c: Ev }) {
   const now = c.status === 'live' || c.status === 'waiting';
   const ended = c.status === 'ended';
   return (
+    <ClassHere id={c.id} title={c.title} className="ap-row">
+    <LiveWatch id={c.id} status={c.status} />
     <Link href={ended ? `/learn/${c.batch_id}?tab=recordings` : `/learn/${c.batch_id}/live/${c.id}`} className="ap-row">
       <span className={`ap-ic ${c.status === 'live' ? 'bg-red-50 text-red-700' : ended ? 'bg-paper text-muted' : 'ap-soft'}`}><Video size={20} /></span>
       <span className="ap-text">
@@ -40,6 +44,7 @@ export function ClassRow({ c }: { c: Ev }) {
       </span>
       {now ? <span className="ap-pill bg-red-600 text-white dark:text-night">Join</span> : <ChevronRight size={18} />}
     </Link>
+    </ClassHere>
   );
 }
 

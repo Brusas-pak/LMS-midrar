@@ -118,7 +118,7 @@ export function HomeCourses({ batches }: { batches: PublicBatch[] }) {
                   <div className="mt-3 flex items-center gap-2">
                     <span className="flex -space-x-2">
                       {b.trainers.slice(0, 3).map((t) => (
-                        <span key={t} className="grid h-7 w-7 place-items-center rounded-full bg-brand-soft text-[10px] font-bold text-brand-dark ring-2 ring-surface">
+                        <span key={t} className="grid h-7 w-7 place-items-center rounded-full bg-brand-soft text-[12px] font-bold text-brand-dark ring-2 ring-surface">
                           {initialsOf(t)}
                         </span>
                       ))}

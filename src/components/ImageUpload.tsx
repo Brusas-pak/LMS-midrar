@@ -75,7 +75,7 @@ export function ImageUpload({
             <span>
               <ImagePlus className="mx-auto mb-1" size={22} />
               {over ? 'Drop the picture here' : 'Drag a picture here, or click to choose'}
-              <span className="mt-0.5 block text-[11px]">JPG, PNG or WebP · up to 5 MB</span>
+              <span className="mt-0.5 block text-[12px]">JPG, PNG or WebP · up to 5 MB</span>
             </span>
           </div>
         )}

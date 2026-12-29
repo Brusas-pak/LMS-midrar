@@ -15,10 +15,16 @@ const amiri = Amiri({ variable: '--font-urdu', subsets: ['arabic', 'latin'], wei
 // Handwritten style for names on certificates only, so it is not preloaded on every page.
 const script = Great_Vibes({ variable: '--font-script', subsets: ['latin'], weight: '400', preload: false });
 
+const site = process.env.SITE_URL?.trim() || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:3000');
+
 export const metadata: Metadata = {
+  metadataBase: new URL(site),
   title: { default: 'Al Midrar LMS', template: '%s · Al Midrar LMS' },
   description: 'Al Midrar Institute learning portal',
   applicationName: 'Al Midrar LMS',
+  // The picture and text a link to this site shows in WhatsApp and Facebook.
+  openGraph: { siteName: 'Al Midrar LMS', type: 'website', locale: 'en', images: [{ url: '/app/share.jpg', width: 1200, height: 630, alt: 'Al Midrar LMS' }] },
+  twitter: { card: 'summary_large_image' },
   // Demo stays out of search results until SITE_INDEXABLE=1 on the company domain (see next.config.ts).
   ...(process.env.SITE_INDEXABLE === '1' ? {} : { robots: { index: false, follow: false } }),
   // Installed on an iPhone: opens full screen with its own name under the icon.

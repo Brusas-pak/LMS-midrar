@@ -55,7 +55,7 @@ async function Card({ params }: { params: Promise<{ id: string }> }) {
 export default function ResultPage(props: PageProps<'/learn/[id]/result'>) {
   return (
     <StudentShell>
-      <Suspense fallback={<Skeleton />}>
+      <Suspense fallback={<Skeleton shape="result" />}>
         <Card params={props.params} />
       </Suspense>
     </StudentShell>

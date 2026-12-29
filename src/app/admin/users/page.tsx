@@ -210,7 +210,7 @@ function AppUsers({ users, q, role, waiting }: { users: U[]; q: string; role: st
 
 export default function UsersPage(props: PageProps<'/admin/users'>) {
   return (
-    <Suspense fallback={<Skeleton label="Loading users…" />}>
+    <Suspense fallback={<Skeleton shape="people" label="Loading users…" />}>
       <Content {...props} />
     </Suspense>
   );

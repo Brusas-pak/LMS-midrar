@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react';
 
 /** The live class this browser tab has open. It lives above the pages, so moving around the portal never closes it. */
-export type OpenClass = { id: number; title: string; /** the class page */ href: string; /** where "minimise" goes */ back: string; staff: boolean };
+export type OpenClass = { id: number; title: string; /** the class page */ href: string; /** where "minimise" goes */ back: string; staff: boolean; /** an admin tries Zoom's own screens in our app */ zoomScreens?: boolean };
 type State = {
   open: OpenClass | null;
   phase: 'opening' | 'in' | 'busy' | 'kicked';
@@ -14,9 +14,11 @@ type State = {
   web: boolean;
   /** a class this person left, so its page does not put them straight back in */
   left: number;
+  /** Leave was pressed: Zoom needs a moment to go properly */
+  leaving: boolean;
 };
 
-let state: State = { open: null, phase: 'opening', takeover: false, turn: 0, left: 0, web: false };
+let state: State = { open: null, phase: 'opening', takeover: false, turn: 0, left: 0, web: false, leaving: false };
 const none = state;
 const subs = new Set<() => void>();
 const set = (s: Partial<State>) => {
@@ -54,7 +56,26 @@ export async function leaveInBrowser(id: number) {
     // An old browser without locks: the class page leaves when it is closed.
   }
 }
+/** What the open class window can do for buttons elsewhere on the page ("You are in the class"). */
+let hands: { leave: () => void; back?: () => void } | null = null;
+export const classHands = (h: { leave: () => void; back?: () => void }) => {
+  hands = h;
+  return () => {
+    if (hands === h) hands = null;
+  };
+};
+export const leaveClass = () => {
+  set({ leaving: true });
+  if (hands) hands.leave();
+  else classClosed();
+};
+/** Back into Zoom's own screens; false when the class is a window of this page (then its page is opened). */
+export const backToClass = () => {
+  if (!hands?.back || state.phase !== 'in') return false;
+  hands.back();
+  return true;
+};
 export const phaseNow = () => state.phase;
 /** True while this tab has a class open. */
 export const classOpen = () => state.open !== null;
-export const classClosed = () => state.open && set({ left: state.open.id, open: null, phase: 'opening', takeover: false });
+export const classClosed = () => state.open && set({ left: state.open.id, open: null, phase: 'opening', takeover: false, leaving: false });

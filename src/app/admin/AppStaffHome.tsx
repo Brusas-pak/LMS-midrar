@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { ClassHere } from '@/components/ClassHere';
+import { LiveWatch } from '@/components/LiveWatch';
 import { Award, CalendarClock, Check, ChevronRight, ClipboardCheck, GraduationCap, PlayCircle, Search, Video } from 'lucide-react';
 import type { CurrentUser } from '@/lib/auth';
 import { examsToMark, staffClasses, waitingForStaff, type StaffClass } from '@/lib/staffHome';
@@ -44,8 +46,11 @@ function Hero({ c, now, isAdmin }: { c: StaffClass; now: number; isAdmin: boolea
       <p>{c.course} · {c.batch}<br />{dayName(c.startAt, now)}, {clock(c.startAt)} · {live ? `${c.joined} of ${c.enrolled} joined` : people(c.enrolled)}</p>
       <div className="mt-4 grid gap-2.5">
         {/* An admin's day is the whole schedule; the start button comes when there is something to start. */}
+        <LiveWatch id={c.id} status={c.status} />
         {(!isAdmin || live || soon) && (
-          <Link href={roomOf(c)} className="btn-primary min-h-12 w-full justify-center text-[15px]"><Video size={19} /> {live ? 'Join as host' : 'Start class'}</Link>
+          <ClassHere id={c.id}>
+            <Link href={roomOf(c)} className="btn-primary min-h-12 w-full justify-center text-[15px]"><Video size={19} /> {live ? 'Join as host' : 'Start class'}</Link>
+          </ClassHere>
         )}
         {isAdmin && <Link href="/admin/schedule" className="ap-hero-btn w-full justify-center gap-2"><CalendarClock size={18} /> Open schedule</Link>}
       </div>
@@ -57,6 +62,8 @@ function ClassLine({ c, now }: { c: StaffClass; now: number }) {
   const live = c.status === 'live';
   const over = !live && endOf(c) <= now;
   return (
+    <ClassHere id={c.id} title={c.title} className="ap-row">
+    <LiveWatch id={c.id} status={c.status} />
     <Link href={over ? `/admin/batches/${c.batchId}` : roomOf(c)} className="ap-row">
       <span className={`ap-ic ${live ? 'bg-red-50 text-red-700' : over ? 'bg-paper text-muted' : 'ap-soft'}`}><Video size={20} /></span>
       <span className="ap-text">
@@ -65,6 +72,7 @@ function ClassLine({ c, now }: { c: StaffClass; now: number }) {
       </span>
       {live ? <span className="ap-pill bg-red-600 text-white dark:text-night">Live now</span> : <ChevronRight size={18} />}
     </Link>
+    </ClassHere>
   );
 }
 

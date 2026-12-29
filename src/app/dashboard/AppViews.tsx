@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { ClassHere } from '@/components/ClassHere';
+import { LiveWatch } from '@/components/LiveWatch';
 import { Award, BellRing, BookOpen, ChevronRight, ClipboardCheck, FileSignature, HeartHandshake, Layers, LifeBuoy, Lock, MessageCircleHeart, Newspaper, PlayCircle, Video } from 'lucide-react';
 import type { CurrentUser } from '@/lib/auth';
 import type { MyBatch } from '@/lib/access';
@@ -44,11 +46,14 @@ function Hero({ c }: { c: Ev }) {
       </span>
       {!now && <StartsIn at={c.opens_at} label="Join opens in" className="!px-0 !text-[13px] text-[#cfcac3]" />}
       </div>
+      <LiveWatch id={c.id} status={c.status} />
       <h2 dir="auto">{c.title}</h2>
       <p>{c.batch}<br />Today, {clock(c.start_at)}</p>
       <div className="mt-4 flex flex-wrap items-center gap-2.5">
         {now ? (
-          <Link href={`/learn/${c.batch_id}/live/${c.id}`} className="btn-primary min-h-12 w-full justify-center text-[15px]"><Video size={19} /> Join class</Link>
+          <ClassHere id={c.id}>
+            <Link href={`/learn/${c.batch_id}/live/${c.id}`} className="btn-primary min-h-12 w-full justify-center text-[15px]"><Video size={19} /> Join class</Link>
+          </ClassHere>
         ) : (
           <Link href={`/learn/${c.batch_id}/live/${c.id}`} className="ap-hero-btn w-full justify-center">Join opens at {clock(c.opens_at)}</Link>
         )}

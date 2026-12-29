@@ -87,7 +87,7 @@ async function Content({ params }: PageProps<'/admin/exams/[id]'>) {
 export default function ExamPage(props: PageProps<'/admin/exams/[id]'>) {
   return (
     <div className="mx-auto max-w-[1680px]">
-      <Suspense fallback={<Skeleton />}>
+      <Suspense fallback={<Skeleton shape="editor" />}>
         <Content {...props} />
       </Suspense>
     </div>

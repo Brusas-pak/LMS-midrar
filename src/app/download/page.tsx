@@ -4,6 +4,7 @@ import QRCode from 'qrcode';
 import { BellRing, Download, MoreVertical, PlusSquare, Share, Smartphone, WifiOff } from 'lucide-react';
 import { PublicFooter, PublicHeader } from '../PublicFrame';
 import { siteUrl } from '@/lib/siteUrl';
+import { AndroidApp } from './AndroidApp';
 
 export const metadata = {
   title: 'Download the Al Midrar app',
@@ -101,13 +102,14 @@ function PhoneBlock({ phone, svg, base }: { phone: Phone; svg: string; base: str
   const store = storeUrl(phone);
   const link = store ?? `${base}/dashboard?source=app`;
   return (
-    <section id={phone} className="scroll-mt-24 rounded-3xl border border-line bg-surface p-6 shadow-sm sm:p-8">
+    <section id={phone} className="scroll-mt-24 rounded-3xl border border-line bg-surface p-6 shadow-sm has-[[data-here=phone]]:-order-1 sm:p-8">
       <p className="text-center text-xs font-bold uppercase tracking-[0.25em] text-brand">{ios ? 'iPhone · iOS' : 'Android'}</p>
       <div className="mt-6">
         <PhoneMock phone={phone} svg={svg} />
       </div>
+      {!ios && !store && <AndroidApp />}
       <div className="mt-6 text-center">
-        <p className="text-sm text-muted">On this phone already?</p>
+        <p className="text-sm text-muted">{ios || store ? 'On this phone already?' : 'Or without a download'}</p>
         <a href={link} className="mt-1 inline-block break-all font-semibold text-brand-dark underline decoration-brand/40 underline-offset-4 hover:decoration-brand">
           {store ? (ios ? 'Open in the App Store' : 'Open in Google Play') : link.replace(/^https?:\/\//, '').replace('?source=app', '')}
         </a>
@@ -155,7 +157,7 @@ const PERKS = [
 
 export default function DownloadPage() {
   return (
-    <div className="min-h-screen overflow-x-clip">
+    <div className="min-h-svh overflow-x-clip">
       <PublicHeader />
       <main>
         <section className="bg-night text-white">
@@ -181,7 +183,7 @@ export default function DownloadPage() {
             <Phones />
           </Suspense>
           <p className="mt-8 text-center text-sm text-muted">
-            App Store and Google Play versions are coming. Until then this installs the same app straight from our site, free and safe.
+            App Store and Google Play versions are coming. Until then the app comes straight from our site, free and safe.
           </p>
         </div>
       </main>

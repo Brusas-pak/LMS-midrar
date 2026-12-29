@@ -29,7 +29,7 @@ async function Next() {
 /** Menu, header and page frame for the student side. `focus` (an exam): no menu, the paper gets the whole width. */
 export function StudentShell({ children, focus = false }: { children: ReactNode; focus?: boolean }) {
   return (
-    <div className="dash flex min-h-screen">
+    <div className="dash flex min-h-svh">
       {!focus && (
         <>
           <aside id="side-nav" className="side-nav site-only">

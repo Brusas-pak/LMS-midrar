@@ -98,7 +98,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/exams/[id]/ma
 export default function MarkingPage(props: PageProps<'/admin/exams/[id]/marking'>) {
   return (
     <div className="mx-auto max-w-4xl">
-      <Suspense fallback={<Skeleton />}>
+      <Suspense fallback={<Skeleton shape="titledStack" />}>
         <Content {...props} />
       </Suspense>
     </div>

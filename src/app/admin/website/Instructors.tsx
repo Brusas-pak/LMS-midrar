@@ -61,7 +61,7 @@ export function Instructors({ rows, deleted, courses, trainers }: { rows: Instru
               <p className="mt-2 text-xs text-muted">
                 {t.courseIds.length ? [...new Set(t.courseIds.map((id) => courseName.get(id) ?? '').filter(Boolean))].join(' · ') : 'No courses picked'}
               </p>
-              <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-semibold">
+              <div className="mt-2 flex flex-wrap gap-1.5 text-[12px] font-semibold">
                 {t.counsellor && <span className="rounded-full bg-brand-soft px-2 py-0.5 text-brand-dark">Counsellor</span>}
                 {!t.userId && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-700">No trainer login</span>}
                 {!t.visible && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-700">Hidden</span>}
@@ -188,7 +188,7 @@ function Editor({ initial, id, courses, trainers, onDone }: { initial: Instructo
               {groups.length === 0 && <p className="px-2 py-1 text-xs text-muted">No course matches.</p>}
               {groups.map((g) => (
                 <div key={g} className="mb-1">
-                  <p className="px-2 pt-1 text-[11px] font-bold uppercase tracking-wide text-muted">{g}</p>
+                  <p className="px-2 pt-1 text-[12px] font-bold uppercase tracking-wide text-muted">{g}</p>
                   {shown
                     .filter((c) => c.group === g)
                     .map((c) => (
