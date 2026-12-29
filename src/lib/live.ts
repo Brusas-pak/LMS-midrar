@@ -46,7 +46,7 @@ export async function markHost(activityId: number, on: boolean) {
     on
       ? `UPDATE live_classes
             SET host_started_at = CASE WHEN host_left_at IS NULL AND host_seen_at > now() - ${HOST_SEEN} THEN COALESCE(host_started_at, now()) ELSE now() END,
-                host_seen_at = now(), host_left_at = NULL
+                host_seen_at = now(), on_air_at = now(), host_left_at = NULL
           WHERE activity_id = $1 RETURNING zoom_meeting_id, host_started_at = now() AS fresh`
       : 'UPDATE live_classes SET host_left_at = now() WHERE activity_id = $1 AND host_started_at IS NOT NULL RETURNING zoom_meeting_id, true AS fresh',
     [activityId]
@@ -70,7 +70,11 @@ async function zoomStarted(meetingId: string, account: number | null): Promise<b
   );
   started = ours.some((r) => r.on);
   try {
-    if (!started) started = zoomConfigured() && (await getMeeting(meetingId, account)).status === 'started';
+    if (!started) {
+      started = zoomConfigured() && (await getMeeting(meetingId, account)).status === 'started';
+      // Taught from Zoom Workplace: remembered (once a minute), so its end is known too.
+      if (started) await query("UPDATE live_classes SET on_air_at = now() WHERE zoom_meeting_id = $1 AND (on_air_at IS NULL OR on_air_at < now() - interval '1 minute')", [meetingId]);
+    }
   } catch (e) {
     // Next stopped this render (prerender finished) and cancelled the Zoom call: not a real error.
     // Hand it back to React and do not cache "not started" from a cancelled call.
@@ -117,7 +121,8 @@ export type ClassStatus = 'live' | 'waiting' | 'upcoming' | 'ended';
 /**
  * live     = the teacher has started it in Zoom (shows LIVE NOW)
  * waiting  = inside the join window but not started yet (join opens, "waiting for teacher")
- * upcoming / ended = outside the window and not running.
+ * ended    = it was on after its start time and is off now, or its window has passed. If the teacher starts again it is live again.
+ * upcoming = before the window.
  */
 const leadCache = new Map<string, { lead: number; at: number }>();
 
@@ -137,9 +142,13 @@ export async function classStatus(startAt: Date | string, durationMin: number, m
   const started = mayBeOnAir(startAt, durationMin, Date.now(), lead) ? await (forPage ? zoomStartedForPage : zoomStarted)(meetingId, account) : false;
   if (started) return 'live';
   const w = liveState(startAt, durationMin, Date.now(), lead);
-  return w === 'open' ? 'waiting' : w;
+  if (w !== 'open') return w;
+  const was = await queryOne<{ over: boolean }>('SELECT COALESCE(on_air_at >= start_at, false) AS over FROM live_classes WHERE zoom_meeting_id = $1 LIMIT 1', [meetingId]);
+  return was?.over ? 'ended' : 'waiting';
 }
 
+/** Inside its window a class may still start, or start again after an end. */
+export const mayStart = (c: LiveClass) => liveState(c.start_at, c.duration_min, Date.now(), c.lead_min) === 'open';
 export const canJoin = (s: ClassStatus) => s === 'live' || s === 'waiting';
 
 export async function getLiveClass(activityId: number): Promise<LiveClass | null> {

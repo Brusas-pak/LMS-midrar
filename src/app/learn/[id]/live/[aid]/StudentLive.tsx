@@ -15,7 +15,9 @@ import { Stage, type StageInfo } from './Stage';
 export function StudentLive({ activityId, batchId, info, tester = false }: { activityId: number; batchId: string; info: StageInfo; tester?: boolean }) {
   const router = useRouter();
   const { open, left } = useClassDock();
-  const [waiting, setWaiting] = useState(info.state !== 'live');
+  // What the class is now; the page's own answer is only the first one.
+  const [state, setState] = useState(info.state);
+  const waiting = state !== 'live';
   const mine = open?.id === activityId;
   const other = open && !mine ? open : null;
   const wasIn = left === activityId;
@@ -31,8 +33,8 @@ export function StudentLive({ activityId, batchId, info, tester = false }: { act
         const r = await fetch(`/api/live/${activityId}/status`, { cache: 'no-store' });
         const d = await r.json();
         if (stop) return;
-        if (d.status === 'live' || d.status === 'waiting') setWaiting(d.status === 'waiting');
-        else if (d.status === 'ended') router.refresh();
+        if (d.final) router.refresh();
+        else if (d.status) setState(d.status);
       } catch {}
     };
     const onShow = () => {
@@ -51,9 +53,9 @@ export function StudentLive({ activityId, batchId, info, tester = false }: { act
   }, [waiting, mine, wasIn, activityId, router]);
 
   return (
-    <Stage info={{ ...info, state: waiting ? info.state : 'live' }}>
+    <Stage info={{ ...info, state }}>
       <div role="status" className="flex flex-col items-center gap-3">
-        {waiting && wasIn ? (
+        {state === 'ended' ? (
           <>
             <p className="font-semibold">The class is over</p>
             <p className="max-w-sm text-sm text-white/70">The teacher has ended it. If it starts again, the Join button comes back here.</p>

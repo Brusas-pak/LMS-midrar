@@ -452,6 +452,8 @@ Then run `npm install`.
    - Zoom screens: no crash since 1.4.3, but nobody has opened them either (the phone is signed in as a student). The office's test student (`ZOOM_TESTERS` in LiveView.tsx) now has the "Test Zoom's own screens" button too.
    - `/download` must always offer the newest app that is safe for students. That is 1.3.0 while Zoom's screens are off: it opens the same live site. The 200 MB app also does not fit on the demo hosting.
 
+106. **An ended class says so everywhere (2026-12-29).** The class page of a student kept the "Live now" it was opened with after the teacher ended the class (the Join button went, the badge stayed), and other screens said "Starting soon" until 30 minutes after the planned end. Now `live_classes.on_air_at` holds the last moment a class was known to be on; a class that was on after its start time and is off is `ended` (`classStatus`). The pages go on asking until its time has passed (`final` in the status answer), so if the teacher starts again it is live again. Time in class is still counted while the window is open (`mayStart`).
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

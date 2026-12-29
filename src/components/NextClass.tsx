@@ -20,6 +20,8 @@ export const nextClassOf = cache(async (userId: number, role: CurrentUser['role'
        JOIN subjects s ON s.id = x.subject_id AND NOT s.archived
        JOIN batches b ON b.id = s.batch_id AND NOT b.archived
       WHERE l.start_at + l.duration_min * interval '1 minute' > now() AND l.start_at < now() + interval '7 days'
+        -- Not one the teacher has already ended before its planned time.
+        AND NOT COALESCE(l.on_air_at >= l.start_at AND (l.host_left_at >= l.host_seen_at OR l.on_air_at < now() - interval '2 minutes'), false)
         AND ($1::bigint[] IS NULL OR b.id = ANY($1::bigint[]))
         AND ($2::bigint IS NULL OR ${teachesSubject('$2')})
       ORDER BY l.start_at, a.id LIMIT 1`,

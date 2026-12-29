@@ -60,7 +60,7 @@ function Hero({ c, now, isAdmin }: { c: StaffClass; now: number; isAdmin: boolea
 
 function ClassLine({ c, now }: { c: StaffClass; now: number }) {
   const live = c.status === 'live';
-  const over = !live && endOf(c) <= now;
+  const over = !live && (c.status === 'ended' || endOf(c) <= now);
   return (
     <ClassHere id={c.id} title={c.title} className="ap-row">
     <LiveWatch id={c.id} status={c.status} />
@@ -81,7 +81,7 @@ export async function AppClasses({ user }: { user: CurrentUser }) {
   const isAdmin = user.role === 'admin';
   const all = await staffClasses(isAdmin ? null : user.id);
   const now = nowMs();
-  const open = all.filter((c) => c.status === 'live' || endOf(c) > now);
+  const open = all.filter((c) => c.status === 'live' || (c.status !== 'ended' && endOf(c) > now));
   const hero = open.find((c) => c.status === 'live') ?? open[0];
   const rest = all.filter((c) => c !== hero);
   const today = rest.filter((c) => dayKey(c.startAt) === dayKey(now));

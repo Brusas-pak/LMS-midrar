@@ -17,10 +17,13 @@ async function ask(id: number) {
   if (document.visibilityState !== 'visible') return;
   try {
     const r = await fetch(`/api/live/${id}/status`, { cache: 'no-store' });
-    const d = (await r.json()) as { ok: boolean; status?: string };
+    const d = (await r.json()) as { ok: boolean; status?: string; final?: boolean };
     if (!d.ok || !d.status) return;
     const w = [...(watched.get(id) ?? [])].find((x) => x.shown !== d.status);
-    if (!w) return;
+    if (!w) {
+      if (d.final) watched.delete(id); // over for good: no more questions
+      return;
+    }
     // Once per change, even if the page's own answer comes a moment later.
     for (const x of watched.get(id) ?? []) {
       x.shown = d.status;
@@ -38,7 +41,8 @@ export function LiveWatch({ id, status }: { id: number | string; status: string 
   const { left } = useClassDock();
   const n = Number(id);
   useEffect(() => {
-    if (status !== 'live' && status !== 'waiting') return;
+    // An ended class is asked about too, until its time has passed: the teacher may start it again.
+    if (status === 'upcoming') return;
     const w: Watch = { page: status, shown: status, refresh: () => router.refresh() };
     watched.set(n, (watched.get(n) ?? new Set()).add(w));
     if (!timer) {

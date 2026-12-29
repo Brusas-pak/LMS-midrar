@@ -628,6 +628,8 @@ ALTER TABLE live_classes ADD COLUMN IF NOT EXISTS host_started_at timestamptz;
 ALTER TABLE live_classes ADD COLUMN IF NOT EXISTS host_left_at timestamptz;
 -- Last sign of life from a host who is inside the meeting in the portal (every 25 seconds).
 ALTER TABLE live_classes ADD COLUMN IF NOT EXISTS host_seen_at timestamptz;
+-- The last moment the class was known to be on (host's page or Zoom): off again after its start time = the class is over.
+ALTER TABLE live_classes ADD COLUMN IF NOT EXISTS on_air_at timestamptz;
 
 -- One device per student per live class. via 'page' stays held while the page pings (75 s);
 -- via 'app' (Zoom app, cannot be watched) is held for 4 hours. Switching device is limited.

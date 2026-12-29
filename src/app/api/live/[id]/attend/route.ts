@@ -4,7 +4,7 @@ import { deviceLine } from '@/lib/deviceInfo';
 import { hit, tooMany } from '@/lib/rateLimit';
 import { openableActivity } from '@/lib/access';
 import { queryOne } from '@/lib/db';
-import { canJoin, classStatus, getLiveClass, markHost } from '@/lib/live';
+import { canJoin, classStatus, getLiveClass, markHost, mayStart } from '@/lib/live';
 import { cleanDevice, keepDevice, releaseDevice } from '@/lib/liveDevice';
 import { isStaffKey } from '@/lib/zoom';
 
@@ -41,7 +41,7 @@ export async function POST(request: Request, ctx: RouteContext<'/api/live/[id]/a
   const live = item?.kind === 'live' ? await getLiveClass(id) : null;
   if (!live) return Response.json({ ok: false }, { status: 404 });
   // Time only counts while the class can be joined (its window, or while Zoom says it is still running).
-  if (body.op !== 'leave' && !canJoin(await classStatus(live.start_at, live.duration_min, live.zoom_meeting_id, live.zoom_account))) {
+  if (body.op !== 'leave' && !mayStart(live) && !canJoin(await classStatus(live.start_at, live.duration_min, live.zoom_meeting_id, live.zoom_account))) {
     return Response.json({ ok: false, error: 'Class is not open.' }, { status: 403 });
   }
 

@@ -4,7 +4,7 @@ import { ChevronLeft, PlayCircle } from 'lucide-react';
 import type { CurrentUser } from '@/lib/auth';
 import { openableActivity } from '@/lib/access';
 import { queryOne } from '@/lib/db';
-import { canJoin, classStatus, formatClassTime, getLiveClass, opensAt } from '@/lib/live';
+import { canJoin, classStatus, formatClassTime, getLiveClass, mayStart, opensAt } from '@/lib/live';
 import { LiveFrame } from './LiveFrame';
 import { Stage, type StageInfo } from './Stage';
 import { StudentLive } from './StudentLive';
@@ -46,7 +46,7 @@ export async function LiveView({ user, batchId, activityId, backHref, backLabel 
       <Link href={backHref} className="site-only mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> {backLabel}
       </Link>
-      {student && canJoin(state) ? (
+      {student && (canJoin(state) || (state === 'ended' && mayStart(live))) ? (
         <StudentLive key={state} activityId={Number(item.id)} batchId={batchId} info={info} tester={ZOOM_TESTERS.includes(user.id)} />
       ) : !student ? (
         <LiveFrame activityId={Number(item.id)} backHref={backHref} info={info} />

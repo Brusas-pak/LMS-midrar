@@ -52,6 +52,7 @@ async function State({ c }: { c: Today }) {
   const s = await classStatus(c.start_at, c.duration_min, c.zoom_meeting_id, c.zoom_account_id === null ? null : Number(c.zoom_account_id), true);
   if (s === 'live') return <><LiveWatch id={c.id} status={s} /><span className="shrink-0 rounded-full bg-red-600 px-2.5 py-1 text-[12px] font-semibold text-white dark:text-[#1d1b19]">Live now</span></>;
   if (s === 'waiting') return <><LiveWatch id={c.id} status={s} /><span className="shrink-0 rounded-full bg-amber-50 px-2.5 py-1 text-[12px] font-semibold text-amber-800">Not started</span></>;
+  if (s === 'ended') return <><LiveWatch id={c.id} status={s} /><span className="shrink-0 rounded-full bg-paper px-2.5 py-1 text-[12px] font-semibold text-muted">Ended</span></>;
   return null;
 }
 
