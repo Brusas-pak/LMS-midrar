@@ -9,7 +9,8 @@ import { LIVE_TODAY } from '@/lib/liveToday';
 import { pkTime } from '@/lib/scheduleToday';
 
 /** The next class of this person (admins: of the institute) within a week, asked once per request. */
-export const nextClassOf = cache(async (userId: number, role: CurrentUser['role']) => {
+/** `over`: ids (with commas) of classes this page already knows have ended. */
+export const nextClassOf = cache(async (userId: number, role: CurrentUser['role'], over = '') => {
   const student = role === 'student';
   const mine = student ? (await myBatches(userId)).filter((b) => b.enrollment === 'open' && b.status !== 'coming_soon').map((b) => Number(b.id)) : null;
   if (mine && !mine.length) return null;
@@ -22,10 +23,11 @@ export const nextClassOf = cache(async (userId: number, role: CurrentUser['role'
       WHERE l.start_at + l.duration_min * interval '1 minute' > now() AND l.start_at < now() + interval '7 days'
         -- Not one the teacher has already ended before its planned time.
         AND NOT COALESCE(l.on_air_at >= l.start_at AND (l.host_left_at >= l.host_seen_at OR l.on_air_at < now() - interval '2 minutes'), false)
+        AND NOT a.id::text = ANY(string_to_array($4::text, ','))
         AND ($1::bigint[] IS NULL OR b.id = ANY($1::bigint[]))
         AND ($2::bigint IS NULL OR ${teachesSubject('$2')})
       ORDER BY l.start_at, a.id LIMIT 1`,
-    [mine, role === 'trainer' ? userId : null, student]
+    [mine, role === 'trainer' ? userId : null, student, over]
   );
   return c ?? null;
 });

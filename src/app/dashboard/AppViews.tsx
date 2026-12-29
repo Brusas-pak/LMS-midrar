@@ -67,7 +67,7 @@ export async function AppHome({ user, r, notices, current, progress }: { user: C
   const ids = open.map((b) => Number(b.id));
   const hero = r.live[0] ?? r.upcoming[0];
   const [later, watching, decks] = await Promise.all([
-    hero ? null : nextClassOf(user.id, 'student'),
+    hero ? null : nextClassOf(user.id, 'student', r.past.map((c) => c.id).join()),
     ids.length
       ? query<{ id: string; title: string; batch_id: string; last_position: number; duration_sec: number }>(
           `SELECT a.id, a.title, s.batch_id, w.last_position, w.duration_sec
