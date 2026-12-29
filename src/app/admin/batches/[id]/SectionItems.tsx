@@ -10,6 +10,7 @@ import type { ActionResult } from '@/app/actions/courses';
 import { IconBtn } from '@/components/tree';
 import { Sortable } from '@/components/Sortable';
 import { KindIcon, KIND_LABEL, formatSize } from '@/components/kinds';
+import { ClassDialog, type ZoomChoice } from './ClassDialog';
 import { CopyItemButton, PasteItem } from './SectionClipboard';
 
 export type Item = {
@@ -24,19 +25,7 @@ export type Item = {
   live?: { when: string; local: string; lead: number; minutes: number; attended: number; batchId: number };
 };
 
-/** Beside the class time: when its Zoom link opens, worked out from the time in the box. */
-function LinkOpens({ when, lead }: { when: string; lead?: number }) {
-  const at = Date.parse(`${when}:00Z`);
-  if (Number.isNaN(at)) return null;
-  const clock = new Date(at - (lead ?? 15) * 60_000).toLocaleTimeString('en-US', { timeZone: 'UTC', hour: 'numeric', minute: '2-digit', hour12: true });
-  return (
-    <p role="status" className="w-fit rounded-lg bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700">
-      Zoom link opens at {clock}
-    </p>
-  );
-}
-
-export type ZoomChoice = { id: number; label: string };
+export type { ZoomChoice };
 
 export function SectionItems({
   sectionId,
@@ -80,14 +69,12 @@ function useRun() {
       if (r.ok) ok?.();
       else setError(r.error);
     });
-  return { pending, error, run };
+  return { pending, error, setError, run };
 }
 
 function Row({ item, canEdit, manageLive = false, first, last }: { item: Item; canEdit: boolean; manageLive?: boolean; first: boolean; last: boolean }) {
   const [editing, setEditing] = useState(false);
   const [liveEdit, setLiveEdit] = useState(false);
-  const [lWhen, setLWhen] = useState(item.live?.local ?? '');
-  const [lMin, setLMin] = useState(String(item.live?.minutes ?? 60));
   const router = useRouter();
   const deleteLive = () => {
     if (confirm(`Delete the live class "${item.title}"? The meeting is deleted in Zoom too, and the link stops working. The record stays in the archive.`)) {
@@ -95,13 +82,11 @@ function Row({ item, canEdit, manageLive = false, first, last }: { item: Item; c
     }
   };
   const editLive = () => {
-    setTitle(item.title);
-    setLWhen(item.live?.local ?? '');
-    setLMin(String(item.live?.minutes ?? 60));
+    setError('');
     setLiveEdit(true);
   };
   const [title, setTitle] = useState(item.title);
-  const { pending, error, run } = useRun();
+  const { pending, error, setError, run } = useRun();
   const href = item.kind === 'link' ? item.url! : item.kind === 'live' && item.live ? `/admin/batches/${item.live.batchId}/live/${item.id}` : item.kind === 'exam' ? `/admin/exams/${item.id}` : `/api/files/${item.id}`;
 
   return (
@@ -142,7 +127,7 @@ function Row({ item, canEdit, manageLive = false, first, last }: { item: Item; c
             </span>
           </a>
         )}
-        {!canEdit && manageLive && item.live && !liveEdit && (
+        {!canEdit && manageLive && item.live && (
           <span className="flex shrink-0 items-center gap-0.5">
             <IconBtn label="Edit class" onClick={editLive} disabled={pending}>
               <Pencil size={14} />
@@ -152,7 +137,7 @@ function Row({ item, canEdit, manageLive = false, first, last }: { item: Item; c
             </IconBtn>
           </span>
         )}
-        {canEdit && !editing && !liveEdit && (
+        {canEdit && !editing && (
           <span className="lesson-acts flex shrink-0 items-center gap-0.5 transition [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-within:opacity-100">
             <IconBtn label="Move up" onClick={() => run(() => moveActivity(item.id, 'up'))} disabled={pending || first}>
               <ArrowUp size={14} />
@@ -215,36 +200,16 @@ function Row({ item, canEdit, manageLive = false, first, last }: { item: Item; c
         </div>
       )}
       {liveEdit && item.live && (
-        <div className="unfold mt-2 space-y-2 rounded-xl border border-line bg-paper/50 p-3">
-          <input className="input py-1.5" maxLength={150} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Class title" aria-label="Class title" />
-          <div className="flex flex-wrap gap-2">
-            <label className="text-xs text-muted">
-              Class time (Pakistan)
-              <input type="datetime-local" className="input py-1.5" value={lWhen} onChange={(e) => setLWhen(e.target.value)} />
-            </label>
-            <label className="text-xs text-muted">
-              Length (minutes)
-              <input type="number" min={10} max={600} className="input w-28 py-1.5" value={lMin} onChange={(e) => setLMin(e.target.value)} />
-            </label>
-          </div>
-          <LinkOpens when={lWhen} lead={item.live.lead} />
-          <p className="text-xs text-muted">Saved in Zoom too. Students keep the same link in the portal.</p>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              className="btn-primary py-1.5"
-              disabled={pending}
-              onClick={() => run(() => updateLiveClass(item.id, title, lWhen, Number(lMin)), () => { setLiveEdit(false); router.refresh(); })}
-            >
-              {pending ? 'Saving…' : 'Save'}
-            </button>
-            <button type="button" className="btn-ghost py-1.5" onClick={() => setLiveEdit(false)}>
-              Cancel
-            </button>
-          </div>
-        </div>
+        <ClassDialog
+          start={{ title: item.title, when: item.live.local, minutes: item.live.minutes }}
+          lead={item.live.lead}
+          pending={pending}
+          error={error}
+          onSave={(c) => run(() => updateLiveClass(item.id, c.title, c.when, c.minutes), () => { setLiveEdit(false); router.refresh(); })}
+          onClose={() => { setLiveEdit(false); setError(''); }}
+        />
       )}
-      {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+      {error && !liveEdit && <p className="mt-1 text-xs text-red-600">{error}</p>}
     </div>
   );
 }
@@ -259,18 +224,12 @@ function AddBar({ sectionId, zoomReady, zoomAccounts, recDefault }: { sectionId:
   const [linkTitle, setLinkTitle] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
   const [liveOpen, setLiveOpen] = useState(false);
-  const [liveTitle, setLiveTitle] = useState('');
-  const [liveWhen, setLiveWhen] = useState('');
-  const [liveMin, setLiveMin] = useState('60');
-  const [liveAcc, setLiveAcc] = useState('');
-  const [liveRec, setLiveRec] = useState(recDefault);
-  const [liveAuto, setLiveAuto] = useState(recDefault);
   const [examOpen, setExamOpen] = useState(false);
   const [exam, setExam] = useState({ title: '', opens: '', closes: '', minutes: '30' });
   const [drag, setDrag] = useState(false);
   const [upDemo, setUpDemo] = useState(false);
   const [upDown, setUpDown] = useState(false);
-  const { pending, error, run } = useRun();
+  const { pending, error, setError, run } = useRun();
 
   const uploadOne = (file: File, index: number) =>
     new Promise<void>((resolve) => {
@@ -330,6 +289,18 @@ function AddBar({ sectionId, zoomReady, zoomAccounts, recDefault }: { sectionId:
         </ul>
       )}
 
+      {liveOpen && (
+        <ClassDialog
+          accounts={zoomAccounts}
+          start={{ record: recDefault, autoAdd: recDefault }}
+          pending={pending}
+          error={error}
+          onSave={(c) =>
+            run(() => scheduleLiveClass(sectionId, c.title, c.when, c.minutes, { account: c.account, record: c.record, autoAdd: c.autoAdd }), () => { setLiveOpen(false); router.refresh(); })
+          }
+          onClose={() => { setLiveOpen(false); setError(''); }}
+        />
+      )}
       {examOpen ? (
         <div key="exam" className="unfold space-y-2">
           <input className="input py-1.5" placeholder="Exam title, e.g. Hadith-III midterm" value={exam.title} onChange={(e) => setExam({ ...exam, title: e.target.value })} />
@@ -372,68 +343,6 @@ function AddBar({ sectionId, zoomReady, zoomAccounts, recDefault }: { sectionId:
             </button>
           </div>
           <p className="text-xs text-muted">It stays hidden from students until you add questions and press the eye button.</p>
-          {error && <p className="text-xs text-red-600">{error}</p>}
-        </div>
-      ) : liveOpen ? (
-        <div key="live" className="unfold space-y-2">
-          <input className="input py-1.5" placeholder="Class title, e.g. Lecture 5" value={liveTitle} onChange={(e) => setLiveTitle(e.target.value)} />
-          <div className="flex flex-wrap gap-2">
-            <label className="text-xs text-muted">
-              Class time (Pakistan)
-              <input type="datetime-local" className="input py-1.5" value={liveWhen} onChange={(e) => setLiveWhen(e.target.value)} />
-            </label>
-            <label className="text-xs text-muted">
-              Length (minutes)
-              <input type="number" min={10} max={600} className="input w-28 py-1.5" value={liveMin} onChange={(e) => setLiveMin(e.target.value)} />
-            </label>
-            <label className="text-xs text-muted">
-              Zoom account
-              <select className="input py-1.5" value={liveAcc} onChange={(e) => setLiveAcc(e.target.value)}>
-                <option value="">Main account</option>
-                {zoomAccounts.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
-              </select>
-            </label>
-          </div>
-          <LinkOpens when={liveWhen} />
-          <div className="space-y-1.5 rounded-xl border border-line p-2.5">
-            <Toggle
-              on={liveRec}
-              onChange={(v) => {
-                setLiveRec(v);
-                if (!v) setLiveAuto(false);
-              }}
-              label="Record in Zoom cloud"
-              hint="Needs a paid Zoom plan."
-            />
-            <Toggle
-              on={liveAuto}
-              onChange={(v) => {
-                setLiveAuto(v);
-                if (v) setLiveRec(true);
-              }}
-              label="Upload the recording here by itself"
-              hint={liveAuto ? 'After class, the recording is added to this section.' : 'Off: nothing is added; you upload the video yourself.'}
-            />
-          </div>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              className="btn-primary py-1.5"
-              disabled={pending}
-              onClick={() =>
-                run(() => scheduleLiveClass(sectionId, liveTitle, liveWhen, Number(liveMin), { account: liveAcc ? Number(liveAcc) : null, record: liveRec, autoAdd: liveAuto }), () => {
-                  setLiveTitle('');
-                  setLiveWhen('');
-                  setLiveOpen(false);
-                })
-              }
-            >
-              {pending ? 'Creating in Zoom…' : 'Schedule class'}
-            </button>
-            <button type="button" className="btn-ghost py-1.5" onClick={() => setLiveOpen(false)}>
-              Cancel
-            </button>
-          </div>
           {error && <p className="text-xs text-red-600">{error}</p>}
         </div>
       ) : linkOpen ? (
@@ -534,20 +443,6 @@ function Pill({ on, label, title, icon, disabled, onClick }: { on: boolean; labe
 }
 
 /** An on/off switch with a label. */
-function Toggle({ on, onChange, label, hint }: { on: boolean; onChange: (v: boolean) => void; label: string; hint: string }) {
-  return (
-    <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex w-full items-center gap-3 text-left">
-      <span className={`relative h-5 w-9 shrink-0 rounded-full transition ${on ? 'bg-brand' : 'bg-line'}`}>
-        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${on ? 'left-[18px]' : 'left-0.5'}`} />
-      </span>
-      <span className="text-xs">
-        <span className="block font-semibold">{label}</span>
-        <span className="text-muted">{hint}</span>
-      </span>
-    </button>
-  );
-}
-
 /* Small flat drawings for the add tiles: shapes of the real thing (files, a browser, a call, a paper), no text. */
 function ArtFiles() {
   return (

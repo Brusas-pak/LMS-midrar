@@ -433,6 +433,8 @@ Then run `npm install`.
    - `/download` offers `public/app/AlMidrar-LMS-1.3.0.apk` (3 MB, Android 8+, no Zoom screens inside) and reads the phone's Android version in the browser only; an older phone is told to use the web app. Change `APP` in `download/AndroidApp.tsx` with a new version.
    - Polish: link preview picture and text (`openGraph`, course name and cover), warm shadows, focus ring on public pages, `svh` heights, nothing under 12 px, balanced headings, softer picture shade.
 
+103. **Live class in one large window (2026-12-29).** `ClassDialog` (batches/[id]) makes and edits a live class: name, day tiles, time, length, Zoom account and recording, with what students will see beside it; a full sheet on phones. Same server actions as before. If new CSS is missing after a local build, Turbopack kept an old copy: move `.next/cache/turbopack` away and build again.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.
