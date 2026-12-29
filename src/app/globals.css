@@ -518,6 +518,8 @@ html[data-app] .dash h1 { text-wrap: balance; }
 .class-dock[data-corner$='r'] { right: 1rem; } .class-dock[data-corner$='l'] { left: 1rem; }
 html[data-app] .class-dock[data-mode='mini'][data-corner^='b'] { bottom: calc(5rem + env(safe-area-inset-bottom)); }
 .class-dock[data-mode='full'][data-corner] { inset: 0; }
+.class-dock[data-mode='full'][data-keys] { top: var(--vt); bottom: auto; height: var(--vh); }
+.class-dock[data-mode='full'][data-keys] iframe { height: calc(var(--vh) - var(--bar) - env(safe-area-inset-top)); }
 /* Our Android app: the class is in Zoom's own screens; this strip brings the person back to it. */
 .class-native { position: fixed; z-index: 60; inset-inline: 0.75rem; bottom: calc(5.25rem + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 0.7rem; padding: 0.5rem 0.5rem 0.5rem 1rem; border-radius: 1.1rem; background: #0e1116; color: #fff; font-size: 0.875rem; font-weight: 600; box-shadow: 0 16px 44px rgb(0 0 0 / 0.42); }
 .class-native small { display: block; font-size: 0.75rem; font-weight: 400; color: rgb(255 255 255 / 0.7); }

@@ -414,6 +414,8 @@ Then run `npm install`.
     - App 1.4.0 (versionCode 6, Android 9 or newer) carries Zoom's Meeting SDK 7.2.5. `ZoomClass.java` opens, watches and closes the class; `NativeClass.tsx` asks the server for it, counts attendance on the app's 10 second ticks and shows the strip that leads back. `zoomInApp()` in `lib/appNative.ts` decides: browsers, iPhone and app 1.3.0 keep the web class.
     - Same rules as the web class: one device per student, no screenshots, email on the picture, no participant list, sharing, recording or meeting number for students, staff who join later become co-host only after the server confirms their mark.
     - The phone libraries are for arm phones only, so an emulator on a PC cannot run a class. **Check on a real phone:** joining, chat with the keyboard, sound with the screen locked, co-host.
+    - Keyboard and chat: in the web class the window shrinks to the part of the page still seen (`visualViewport` in ClassDock), so the chat box stays above the keyboard; in the app `aboveKeyboard()` in ZoomClass.java lifts Zoom's screen when its own handling leaves the box covered.
+    - Two APKs (arm64 for nearly every phone, armeabi for old 32-bit ones). Nothing is renamed or removed from the code (`minifyEnabled false`), because Zoom's SDK looks its classes up by name.
     - The class form says "Class time" and shows when the Zoom link opens. `attend` answers 400, not 500, to a ping without an attendance number.
 
 ## Next steps (in order)

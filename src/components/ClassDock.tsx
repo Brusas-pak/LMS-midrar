@@ -77,6 +77,27 @@ function WebDock() {
     if (out) classClosed();
   }, [out]);
 
+  // A phone's keyboard covers the page without making it smaller: the class shrinks to the part still seen, so the chat box stays above it.
+  useEffect(() => {
+    const vv = window.visualViewport, el = box.current;
+    if (!full || !vv || !el) return;
+    const fit = () => {
+      const keys = vv.scale < 1.05 && Math.max(window.innerHeight, document.documentElement.clientHeight) - vv.height > 120;
+      if (!keys) return void delete el.dataset.keys;
+      el.style.setProperty('--vh', `${vv.height}px`);
+      el.style.setProperty('--vt', `${vv.offsetTop}px`);
+      el.dataset.keys = '1';
+    };
+    fit();
+    vv.addEventListener('resize', fit);
+    vv.addEventListener('scroll', fit);
+    return () => {
+      vv.removeEventListener('resize', fit);
+      vv.removeEventListener('scroll', fit);
+      delete el.dataset.keys;
+    };
+  }, [full]);
+
   // The page behind the full class does not scroll.
   useEffect(() => {
     if (!full) return;
