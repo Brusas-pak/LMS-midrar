@@ -37,12 +37,12 @@ export function PublicHeader() {
       </div>
 
       <header className="public-chrome sticky top-0 z-30 border-b border-line bg-surface/90 backdrop-blur">
-        <div className="mx-auto flex h-[72px] max-w-7xl items-center gap-4 px-4 sm:px-6">
+        <div className="mx-auto flex h-[72px] max-w-7xl min-[1360px]:max-w-[1480px] items-center gap-2 px-4 min-[400px]:gap-4 sm:px-6">
           <Link href="/" className="flex shrink-0 items-center gap-3">
             <Image className="logo-img" src="/logo.png" alt="" width={50} height={35} priority style={{ height: 'auto' }} />
             <span className="hidden border-l border-line pl-3 leading-none sm:block">
               <span className="block text-xl font-extrabold tracking-tight text-brand">AL MIDRAR</span>
-              <span className="mt-1 block whitespace-nowrap text-[12px] font-semibold tracking-[0.12em] text-muted">PURPOSE | PERCEPTION | PEACE</span>
+              <span className="mt-1 block whitespace-nowrap text-[12px] font-semibold tracking-[0.12em] text-muted min-[1360px]:max-[1535px]:hidden">PURPOSE | PERCEPTION | PEACE</span>
             </span>
           </Link>
           <BackButton />

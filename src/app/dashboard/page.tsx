@@ -23,7 +23,7 @@ import { latestPosts } from '@/lib/blog';
 import { formatClassTime } from '@/lib/live';
 import { MoreTime } from './MoreTime';
 import { JoinCard, day, type JoinBatch } from './JoinCard';
-import { AppCourses, AppExplore, AppHome, type Progress, type View } from './AppViews';
+import { AppCourses, AppExplore, AppHome, exploreItems, type Progress, type View } from './AppViews';
 import { AppReminders } from './AppReminders';
 import { studentReminders, unreadMarks, waitingCount } from '@/lib/reminders';
 import { CampaignCards } from '@/components/CampaignCards';
@@ -133,8 +133,8 @@ async function Courses({ view }: { view: View }) {
     );
   }
 
-  // Joining and reading: the website's long page, and the app's Explore. The app's Home and Courses do not need them.
-  const explore = !app || view === 'explore';
+  // Joining and reading: the website's long page, and the app's Home and Explore. The app's Courses does not need them.
+  const explore = !app || view !== 'courses';
   const [notices, progressRows, comingSoon, more, offers, posts, initiatives] = await Promise.all([
     todayNotices(openIds),
     // Recordings watched per course.
@@ -187,7 +187,7 @@ async function Courses({ view }: { view: View }) {
       <NoticeList list={notices} open={reminder.open} only="popup" />
       {/* The phone app has its own Home, Courses and Explore; everything after this block is the website. */}
       <div className="app-only">
-        {view === 'home' && <AppHome user={user} r={reminder} notices={notices} current={current} progress={progress} />}
+        {view === 'home' && <AppHome user={user} r={reminder} notices={notices} current={current} progress={progress} explore={exploreItems({ offers, soon: comingSoon, more, initiatives, posts })} />}
         {view === 'courses' && <AppCourses current={current} expired={expired} progress={progress} />}
         {view === 'explore' && <AppExplore soon={comingSoon} more={more} initiatives={initiatives} posts={posts} offers={offers} />}
       </div>

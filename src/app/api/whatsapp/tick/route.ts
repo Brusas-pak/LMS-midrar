@@ -15,7 +15,8 @@ export async function POST(req: Request) {
   const b = Buffer.from(crypto.createHash('sha256').update(secret).digest('hex'));
   if (secret.length < 24 || !crypto.timingSafeEqual(a, b)) return new Response('Not found', { status: 404 });
   // Timed phone reminders ride on this every-minute tick (they never throw; own loop on the company server).
-  await sendDueReminders();
+  // At most 25 s of this minute: slow reminders go on by themselves and must not keep the assistant from answering.
+  await Promise.race([sendDueReminders(), new Promise((r) => setTimeout(r, 25_000))]);
   try {
     // ?wait=5 from an outside per-minute cron (cron-job.org stops waiting at 30 s); the server loop sends none.
     const w = Number(new URL(req.url).searchParams.get('wait'));

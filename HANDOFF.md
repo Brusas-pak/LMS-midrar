@@ -454,6 +454,22 @@ Then run `npm install`.
 
 106. **An ended class says so everywhere (2026-12-29).** The class page of a student kept the "Live now" it was opened with after the teacher ended the class (the Join button went, the badge stayed), and other screens said "Starting soon" until 30 minutes after the planned end. Now `live_classes.on_air_at` holds the last moment a class was known to be on; a class that was on after its start time and is off is `ended` (`classStatus`). The pages go on asking until its time has passed (`final` in the status answer), so if the teacher starts again it is live again. Time in class is still counted while the window is open (`mayStart`).
 
+107. **App Home, LoR numbers, ticket emails, links from emails (2026-12-29).**
+   - App Home (`AppViews.tsx`): all classes of today are a deck of cards (`CardDeck.tsx`, `.deck` in globals.css): running, waiting, later, then over. A swipe or the arrows turn it; the next card looks out tilted in another colour. `data-no-swipe` keeps the tab swipe away from it. New greeting, and "Explore Al Midrar" (`exploreItems`, `AutoSlide.tsx`): offers, welfare, courses, articles, counseling, moving by themselves.
+   - A class that never went on air is `ended` once its planned time is over (`classStatus`); before, it held the first place on Home for 30 minutes more. If Zoom starts after all, it is live again.
+   - `CopyId.tsx` copies an LoR number (student page, office list, one request). The student's LoR page has a search box when there is more than one request; the office search already took the number.
+   - `lib/ticketMail.ts`: the student gets an email when a ticket is opened, answered, closed or opened again. It is sent with `after()`, never to `mail_hold` addresses, and all text is escaped.
+   - Apps 1.4.4 (code 10, `F:\lms-android\cap\android`) and 1.3.1 (code 6, 3 MB, no Zoom SDK, own project `cap\android-light`): links to our site from an email or WhatsApp open in the app (verified App Links, `MainActivity.openLink`: https and our host only; while in a class the link waits). On the company server change the host in `AndroidManifest.xml`, `MainActivity.HOST`, `AppToolsPlugin.HOST` and `capacitor.config.json`. A home-screen web app on the same phone may still take the links: remove it from the phone.
+   - `/download` offers 1.3.1; the old 1.3.0 address leads to it.
+   - The old "Install app / Add to Home screen" of Chrome and Edge has ended. `app/manifest.webmanifest/route.ts` answers `display: browser` to everything but an iPhone or iPad (no iPhone app yet, and Apple allows notifications only that way). A copy still installed shows `OldAppNotice`: get the new app, remove this one, or use it once more.
+
+108. **Check of the whole LMS before launch (2026-12-29).**
+   - Zoom's own class screens are on for everybody with the large app (`ZOOM_SCREENS = true`): the owner had a class in them on a real phone with 1.4.3. The test buttons are gone. The light app (1.3.1), browsers and iPhone keep the web window; after a crash in Zoom's screens the app uses it by itself.
+   - Every page opened as admin, teacher, student and visitor at phone and computer size. Fixed: the public header was 21 px too wide on 345 px phones.
+   - Every route and server action was read for who may call it. New headers: `Content-Security-Policy` (frame-ancestors, base-uri, form-action; not on `/api`, whose files send a stricter one), `Permissions-Policy`, no `X-Powered-By`.
+   - Zoom and storage calls have time limits, and the minute tick gives reminders at most 25 s, so a slow service cannot hold a page or the WhatsApp assistant.
+   - For the company server: Firebase stays for notifications (free), the project should belong to the institute. The WhatsApp assistant on the owner's own number is for the demo only; the institute needs WhatsApp Business API on its own number (price in the cost statement), and Meta's rules on AI assistants must be read first.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

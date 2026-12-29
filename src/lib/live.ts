@@ -143,6 +143,8 @@ export async function classStatus(startAt: Date | string, durationMin: number, m
   if (started) return 'live';
   const w = liveState(startAt, durationMin, Date.now(), lead);
   if (w !== 'open') return w;
+  // Its planned time is over and Zoom is not on: nobody is waiting for it any more (if it starts after all, it is live again).
+  if (Date.now() > new Date(startAt).getTime() + durationMin * 60_000) return 'ended';
   const was = await queryOne<{ over: boolean }>('SELECT COALESCE(on_air_at >= start_at, false) AS over FROM live_classes WHERE zoom_meeting_id = $1 LIMIT 1', [meetingId]);
   return was?.over ? 'ended' : 'waiting';
 }

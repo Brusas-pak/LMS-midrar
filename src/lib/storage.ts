@@ -119,7 +119,7 @@ async function saveRemote(key: string, body: ReadableStream<Uint8Array>, maxByte
 /** File size in bytes, or null when the file is not there. */
 export async function statFile(key: string): Promise<number | null> {
   if (remote) {
-    const res = await fetch(sbObject(key, 'authenticated'), { method: 'HEAD', headers: sbHeaders(), cache: 'no-store' });
+    const res = await fetch(sbObject(key, 'authenticated'), { method: 'HEAD', headers: sbHeaders(), cache: 'no-store', signal: AbortSignal.timeout(15_000) });
     const n = Number(res.headers.get('content-length'));
     return res.ok && Number.isFinite(n) ? n : null;
   }
@@ -157,7 +157,7 @@ export const IMAGE_KEY = /^images\/[0-9a-f]{32}\.(jpg|jpeg|png|webp)$/;
 export async function looksLikeImage(key: string): Promise<boolean> {
   if (remote) {
     try {
-      const res = await fetch(sbObject(key, 'authenticated'), { headers: { ...sbHeaders(), Range: 'bytes=0-11' }, cache: 'no-store' });
+      const res = await fetch(sbObject(key, 'authenticated'), { headers: { ...sbHeaders(), Range: 'bytes=0-11' }, cache: 'no-store', signal: AbortSignal.timeout(15_000) });
       return res.ok && isImageHead(Buffer.from(await res.arrayBuffer()));
     } catch {
       return false;
@@ -206,7 +206,7 @@ export async function looksLikeVideo(key: string): Promise<boolean> {
   let b: Buffer;
   try {
     if (remote) {
-      const res = await fetch(sbObject(key, 'authenticated'), { headers: { ...sbHeaders(), Range: 'bytes=0-11' }, cache: 'no-store' });
+      const res = await fetch(sbObject(key, 'authenticated'), { headers: { ...sbHeaders(), Range: 'bytes=0-11' }, cache: 'no-store', signal: AbortSignal.timeout(15_000) });
       if (!res.ok) return false;
       b = Buffer.from(await res.arrayBuffer());
     } else {

@@ -1,7 +1,8 @@
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ClassHere } from '@/components/ClassHere';
 import { LiveWatch } from '@/components/LiveWatch';
-import { Award, BellRing, BookOpen, ChevronRight, ClipboardCheck, FileSignature, HeartHandshake, Layers, LifeBuoy, Lock, MessageCircleHeart, Newspaper, PlayCircle, Video } from 'lucide-react';
+import { Award, BellRing, BookOpen, ChevronRight, ClipboardCheck, FileSignature, HeartHandshake, Layers, LifeBuoy, Lock, Megaphone, MessageCircleHeart, Newspaper, PlayCircle, Video } from 'lucide-react';
 import type { CurrentUser } from '@/lib/auth';
 import type { MyBatch } from '@/lib/access';
 import type { latestPosts } from '@/lib/blog';
@@ -10,15 +11,17 @@ import { waitingCount } from '@/lib/reminders';
 import { BellCount } from '@/components/waiting';
 import { query } from '@/lib/db';
 import { formatClassTime } from '@/lib/live';
+import { AutoSlide } from '@/components/AutoSlide';
 import { BatchCover } from '@/components/BatchCover';
 import { nextClassOf } from '@/components/NextClass';
 import type { NoticeItem } from '@/components/NoticeCard';
+import { CardDeck } from '@/components/CardDeck';
 import { CampaignCards } from '@/components/CampaignCards';
 import type { CampaignCard } from '@/lib/campaign';
 import { OpenCards } from '@/components/OpenCard';
 import { StartsIn } from '@/components/StartsIn';
 import { UserAvatar } from '@/components/UserAvatar';
-import { ClassRow, NoteRow, NoticeRow, clock } from './AppRows';
+import { NoteRow, NoticeRow, clock } from './AppRows';
 import { JoinCard, day, type JoinBatch } from './JoinCard';
 import { MoreTime } from './MoreTime';
 
@@ -28,44 +31,84 @@ import { MoreTime } from './MoreTime';
  */
 
 export type View = 'home' | 'courses' | 'explore' | 'reminders';
+type Extras = { offers: CampaignCard[]; soon: JoinBatch[]; more: JoinBatch[]; initiatives: Initiative[]; posts: Awaited<ReturnType<typeof latestPosts>> };
 export type Progress = { done: number; total: number };
 
+const todayText = () => new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Karachi' }).format(new Date());
 const isOpen = (b: MyBatch) => b.enrollment === 'open' && b.status !== 'coming_soon';
 const Bar = ({ pct }: { pct: number }) => (
   <span className="ap-bar"><i className="progress-fill" style={{ '--w': `${pct}%` } as React.CSSProperties} /></span>
 );
 
-/** The one thing that matters most: the class to join now, else the next one. */
-function Hero({ c }: { c: Ev }) {
+/** One class of today as a card of the deck: to join now, later today, or over. */
+function ClassCard({ c }: { c: Ev }) {
+  const href = `/learn/${c.batch_id}/live/${c.id}`;
   const now = c.status === 'live' || c.status === 'waiting';
+  const late = c.status === 'waiting' && isPast(c.start_at);
   return (
-    <section className="ap-hero rise" aria-label="Next class">
-      <div className="flex items-center justify-between gap-2">
-      <span className={`ap-pill ${c.status === 'live' ? 'bg-[#c02626] text-white' : 'bg-brand text-night'}`}>
-        {c.status === 'live' ? <><span className="live-dot bg-white" /> Live now</> : c.status === 'waiting' ? 'Starting soon' : 'Next class'}
-      </span>
-      {!now && <StartsIn at={c.opens_at} label="Join opens in" className="!px-0 !text-[13px] text-[#cfcac3]" />}
-      </div>
+    <article className="ap-hero" data-over={c.status === 'ended' ? '' : undefined}>
       <LiveWatch id={c.id} status={c.status} />
-      <h2 dir="auto">{c.title}</h2>
-      <p>{c.batch}<br />Today, {clock(c.start_at)}</p>
-      <div className="mt-4 flex flex-wrap items-center gap-2.5">
+      <div className="flex min-h-6 items-center justify-between gap-2">
+        <span className={`ap-pill ${c.status === 'live' ? 'bg-[#c02626] text-white' : c.status === 'ended' ? 'bg-white/15 text-white' : 'bg-brand text-night'}`}>
+          {c.status === 'live' ? <><span className="live-dot bg-white" /> Live now</> : late ? 'Waiting for the teacher' : c.status === 'waiting' ? 'Starting soon' : c.status === 'ended' ? 'Class over' : 'Today'}
+        </span>
+        {c.status === 'upcoming' && <StartsIn at={c.opens_at} label="Join opens in" className="!px-0 !text-[13px] !text-white/80" />}
+      </div>
+      <h2 dir="auto" className="line-clamp-2">{c.title}</h2>
+      <p className="line-clamp-1">{c.batch}</p>
+      <p className="font-semibold !text-white">Today, {clock(c.start_at)}</p>
+      <div className="mt-auto pt-4">
         {now ? (
           <ClassHere id={c.id}>
-            <Link href={`/learn/${c.batch_id}/live/${c.id}`} className="btn-primary min-h-12 w-full justify-center text-[15px]"><Video size={19} /> Join class</Link>
+            <Link href={href} className="btn-primary min-h-12 w-full justify-center text-[15px]"><Video size={19} /> Join class</Link>
           </ClassHere>
         ) : (
-          <Link href={`/learn/${c.batch_id}/live/${c.id}`} className="ap-hero-btn w-full justify-center">Join opens at {clock(c.opens_at)}</Link>
+          <Link href={href} className="ap-hero-btn min-h-12 w-full justify-center">{c.status === 'ended' ? 'See class' : `Join opens at ${clock(c.opens_at)}`}</Link>
         )}
       </div>
-    </section>
+    </article>
   );
 }
 
-export async function AppHome({ user, r, notices, current, progress }: { user: CurrentUser; r: StudentReminders; notices: NoticeItem[]; current: MyBatch[]; progress: Map<string, Progress> }) {
+const isPast = (iso: string) => new Date(iso).getTime() < Date.now();
+
+/** What Al Midrar offers besides the student's own courses: pictures that move by themselves, one tap from Home. */
+export type ExploreItem = { key: string; href: string; kind: string; title: string; image: ReactNode };
+
+function ExploreCard({ x }: { x: ExploreItem }) {
+  return (
+    <Link href={x.href} className="ap-exp tap">
+      <span className="ap-exp-pic">{x.image}</span>
+      <span className="ap-exp-text"><small>{x.kind}</small><b dir="auto">{x.title}</b></span>
+    </Link>
+  );
+}
+
+const Pic = ({ src }: { src: string }) => (
+  // eslint-disable-next-line @next/next/no-img-element
+  <img src={src} alt="" loading="lazy" className="h-full w-full object-cover" />
+);
+
+/** One of each kind in turn, so welfare, courses, articles and offers all show within the first few cards. */
+export function exploreItems({ offers, soon, more, initiatives, posts }: Extras): ExploreItem[] {
+  const kinds: ExploreItem[][] = [
+    offers.slice(0, 3).map((c) => ({ key: `o${c.id}`, href: `/offers/${c.id}`, kind: 'Special offer', title: [c.title, c.accent].filter(Boolean).join(' '), image: c.image ? <Pic src={`/api/offers/${c.id}`} /> : <Megaphone size={30} /> })),
+    initiatives.slice(0, 5).map((w) => ({ key: `w${w.id}`, href: `/dashboard/initiatives/${w.id}`, kind: 'Welfare', title: w.title, image: w.image_key ? <Pic src={`/api/img/${w.image_key.replace(/^images\//, '')}`} /> : <HeartHandshake size={30} /> })),
+    [...soon.slice(0, 2).map((b) => ({ b, kind: 'Starting soon' })), ...more.slice(0, 3).map((b) => ({ b, kind: 'Course' }))].map(({ b, kind }) => ({ key: `b${b.id}`, href: `/courses/${b.id}`, kind, title: b.course, image: <BatchCover id={b.id} title="" coverKey={b.cover_key} className="h-full w-full" /> })),
+    posts.slice(0, 3).map((p) => ({ key: `p${p.id}`, href: `/blog/${p.slug}`, kind: 'Article', title: p.title, image: p.file ? <Pic src={`/api/blog/${p.id}/${p.file}`} /> : <Newspaper size={30} /> })),
+    [{ key: 'counseling', href: '/counseling', kind: 'Counseling', title: 'Private help, online or in person', image: <MessageCircleHeart size={30} /> }],
+  ];
+  const out: ExploreItem[] = [];
+  for (let i = 0; i < 5; i++) for (const k of kinds) if (k[i]) out.push(k[i]);
+  return out;
+}
+
+export async function AppHome({ user, r, notices, current, progress, explore }: { user: CurrentUser; r: StudentReminders; notices: NoticeItem[]; current: MyBatch[]; progress: Map<string, Progress>; explore: ExploreItem[] }) {
   const open = current.filter(isOpen);
   const ids = open.map((b) => Number(b.id));
-  const hero = r.live[0] ?? r.upcoming[0];
+  // Today's classes: running ones first, then those about to start (the newest first), later ones, and the ones that are over.
+  const soonest = [...r.live].sort((a, b) => Number(b.status === 'live') - Number(a.status === 'live') || b.start_at.localeCompare(a.start_at));
+  const hero = soonest[0] ?? r.upcoming[0];
   const [later, watching, decks] = await Promise.all([
     hero ? null : nextClassOf(user.id, 'student', r.past.map((c) => c.id).join()),
     ids.length
@@ -96,32 +139,39 @@ export async function AppHome({ user, r, notices, current, progress }: { user: C
     { href: '/dashboard/support', label: 'Help', icon: LifeBuoy, tone: 'bg-emerald-50 text-emerald-700' },
   ];
   const cover = new Map(current.map((b) => [String(b.id), b]));
-  const rest = [...r.live, ...r.upcoming].filter((c) => c !== hero);
+  const cards = [
+    ...[...soonest, ...r.upcoming].map((c) => ({ key: c.id, node: <ClassCard c={c} /> })),
+    ...(later ? [{ key: `later-${later.id}`, node: (
+      <article className="ap-hero">
+        <span className="ap-pill self-start bg-brand text-night">Next class</span>
+        <h2 dir="auto" className="line-clamp-2">{later.title}</h2>
+        <p className="line-clamp-1">{later.batch}</p>
+        <p className="font-semibold !text-white">{formatClassTime(later.start_at)}</p>
+      </article>
+    ) }] : []),
+    ...r.past.map((c) => ({ key: c.id, node: <ClassCard c={c} /> })),
+  ];
+  const classes = r.live.length + r.upcoming.length;
   const notes = r.notes.slice(0, 4);
   const waiting = waitingCount(r);
   return (
     <div className="stack">
-      <header className="flex items-center gap-3 pb-4">
-        <Link href="/dashboard/profile" aria-label="Profile"><UserAvatar id={user.id} name={user.name} photo={user.photo} className="h-11 w-11 text-sm" /></Link>
-        <h1 className="min-w-0 flex-1 text-lg font-bold leading-tight tracking-tight">
-          <span lang="ar" dir="rtl" className="ap-ink block w-fit font-[family-name:var(--font-urdu)] text-xl leading-snug">السلام عليكم</span>
-          <span className="block truncate" dir="auto">{user.name.trim().split(/\s+/)[0] || user.name}</span>
-        </h1>
-        <Link href="/dashboard?view=reminders" aria-label="Reminders" className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line bg-surface">
+      <header className="ap-hello">
+        <Link href="/dashboard/profile" aria-label="Profile" className="tap"><UserAvatar id={user.id} name={user.name} photo={user.photo} className="h-12 w-12 text-base" /></Link>
+        <div className="min-w-0 flex-1">
+          <p>Assalam u alaikum</p>
+          <h1 className="truncate" dir="auto">{user.name.trim().split(/\s+/)[0] || user.name}</h1>
+        </div>
+        <Link href="/dashboard?view=reminders" aria-label="Reminders" className="tap relative grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line bg-surface">
           <BellRing size={19} />
           <BellCount />
         </Link>
       </header>
+      <p className="ap-day"><b>{todayText()}</b><span>{classes ? `${classes} ${classes === 1 ? 'class' : 'classes'} ${r.past.length ? 'left ' : ''}today` : r.past.length ? 'Classes are over for today' : 'No class today'}</span></p>
 
       <OpenCards list={r.open} className="mb-3" />
-      {hero ? (
-        <Hero c={hero} />
-      ) : later ? (
-        <section className="ap-hero rise" aria-label="Next class">
-          <span className="ap-pill bg-brand text-night">Next class</span>
-          <h2 dir="auto">{later.title}</h2>
-          <p>{later.batch}<br />{formatClassTime(later.start_at)}</p>
-        </section>
+      {cards.length > 0 ? (
+        <CardDeck cards={cards} label="Your classes" />
       ) : (
         <section className="card flex items-center gap-3 p-4">
           <span className="ap-ic ap-soft"><Video size={20} /></span>
@@ -167,11 +217,17 @@ export async function AppHome({ user, r, notices, current, progress }: { user: C
         </>
       ) : null}
 
-      {(rest.length > 0 || notices.length > 0 || notes.length > 0) && (
+      {explore.length > 0 && (
         <>
-          <h2 className="ap-h">Today {r.notes.length > notes.length && <Link href="/dashboard?view=reminders">See all {waiting}</Link>}</h2>
+          <h2 className="ap-h">Explore Al Midrar <Link href="/dashboard?view=explore">See all</Link></h2>
+          <AutoSlide label="Explore Al Midrar">{explore.map((x) => <ExploreCard key={x.key} x={x} />)}</AutoSlide>
+        </>
+      )}
+
+      {(notices.length > 0 || notes.length > 0) && (
+        <>
+          <h2 className="ap-h">For you {r.notes.length > notes.length && <Link href="/dashboard?view=reminders">See all {waiting}</Link>}</h2>
           <div className="card divide-y divide-line overflow-hidden">
-            {rest.map((c) => <ClassRow key={c.id} c={c} />)}
             {notices.map((n) => <NoticeRow key={n.id} n={n} />)}
             {notes.map((n) => <NoteRow key={n.key} n={n} />)}
           </div>
@@ -246,7 +302,7 @@ export function AppCourses({ current, expired, progress }: { current: MyBatch[];
 
 type Initiative = { id: string; title: string; summary: string; image_key: string | null };
 
-export function AppExplore({ soon, more, initiatives, posts, offers }: { offers: CampaignCard[]; soon: JoinBatch[]; more: JoinBatch[]; initiatives: Initiative[]; posts: Awaited<ReturnType<typeof latestPosts>> }) {
+export function AppExplore({ soon, more, initiatives, posts, offers }: Extras) {
   const slide = (title: string, list: JoinBatch[], isSoon: boolean) =>
     list.length > 0 && (
       <>

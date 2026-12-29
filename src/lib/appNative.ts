@@ -1,7 +1,5 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
-
 /**
  * Browser things a phone app's WebView cannot do by itself, done by our Android app (AppTools plugin).
  * Outside the app (or in an older app without the plugin) the normal browser way is used.
@@ -63,11 +61,10 @@ export function sendAppCrash() {
 }
 
 /**
- * Classes in Zoom's own screens for everybody. Off since 2026-12-29: those screens close the app on a real phone
- * (1.4.0 and 1.4.1) and the reason is not known yet. Until then classes open in the web window, which works, and an
- * admin can try the screens from the class page. Turn on after a real phone has shown a class in them.
+ * Classes in Zoom's own screens for everybody with the large app. On since 2026-12-29: a class ran in them on a real
+ * phone with 1.4.3. After a crash there the app itself opens the web window instead (CrashNote). False: always the web window.
  */
-export const ZOOM_SCREENS = false;
+export const ZOOM_SCREENS = true;
 
 /**
  * Zoom's own class screens inside our app. Null in a browser or an older app: the web class is used. `crashSent` came
@@ -134,7 +131,3 @@ export async function saveFile(blob: Blob, name: string) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
-
-const never = () => () => {};
-/** Staff in our app may try Zoom's own screens while they are off for everybody (a crash there is then reported). */
-export const useZoomScreensTest = () => useSyncExternalStore(never, () => !ZOOM_SCREENS && zoomInApp() !== null, () => false);

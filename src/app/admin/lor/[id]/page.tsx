@@ -1,3 +1,4 @@
+import { CopyId } from '@/components/CopyId';
 import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import Link from 'next/link';
@@ -55,8 +56,9 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
         <div>
           <h1 className="text-xl font-bold tracking-tight" dir="auto">{r.fullName}</h1>
           <p className="text-sm text-muted">
-            {r.course} · {r.batch} · <span className="font-mono">{r.ref}</span>
+            {r.course} · {r.batch}
           </p>
+          <CopyId id={r.ref} className="mt-2" />
         </div>
         <span className={`rounded-full px-3 py-1 text-sm font-semibold ${tone}`}>{label}</span>
       </div>

@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Video } from 'lucide-react';
 import { openClass, useClassDock } from '@/lib/classDock';
-import { useZoomScreensTest } from '@/lib/appNative';
 import { Stage, type StageInfo } from './Stage';
 
 /**
@@ -12,7 +11,7 @@ import { Stage, type StageInfo } from './Stage';
  * It never opens by itself (the student may not be ready to be heard). The class opens over this page (see ClassDock) and stays open while the student looks at other pages. Never the Zoom Workplace app
  * and never a second tab, so one student is in a class once.
  */
-export function StudentLive({ activityId, batchId, info, tester = false }: { activityId: number; batchId: string; info: StageInfo; tester?: boolean }) {
+export function StudentLive({ activityId, batchId, info }: { activityId: number; batchId: string; info: StageInfo }) {
   const router = useRouter();
   const { open, left } = useClassDock();
   // What the class is now; the page's own answer is only the first one.
@@ -21,8 +20,7 @@ export function StudentLive({ activityId, batchId, info, tester = false }: { act
   const mine = open?.id === activityId;
   const other = open && !mine ? open : null;
   const wasIn = left === activityId;
-  const canTest = useZoomScreensTest() && tester;
-  const join = (zoomScreens = false) => openClass({ id: activityId, title: info.title, href: `/learn/${batchId}/live/${activityId}`, back: `/learn/${batchId}`, staff: false, zoomScreens });
+  const join = () => openClass({ id: activityId, title: info.title, href: `/learn/${batchId}/live/${activityId}`, back: `/learn/${batchId}`, staff: false });
 
   // Zoom emails the teacher for every early join, so nobody enters Zoom before the class starts.
   useEffect(() => {
@@ -73,7 +71,6 @@ export function StudentLive({ activityId, batchId, info, tester = false }: { act
             <button type="button" onClick={() => join()} className="btn-primary px-7 py-3 text-base">
               <Video size={18} /> {wasIn ? 'Join again' : 'Join the class'}
             </button>
-            {canTest && <button type="button" onClick={() => join(true)} className="stage-ghost">Test Zoom&apos;s own screens</button>}
             {!wasIn && <p className="max-w-sm text-sm text-white/70">The class has started. When asked, allow the microphone so you can speak.</p>}
           </>
         )}

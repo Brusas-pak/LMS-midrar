@@ -21,7 +21,7 @@ function Dock() {
   const path = usePathname();
   useEffect(sendAppCrash, [path]);
   // A class opens only on a press or a countdown in the browser, so the server never draws either window.
-  return open && !web && (ZOOM_SCREENS || open.zoomScreens) && zoomInApp() ? <NativeClass key={open.id} open={open} /> : <WebDock />;
+  return open && !web && ZOOM_SCREENS && zoomInApp() ? <NativeClass key={open.id} open={open} /> : <WebDock />;
 }
 
 function WebDock() {

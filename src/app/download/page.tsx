@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import Image from 'next/image';
 import QRCode from 'qrcode';
-import { BellRing, Download, MoreVertical, PlusSquare, Share, Smartphone, WifiOff } from 'lucide-react';
+import { BellRing, Download, PlusSquare, Share, ShieldCheck, Smartphone, Trash2, WifiOff } from 'lucide-react';
 import { PublicFooter, PublicHeader } from '../PublicFrame';
 import { siteUrl } from '@/lib/siteUrl';
 import { AndroidApp } from './AndroidApp';
@@ -15,7 +15,7 @@ type Phone = 'iphone' | 'android';
 
 /**
  * The store page once the app is published (server env PLAY_STORE_URL / APP_STORE_URL), only from the
- * real stores; until then null and the code installs the web app from this site.
+ * real stores; until then null: Android gets our app file, and an iPhone puts the site on its Home Screen.
  */
 function storeUrl(phone: Phone): string | null {
   const raw = (phone === 'android' ? process.env.PLAY_STORE_URL : process.env.APP_STORE_URL)?.trim() ?? '';
@@ -90,10 +90,11 @@ const STEPS: Record<Phone, { icon: typeof Share; text: string }[]> = {
     { icon: BellRing, text: 'Open Al Midrar from your Home Screen and turn on notifications.' },
   ],
   android: [
-    { icon: Smartphone, text: 'Open this page in Chrome on your Android phone.' },
-    { icon: Download, text: 'Tap "Install" when it shows, or open the menu.' },
-    { icon: MoreVertical, text: 'In the ⋮ menu, choose "Install app" or "Add to Home screen".' },
-    { icon: BellRing, text: 'Open Al Midrar from your apps and turn on notifications.' },
+    { icon: Smartphone, text: 'Open this page on your Android phone.' },
+    { icon: Download, text: 'Tap "Download the app", then open the file.' },
+    { icon: ShieldCheck, text: 'If your phone asks, allow your browser to install it, then tap Install.' },
+    { icon: BellRing, text: 'Open Al Midrar, sign in, and allow notifications.' },
+    { icon: Trash2, text: 'Had the old one from Chrome? Hold its icon and choose Uninstall.' },
   ],
 };
 
@@ -108,12 +109,12 @@ function PhoneBlock({ phone, svg, base }: { phone: Phone; svg: string; base: str
         <PhoneMock phone={phone} svg={svg} />
       </div>
       {!ios && !store && <AndroidApp />}
-      <div className="mt-6 text-center">
-        <p className="text-sm text-muted">{ios || store ? 'On this phone already?' : 'Or without a download'}</p>
+      {(ios || store) && <div className="mt-6 text-center">
+        <p className="text-sm text-muted">On this phone already?</p>
         <a href={link} className="mt-1 inline-block break-all font-semibold text-brand-dark underline decoration-brand/40 underline-offset-4 hover:decoration-brand">
           {store ? (ios ? 'Open in the App Store' : 'Open in Google Play') : link.replace(/^https?:\/\//, '').replace('?source=app', '')}
         </a>
-      </div>
+      </div>}
       <ol className="mt-6 space-y-3">
         {(store ? [{ icon: Download, text: ios ? 'Scan the code or tap the link, then tap Get in the App Store.' : 'Scan the code or tap the link, then tap Install in Google Play.' }, { icon: BellRing, text: 'Open Al Midrar, sign in, and allow notifications.' }] : STEPS[phone]).map((s, i) => (
           <li key={i} className="flex items-start gap-3 text-sm">

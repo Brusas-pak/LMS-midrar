@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Amiri, DM_Sans, Great_Vibes } from 'next/font/google';
 import { VersionWatch } from '@/components/VersionWatch';
-import { AppServiceWorker } from '@/components/AppInstall';
+import { AppServiceWorker, OldAppNotice } from '@/components/AppInstall';
 import { AppBack } from '@/components/AppBack';
 import { Suspense } from 'react';
 import { TapBar } from '@/components/TapBar';
@@ -29,6 +29,8 @@ export const metadata: Metadata = {
   twitter: { card: 'summary_large_image' },
   // Demo stays out of search results until SITE_INDEXABLE=1 on the company domain (see next.config.ts).
   ...(process.env.SITE_INDEXABLE === '1' ? {} : { robots: { index: false, follow: false } }),
+  // Installable on an iPhone only (app/manifest.webmanifest/route.ts).
+  manifest: '/manifest.webmanifest',
   // Installed on an iPhone: opens full screen with its own name under the icon.
   appleWebApp: { capable: true, title: 'Al Midrar', statusBarStyle: 'default' },
 };
@@ -62,6 +64,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
         <ClassDock />
         <VersionWatch />
         <AppServiceWorker />
+        <OldAppNotice />
       </body>
     </html>
   );

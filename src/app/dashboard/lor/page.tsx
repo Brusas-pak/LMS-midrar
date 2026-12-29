@@ -7,7 +7,9 @@ import { requireUser } from '@/lib/auth';
 import { queryOne } from '@/lib/db';
 import { formatClassTime } from '@/lib/live';
 import { finishingCourse, lorCourses, myLors, vivaOpen, type MyLor } from '@/lib/lor';
+import { CopyId } from '@/components/CopyId';
 import { LorForm } from './LorForm';
+import { LorList } from './LorList';
 import { DisputeBox, LetterBox, MissedVivaBox, VivaButton } from './LorActions';
 
 export const metadata = { title: 'Letter of Recommendation' };
@@ -62,12 +64,13 @@ function Request({ r, now }: { r: MyLor; now: number }) {
   const vivaPast = r.status === 'viva' && !!r.vivaAt && now > new Date(r.vivaAt).getTime() + ((r.vivaMin ?? 15) + 30) * 60_000;
   return (
     <article className="card p-5">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
           <h2 className="font-bold tracking-tight">{r.course}</h2>
-          <p className="text-xs text-muted">{r.batch} · {r.ref} · sent {day(r.createdAt)} · {r.copy === 'hard' ? 'printed copy' : 'soft copy'}</p>
+          <p className="text-xs text-muted">{r.batch} · sent {day(r.createdAt)} · {r.copy === 'hard' ? 'printed copy' : 'soft copy'}</p>
+          <CopyId id={r.ref} className="mt-2" />
         </div>
-        <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${tone}`}>{label}</span>
+        <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${tone}`}>{label}</span>
       </div>
 
       {steps.length > 0 && (
@@ -81,7 +84,7 @@ function Request({ r, now }: { r: MyLor; now: number }) {
         </ol>
       )}
 
-      <div className="mt-4 space-y-3 text-sm">
+      <div className="mt-4 space-y-3 text-sm empty:hidden">
         {r.status === 'pending' && <p className="text-muted">The faculty is checking your record. You will get a viva time here and by email.</p>}
         {r.status === 'viva' && r.vivaAt && (
           <div className="rounded-xl border border-brand/40 bg-brand/5 p-3">
@@ -159,7 +162,7 @@ async function Content({ searchParams }: { searchParams: Promise<{ batch?: strin
         </div>
       </header>
 
-      {mine.map((r) => <Request key={r.id} r={r} now={now} />)}
+      <LorList items={mine.map((r) => ({ id: r.id, words: `${r.ref} ${r.course} ${r.batch} ${BADGE[r.status][0]}`, node: <Request r={r} now={now} /> }))} />
 
       {courses.length > 0 ? (
         <LorForm courses={courses} initial={initial} folded={busy} name={user.name} phone={me?.phone ?? ''} place={[me?.city, me?.country].filter(Boolean).join(', ')} />

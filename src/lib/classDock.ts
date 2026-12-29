@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react';
 
 /** The live class this browser tab has open. It lives above the pages, so moving around the portal never closes it. */
-export type OpenClass = { id: number; title: string; /** the class page */ href: string; /** where "minimise" goes */ back: string; staff: boolean; /** an admin tries Zoom's own screens in our app */ zoomScreens?: boolean };
+export type OpenClass = { id: number; title: string; /** the class page */ href: string; /** where "minimise" goes */ back: string; staff: boolean };
 type State = {
   open: OpenClass | null;
   phase: 'opening' | 'in' | 'busy' | 'kicked';

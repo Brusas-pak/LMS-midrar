@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Download } from 'lucide-react';
 
 /** The app file for Android phones. Small: classes open inside it in the web window, chat and keyboard included. */
-const APP = { href: '/app/AlMidrar-LMS-1.3.0.apk', version: '1.3.0', size: '3 MB', from: 8 };
+const APP = { href: '/app/AlMidrar-LMS-1.3.1.apk', version: '1.3.1', size: '3 MB', from: 8 };
 
 type Seen = { version: number | null; here: 'phone' | 'app' | 'other' };
 
@@ -39,7 +39,7 @@ export function AndroidApp() {
         {tooOld ? `Your phone has Android ${seen.version}` : seen.version ? `Best for your phone (Android ${seen.version})` : 'The Android app'}
       </p>
       {tooOld ? (
-        <p className="mt-1 text-sm text-muted">The app needs Android {APP.from} or newer. Add the web app to your Home screen instead, with the steps below. It has the same classes and exams.</p>
+        <p className="mt-1 text-sm text-muted">The app needs Android {APP.from} or newer. Please open the LMS in Chrome instead. It has the same classes and exams.</p>
       ) : (
         <>
           <a href={APP.href} download className="btn-primary mt-3 min-h-12 w-full justify-center text-[15px]"><Download size={18} /> Download the app · {APP.size}</a>

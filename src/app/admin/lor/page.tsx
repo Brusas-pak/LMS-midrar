@@ -6,6 +6,7 @@ import { ChevronRight, FileDown, FileSignature, PenLine, Search, UsersRound } fr
 import { requireUser } from '@/lib/auth';
 import { formatClassTime } from '@/lib/live';
 import { listLors, lorCounts, lorStaff, type LorRow } from '@/lib/lor';
+import { CopyId } from '@/components/CopyId';
 import { BADGE } from './badge';
 import { TABS, filterQuery, readFilter } from './filter';
 
@@ -75,6 +76,7 @@ async function Content({ searchParams }: { searchParams: Params }) {
                   <span className="ap-text">
                     <b dir="auto">{r.name}</b>
                     <small>{r.course} · {r.batch}</small>
+                    <small>{r.ref}</small>
                     <small>{r.disputeOpen ? 'Asked to check again' : r.status === 'viva' && r.vivaAt ? `Viva ${formatClassTime(r.vivaAt)}` : letterWord(r) || `Sent ${day(r.createdAt)}`}</small>
                   </span>
                   <span className={`ap-pill ${BADGE[r.status][1]}`}>{BADGE[r.status][0]}</span>
@@ -98,7 +100,8 @@ async function Content({ searchParams }: { searchParams: Params }) {
                       <tr key={r.id} className="border-b border-line last:border-0 hover:bg-brand/5">
                         <td className="p-2.5">
                           <Link href={`/admin/lor/${r.id}`} prefetch={false} className="font-semibold hover:text-brand-dark" dir="auto">{r.name}</Link>
-                          <p className="text-xs text-muted">{r.email} · <span className="font-mono">{r.ref}</span></p>
+                          <p className="text-xs text-muted">{r.email}</p>
+                          <CopyId id={r.ref} className="mt-1" />
                         </td>
                         <td className="p-2.5">{r.course}<p className="text-xs text-muted">{r.batch} · {r.copy === 'hard' ? 'printed' : 'soft'}</p></td>
                         <td className="p-2.5">

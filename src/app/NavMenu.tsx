@@ -12,7 +12,7 @@ const ABOUT = [
   ['almidrar.com', 'https://almidrar.com/'],
 ] as const;
 
-const item = 'flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-2 transition-colors hover:bg-night hover:text-white';
+const item = 'flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-2 transition-colors hover:bg-night hover:text-white';
 
 /** Dropdown menu: opens on hover or keyboard focus with a short slide; a menu button on phones. */
 export function NavMenu({ programmes, offers = [] }: { programmes: NavProgramme[]; offers?: { id: number; title: string }[] }) {

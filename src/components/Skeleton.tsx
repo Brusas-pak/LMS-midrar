@@ -178,7 +178,7 @@ const SHAPES = {
           <Rows n={7} />
         </div>
       </div>
-      <div className="app-only"><div className="mb-6 flex items-center gap-3"><i className="h-11 w-11 rounded-full" /><i className="h-8 w-44" /></div><Hero /><div className="mt-4 grid grid-cols-4 gap-3">{range(4).map((i) => <i key={i} className="h-19" />)}</div><Heading /><Box c="flex gap-3 p-3.5"><i className="h-15 w-23 shrink-0" /><div className="flex-1"><i className="h-4 w-3/5" /><i className="mt-2.5 h-3 w-2/5" /><i className="mt-3 h-1.5" /></div></Box><Heading /><Rows n={3} /></div>
+      <div className="app-only"><div className="mb-3 flex items-center gap-3"><i className="h-12 w-12 rounded-full" /><div className="flex-1"><i className="h-3 w-28" /><i className="mt-2 h-5 w-36" /></div><i className="h-11 w-11 rounded-full" /></div><i className="mb-4 h-4 w-3/5" /><Hero /><div className="mt-4 grid grid-cols-4 gap-3">{range(4).map((i) => <i key={i} className="h-19" />)}</div><Heading /><Box c="flex gap-3 p-3.5"><i className="h-15 w-23 shrink-0" /><div className="flex-1"><i className="h-4 w-3/5" /><i className="mt-2.5 h-3 w-2/5" /><i className="mt-3 h-1.5" /></div></Box><Heading /><Rows n={3} /></div>
     </>
   ),
   /** The student's Courses tab. The website shows its one long page there. */

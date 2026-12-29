@@ -44,7 +44,7 @@ export async function testCreds(c: Creds) {
 async function fetchToken(c: Creds) {
   const basic = Buffer.from(`${c.clientId}:${c.secret}`).toString('base64');
   const q = new URLSearchParams({ grant_type: 'account_credentials', account_id: c.accountId });
-  const res = await fetch(`https://zoom.us/oauth/token?${q}`, { method: 'POST', headers: { Authorization: `Basic ${basic}` }, cache: 'no-store' });
+  const res = await fetch(`https://zoom.us/oauth/token?${q}`, { method: 'POST', headers: { Authorization: `Basic ${basic}` }, cache: 'no-store', signal: AbortSignal.timeout(8000) });
   const j = (await res.json().catch(() => ({}))) as { access_token?: string; expires_in?: number; reason?: string };
   if (!res.ok || !j.access_token) throw new Error(`Zoom sign-in failed (${res.status}) ${j.reason ?? ''}`.trim());
   return { value: j.access_token, until: Date.now() + (j.expires_in ?? 3600) * 1000 };
@@ -65,6 +65,8 @@ async function api<T>(method: string, path: string, body?: unknown, account: Zoo
     headers: { Authorization: `Bearer ${await accessToken(account)}`, 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
     cache: 'no-store',
+    // A Zoom that does not answer must not hold a page or the reminders. Longer for changes: they may have been made.
+    signal: AbortSignal.timeout(method === 'GET' ? 8000 : 20_000),
   });
   if (res.status === 204) return {} as T;
   const j = (await res.json().catch(() => ({}))) as T & { message?: string };
