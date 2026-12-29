@@ -4,7 +4,8 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Expand, LogOut, Maximize2, Minimize2, Smartphone } from 'lucide-react';
 import { classClosed, classPhase, takeClassHere, useClassDock } from '@/lib/classDock';
-import { classInApp } from '@/lib/appNative';
+import { classInApp, zoomInApp } from '@/lib/appNative';
+import { NativeClass } from './NativeClass';
 
 /** Width of the small window; the class inside keeps its full size and is only drawn smaller, so Zoom never re-lays itself out. */
 const miniWidth = () => (window.innerWidth < 640 ? 132 : 320);
@@ -15,6 +16,12 @@ const miniWidth = () => (window.innerWidth < 640 ? 132 : 320);
  * corner; a tap brings the class back).
  */
 function Dock() {
+  const { open } = useClassDock();
+  // A class opens only on a press or a countdown in the browser, so the server never draws either window.
+  return open && zoomInApp() ? <NativeClass key={open.id} open={open} /> : <WebDock />;
+}
+
+function WebDock() {
   const { open, phase, takeover, turn } = useClassDock();
   const path = usePathname();
   const router = useRouter();

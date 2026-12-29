@@ -51,6 +51,7 @@ export async function leaveInBrowser(id: number) {
     // An old browser without locks: the class page leaves when it is closed.
   }
 }
+export const phaseNow = () => state.phase;
 /** True while this tab has a class open. */
 export const classOpen = () => state.open !== null;
 export const classClosed = () => state.open && set({ left: state.open.id, open: null, phase: 'opening', takeover: false });

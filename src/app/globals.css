@@ -518,6 +518,11 @@ html[data-app] .dash h1 { text-wrap: balance; }
 .class-dock[data-corner$='r'] { right: 1rem; } .class-dock[data-corner$='l'] { left: 1rem; }
 html[data-app] .class-dock[data-mode='mini'][data-corner^='b'] { bottom: calc(5rem + env(safe-area-inset-bottom)); }
 .class-dock[data-mode='full'][data-corner] { inset: 0; }
+/* Our Android app: the class is in Zoom's own screens; this strip brings the person back to it. */
+.class-native { position: fixed; z-index: 60; inset-inline: 0.75rem; bottom: calc(5.25rem + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 0.7rem; padding: 0.5rem 0.5rem 0.5rem 1rem; border-radius: 1.1rem; background: #0e1116; color: #fff; font-size: 0.875rem; font-weight: 600; box-shadow: 0 16px 44px rgb(0 0 0 / 0.42); }
+.class-native small { display: block; font-size: 0.75rem; font-weight: 400; color: rgb(255 255 255 / 0.7); }
+.class-native button { min-height: 2.75rem; }
+.class-native .leave { display: grid; place-items: center; width: 2.75rem; border-radius: 99px; background: #b91c1c; }
 html[data-class='full'] body { overflow: hidden; }
 .class-ask { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.6rem; padding: 0.75rem; background: rgb(14 17 22 / 0.94); text-align: center; font-size: 0.8125rem; cursor: default; }
 .class-ask p { max-width: 24rem; color: rgb(255 255 255 / 0.7); }

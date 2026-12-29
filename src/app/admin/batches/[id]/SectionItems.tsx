@@ -21,8 +21,21 @@ export type Item = {
   visible: boolean;
   allowDownload: boolean;
   demo: boolean;
-  live?: { when: string; local: string; minutes: number; attended: number; batchId: number };
+  live?: { when: string; local: string; lead: number; minutes: number; attended: number; batchId: number };
 };
+
+/** Beside the class time: when its Zoom link opens, worked out from the time in the box. */
+function LinkOpens({ when, lead }: { when: string; lead?: number }) {
+  const at = Date.parse(`${when}:00Z`);
+  if (Number.isNaN(at)) return null;
+  const clock = new Date(at - (lead ?? 15) * 60_000).toLocaleTimeString('en-US', { timeZone: 'UTC', hour: 'numeric', minute: '2-digit', hour12: true });
+  return (
+    <p role="status" className="w-fit rounded-lg bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700">
+      Zoom link opens at {clock}
+      <span className="block text-xs font-normal">{lead === undefined ? "15 minutes before the class. A batch's first class opens 30 minutes before." : `${lead} minutes before the class. Students can join from then.`}</span>
+    </p>
+  );
+}
 
 export type ZoomChoice = { id: number; label: string };
 
@@ -206,7 +219,7 @@ function Row({ item, canEdit, manageLive = false, first, last }: { item: Item; c
           <input className="input py-1.5" maxLength={150} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Class title" aria-label="Class title" />
           <div className="flex flex-wrap gap-2">
             <label className="text-xs text-muted">
-              Date and time (Pakistan)
+              Class time (Pakistan)
               <input type="datetime-local" className="input py-1.5" value={lWhen} onChange={(e) => setLWhen(e.target.value)} />
             </label>
             <label className="text-xs text-muted">
@@ -214,6 +227,7 @@ function Row({ item, canEdit, manageLive = false, first, last }: { item: Item; c
               <input type="number" min={10} max={600} className="input w-28 py-1.5" value={lMin} onChange={(e) => setLMin(e.target.value)} />
             </label>
           </div>
+          <LinkOpens when={lWhen} lead={item.live.lead} />
           <p className="text-xs text-muted">Saved in Zoom too. Students keep the same link in the portal.</p>
           <div className="flex gap-2">
             <button
@@ -365,7 +379,7 @@ function AddBar({ sectionId, zoomReady, zoomAccounts, recDefault }: { sectionId:
           <input className="input py-1.5" placeholder="Class title, e.g. Lecture 5" value={liveTitle} onChange={(e) => setLiveTitle(e.target.value)} />
           <div className="flex flex-wrap gap-2">
             <label className="text-xs text-muted">
-              Date and time (Pakistan)
+              Class time (Pakistan)
               <input type="datetime-local" className="input py-1.5" value={liveWhen} onChange={(e) => setLiveWhen(e.target.value)} />
             </label>
             <label className="text-xs text-muted">
@@ -380,6 +394,7 @@ function AddBar({ sectionId, zoomReady, zoomAccounts, recDefault }: { sectionId:
               </select>
             </label>
           </div>
+          <LinkOpens when={liveWhen} />
           <div className="space-y-1.5 rounded-xl border border-line p-2.5">
             <Toggle
               on={liveRec}

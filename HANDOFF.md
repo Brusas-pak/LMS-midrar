@@ -410,6 +410,12 @@ Then run `npm install`.
     - While people wait on the class page, Zoom's files (about 4 MB) load in the background (`ZOOM_FILES` in Stage.tsx, the same version as meeting.html). The page asks every 8 s whether the class is on, and "not started" is remembered for 8 s instead of 20.
     - The old LMS app opens classes with Zoom's own Android SDK (seen in its video); ours still uses the web client inside the app.
 
+100. **Classes in Zoom's own screens in the Android app 1.4.0** (29 Dec 2026).
+    - App 1.4.0 (versionCode 6, Android 9 or newer) carries Zoom's Meeting SDK 7.2.5. `ZoomClass.java` opens, watches and closes the class; `NativeClass.tsx` asks the server for it, counts attendance on the app's 10 second ticks and shows the strip that leads back. `zoomInApp()` in `lib/appNative.ts` decides: browsers, iPhone and app 1.3.0 keep the web class.
+    - Same rules as the web class: one device per student, no screenshots, email on the picture, no participant list, sharing, recording or meeting number for students, staff who join later become co-host only after the server confirms their mark.
+    - The phone libraries are for arm phones only, so an emulator on a PC cannot run a class. **Check on a real phone:** joining, chat with the keyboard, sound with the screen locked, co-host.
+    - The class form says "Class time" and shows when the Zoom link opens. `attend` answers 400, not 500, to a ping without an attendance number.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

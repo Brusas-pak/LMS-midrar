@@ -9,8 +9,14 @@ type AppTools = {
   saveFile: (o: { name: string; mime: string; data: string }) => Promise<{ name?: string }>;
   classOn?: (o: { title: string }) => Promise<void>;
   classOff?: () => Promise<void>;
+  zoomOpen: (o: object) => Promise<void>;
+  zoomBack: () => Promise<void>;
+  zoomLeave: () => Promise<void>;
+  zoomCoHost: (o: { id: string; key: string }) => Promise<void>;
+  addListener: (event: 'zoom', fn: (e: ZoomEvent) => void) => Promise<{ remove: () => Promise<void> }>;
 };
-type Cap = { isNativePlatform?: () => boolean; Plugins?: { AppTools?: AppTools }; registerPlugin?: (name: string) => AppTools };
+export type ZoomEvent = { type: 'joined' | 'left' | 'failed' | 'tick'; error?: string; host?: boolean; staff?: { id: string; key: string }[] };
+type Cap = { PluginHeaders?: { name: string; methods?: { name: string }[] }[]; isNativePlatform?: () => boolean; Plugins?: { AppTools?: AppTools }; registerPlugin?: (name: string) => AppTools };
 
 function tools(): AppTools | null {
   if (typeof window === 'undefined') return null;
@@ -27,6 +33,25 @@ export function classInApp(on: boolean, title = '') {
     const r = on ? t?.classOn?.({ title: title.slice(0, 80) }) : t?.classOff?.();
     r?.catch(() => {});
   } catch {}
+}
+
+/** Zoom's own class screens inside our app (version 1.4.0 and newer). Null in a browser or an older app: the web class is used. */
+export function zoomInApp() {
+  const t = tools();
+  const has = t && (window as unknown as { Capacitor?: Cap }).Capacitor?.PluginHeaders?.some((p) => p.name === 'AppTools' && p.methods?.some((m) => m.name === 'zoomOpen'));
+  if (!t || !has) return null;
+  const quiet = (p: Promise<void>) => void p.catch(() => {});
+  return {
+    open: (c: { signature?: string; meetingNumber?: string; passWord?: string; userName?: string; userEmail?: string; zak?: string; customerKey?: string; host?: boolean }) =>
+      t.zoomOpen({ signature: c.signature, meetingNumber: String(c.meetingNumber), passWord: c.passWord ?? '', userName: c.userName, userEmail: c.userEmail ?? '', zak: c.zak ?? '', customerKey: c.customerKey ?? '', host: !!c.host }),
+    back: () => quiet(t.zoomBack()),
+    leave: () => quiet(t.zoomLeave()),
+    coHost: (id: string, key: string) => quiet(t.zoomCoHost({ id, key })),
+    listen: (fn: (e: ZoomEvent) => void) => {
+      const l = t.addListener('zoom', fn);
+      return () => void Promise.resolve(l).then((h) => h.remove()).catch(() => {});
+    },
+  };
 }
 
 /** Print (or save as PDF) the current page. */

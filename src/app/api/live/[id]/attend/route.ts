@@ -59,6 +59,7 @@ export async function POST(request: Request, ctx: RouteContext<'/api/live/[id]/a
   }
   if (body.op !== 'ping' && body.op !== 'leave') return Response.json({ ok: false }, { status: 400 });
   const att = Number(body.att);
+  if (!Number.isSafeInteger(att)) return Response.json({ ok: false }, { status: 400 });
   const row = await queryOne(
     `UPDATE live_attendance
         SET seconds   = seconds + LEAST(75, GREATEST(0, CEIL(EXTRACT(EPOCH FROM now() - last_seen))::int)),

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
+import { zoomInApp } from '@/lib/appNative';
 import { Check, LoaderCircle, Mic, Volume2, Wifi } from 'lucide-react';
 
 export type StageInfo = { title: string; course: string; batch: string; teachers: string; when: string; startAt: string; state: 'live' | 'waiting' | 'upcoming' | 'ended' };
@@ -129,7 +130,7 @@ export function Stage({ info, children, checks = true }: { info: StageInfo; chil
   const live = info.state === 'live';
   const soon = info.state !== 'ended';
   useEffect(() => {
-    if (!soon) return;
+    if (!soon || zoomInApp()) return;
     for (const href of ZOOM_FILES) {
       if (document.head.querySelector(`link[href="${href}"]`)) continue;
       const l = document.createElement('link');
