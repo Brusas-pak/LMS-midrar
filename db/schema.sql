@@ -1380,6 +1380,25 @@ CREATE OR REPLACE TRIGGER audit_log_no_change BEFORE UPDATE OR DELETE ON audit_l
 CREATE OR REPLACE TRIGGER batch_trainers_no_delete BEFORE DELETE ON batch_trainers FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 CREATE OR REPLACE TRIGGER subject_trainers_no_delete BEFORE DELETE ON subject_trainers FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 
+-- Occasions: for a few days petals, crescents or lanterns fall when the LMS opens, with a small note. Off until an admin
+-- switches one on; nothing is ever added or switched on by itself.
+CREATE TABLE IF NOT EXISTS occasions (
+  id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  title      text        NOT NULL CHECK (length(title) BETWEEN 2 AND 60),
+  note       text        NOT NULL DEFAULT '' CHECK (length(note) <= 240),
+  effect     text        NOT NULL CHECK (effect IN ('petals', 'leaves', 'moon', 'lanterns', 'confetti', 'none')),
+  link       text        NOT NULL DEFAULT '',
+  button     text        NOT NULL DEFAULT '',
+  starts     date        NOT NULL,
+  ends       date        NOT NULL CHECK (ends >= starts),
+  visible    boolean     NOT NULL DEFAULT false,
+  archived   boolean     NOT NULL DEFAULT false,
+  created_by bigint      REFERENCES users(id),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE OR REPLACE TRIGGER occasions_no_delete BEFORE DELETE ON occasions FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+
 -- ── Supabase only: close its automatic public API ───────────────────────────
 -- Supabase publishes every table in "public" through a web API for the roles anon/authenticated.
 -- This app talks to Postgres directly and never uses that API, so those roles get no rights at all,

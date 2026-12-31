@@ -111,7 +111,13 @@ export function zoomInApp() {
     remove: (id: string) => appCan('zoomRemove') && quiet(t.zoomRemove!({ id })),
     coHost: (id: string, key: string) => quiet(t.zoomCoHost({ id, key })),
     listen: (fn: (e: ZoomEvent) => void) => {
-      const l = t.addListener('zoom', fn);
+      const l = t.addListener('zoom', (e) => {
+        fn(e);
+        // The app may have kept a note about this class (its small window): asked for again, once the class is over.
+        if (e.type !== 'left') return;
+        crashAsked = false;
+        sendAppCrash();
+      });
       return () => void Promise.resolve(l).then((h) => h.remove()).catch(() => {});
     },
   };

@@ -577,8 +577,14 @@ html[data-app] .dash h1 { text-wrap: balance; }
 /* Opening screen */
 .stage { position: relative; overflow: hidden; border-radius: 1.75rem; padding: 3rem 1.25rem; color: #fff; background: #0c0e12; border: 1px solid #20242c; }
 @media (min-width: 640px) { .stage { padding: 3.75rem 2.5rem; } }
-.stage-glow { position: absolute; inset: 0; background: radial-gradient(38rem 24rem at 30% 0, rgb(244 138 51 / 0.24), transparent 70%); }
-.stage[data-state='live'] .stage-glow { background: radial-gradient(38rem 24rem at 30% 0, rgb(220 38 38 / 0.3), transparent 70%); }
+/* Two soft lights that wander along the top edge at different speeds, so the glow never repeats itself in the same way. */
+.stage-glow { --glow: 244 138 51; position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.stage[data-state='live'] .stage-glow { --glow: 220 38 38; }
+.stage-glow::before, .stage-glow::after { content: ''; position: absolute; top: -24rem; left: 30%; width: 76rem; height: 48rem; margin-left: -38rem; background: radial-gradient(closest-side, rgb(var(--glow) / 0.26), transparent 70%); will-change: transform, opacity; animation: glow-a 9s ease-in-out infinite alternate; }
+.stage-glow::after { left: 70%; width: 52rem; height: 34rem; top: -17rem; margin-left: -26rem; background: radial-gradient(closest-side, rgb(var(--glow) / 0.2), transparent 70%); animation: glow-b 13s ease-in-out infinite alternate; }
+@keyframes glow-a { from { transform: translate3d(-7rem, -2rem, 0) scale(0.92); opacity: 0.7; } to { transform: translate3d(12rem, 2.5rem, 0) scale(1.14); opacity: 1; } }
+@keyframes glow-b { from { transform: translate3d(9rem, 1.5rem, 0) scale(1.1); opacity: 0.25; } to { transform: translate3d(-14rem, -1rem, 0) scale(0.9); opacity: 0.9; } }
+@media (prefers-reduced-motion: reduce) { .stage-glow::before, .stage-glow::after { animation: none; } }
 .stage-rings { position: relative; display: grid; place-items: center; width: 6rem; height: 6rem; }
 .stage-rings b { position: relative; display: grid; place-items: center; width: 5.25rem; height: 5.25rem; border-radius: 50%; background: var(--color-brand); color: #1d1b19; font-size: 2rem; animation: pin-pop 0.6s cubic-bezier(0.22, 1.25, 0.36, 1) backwards; }
 .stage-rings i { position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid rgb(244 138 51 / 0.65); animation: stage-ring 3.6s ease-out infinite; opacity: 0; }
@@ -718,3 +724,22 @@ html[data-app] .reader-bar { top: 3.75rem; }
 .reader { overflow-x: auto; overscroll-behavior-x: contain; }
 .reader-page { width: calc(100% * var(--z, 1)); max-width: calc(900px * var(--z, 1)); margin: 0 auto 0.75rem; border-radius: 0.5rem; background: #fff; box-shadow: 0 0 0 1px var(--color-line); overflow: hidden; }
 .reader-page canvas { display: block; width: 100%; height: 100%; }
+
+/* ── Occasions ────────────────────────────────────────────────────────────── */
+/* What falls: the span goes down, the i inside it sways. Nothing here can be pressed. */
+.occ-fall { position: fixed; inset: 0; z-index: 45; overflow: hidden; pointer-events: none; }
+.occ-fall span { position: absolute; top: 0; width: var(--size); opacity: 0; will-change: transform; animation: occ-fall var(--time) var(--wait) cubic-bezier(0.35, 0.15, 0.65, 0.9) forwards; }
+.occ-fall i { display: block; animation: occ-sway var(--sway) ease-in-out infinite alternate; }
+.occ-fall svg, .occ-pic svg { display: block; width: 100%; height: auto; }
+.occ-fall[data-effect='lanterns'] i { transform-origin: 50% 0; animation-name: occ-swing; }
+@keyframes occ-fall { 0% { transform: translate3d(0, -4rem, 0) rotate(0); opacity: 0; } 8% { opacity: 0.95; } 82% { opacity: 0.95; } 100% { transform: translate3d(var(--drift), 104vh, 0) rotate(var(--turn)); opacity: 0; } }
+@keyframes occ-sway { from { transform: translateX(-0.9rem) rotate(-24deg); } to { transform: translateX(0.9rem) rotate(24deg); } }
+@keyframes occ-swing { from { transform: rotate(-11deg); } to { transform: rotate(11deg); } }
+.occ-note { position: fixed; z-index: 46; top: calc(4.75rem + env(safe-area-inset-top, 0px)); left: 50%; display: flex; align-items: flex-start; gap: 0.875rem; width: min(26rem, calc(100vw - 2rem)); padding: 1rem; border: 1px solid var(--color-line); border-radius: 1.25rem; background: var(--color-surface); color: var(--color-ink); box-shadow: 0 18px 50px -18px rgb(15 23 42 / 0.4); transform: translateX(-50%); animation: occ-in 0.5s cubic-bezier(0.22, 1.2, 0.36, 1) backwards; }
+@keyframes occ-in { from { opacity: 0; transform: translate(-50%, -1.25rem) scale(0.96); } }
+.occ-pic { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; padding: 0.6rem; border-radius: 0.875rem; background: color-mix(in srgb, currentColor 14%, transparent); transition: transform 0.2s; }
+.occ-pic svg { max-height: 1.6rem; }
+.occ-pic:active { transform: scale(0.92); }
+.occ-go { display: inline-flex; align-items: center; min-height: 2.5rem; margin-top: 0.625rem; padding: 0 1.125rem; border-radius: 99px; background: var(--color-brand); color: #1d1b19; font-size: 0.875rem; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .occ-note { animation: none; } }
+@media print { .occ-fall, .occ-note { display: none; } }

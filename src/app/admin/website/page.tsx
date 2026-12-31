@@ -2,7 +2,7 @@ import { Skeleton } from '@/components/Skeleton';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { BookOpenText, CircleHelp, ShieldCheck, Clapperboard, ExternalLink, GraduationCap, HandHeart, HeartHandshake, Images, Megaphone, MessageSquareQuote, Tent } from 'lucide-react';
+import { BookOpenText, CircleHelp, ShieldCheck, Clapperboard, ExternalLink, GraduationCap, HandHeart, HeartHandshake, Images, Megaphone, MessageSquareQuote, PartyPopper, Tent } from 'lucide-react';
 import { query } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { HomeEditor, type Banner } from '../homepage/HomeEditor';
@@ -12,6 +12,7 @@ import { CounselingRequests, type CounselingRow } from './CounselingRequests';
 import type { CounselingStatus } from '@/lib/counseling';
 import { OfficialNumbers, type ReportRow } from './OfficialNumbers';
 import { Campaigns, type CampaignRow } from './Campaigns';
+import { Occasions, type OccasionRow } from './Occasions';
 import { cleanCampaign } from '@/lib/campaign';
 import { HomeItems } from './HomeItems';
 import { Blogs, type BlogRow } from './Blogs';
@@ -24,6 +25,7 @@ export const metadata = { title: 'Website settings' };
 const TABS = [
   { id: 'banners', label: 'Banners', icon: Images, note: 'Pictures that slide at the top of the home page. With none, a course banner is made from your batches.' },
   { id: 'campaigns', label: 'Campaigns', icon: Tent, note: 'A page of its own for an Umrah group, an event or a product. It also shows on the home page and to every student. People send their details on WhatsApp.' },
+  { id: 'occasions', label: 'Occasions', icon: PartyPopper, note: 'For a few days, petals or crescents fall when the LMS opens, with a small note: Ramadan, Eid, a new course. Nothing starts by itself. You make it, look at the preview and switch it on.' },
   { id: 'courses', label: 'Courses & popup', icon: Megaphone, note: 'Which batches the home page shows, and which ones appear in the popup.' },
   { id: 'reviews', label: 'Reviews', icon: MessageSquareQuote, note: 'Students write reviews from their own account, with stars and an optional short video. Approve the ones to show on the home page.' },
   { id: 'videos', label: 'Videos', icon: Clapperboard, note: 'YouTube videos on the home page. Paste a link; it plays on the page without leaving the site.' },
@@ -62,6 +64,7 @@ async function Body({ searchParams }: { searchParams: PageProps<'/admin/website'
       <p className="mb-5 mt-4 text-sm text-muted">{now.note}</p>
       {tab === 'banners' && <Banners />}
       {tab === 'campaigns' && <CampaignsTab />}
+      {tab === 'occasions' && <OccasionsTab />}
       {tab === 'courses' && <Courses />}
       {tab === 'welfare' && <Welfare canEdit={user.role === 'admin'} />}
       {tab === 'reviews' && (
@@ -80,6 +83,15 @@ async function Body({ searchParams }: { searchParams: PageProps<'/admin/website'
       {tab === 'counseling' && <CounselingTab />}
     </>
   );
+}
+
+async function OccasionsTab() {
+  const rows = await query<Omit<OccasionRow, 'id'> & { id: string }>(
+    `SELECT id, title, note, effect, link, button, to_char(starts, 'YYYY-MM-DD') AS starts, to_char(ends, 'YYYY-MM-DD') AS ends, visible,
+            CASE WHEN ends < d THEN 'over' WHEN starts > d THEN 'waits' ELSE 'now' END AS time
+       FROM occasions, (SELECT (now() AT TIME ZONE 'Asia/Karachi')::date AS d) t WHERE NOT archived ORDER BY starts DESC, id DESC`
+  );
+  return <Occasions rows={rows.map((r) => ({ ...r, id: Number(r.id) }))} />;
 }
 
 async function CampaignsTab() {

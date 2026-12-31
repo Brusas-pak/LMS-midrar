@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Amiri, DM_Sans, Great_Vibes } from 'next/font/google';
 import { VersionWatch } from '@/components/VersionWatch';
 import { AppUpdate } from '@/components/AppUpdate';
+import { Occasion } from '@/components/Occasion';
 import { AppServiceWorker, OldAppNotice } from '@/components/AppInstall';
 import { AppBack } from '@/components/AppBack';
 import { Suspense } from 'react';
@@ -67,6 +68,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
         <AppServiceWorker />
         <OldAppNotice />
         <AppUpdate />
+        <Occasion />
       </body>
     </html>
   );

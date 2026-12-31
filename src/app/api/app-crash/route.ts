@@ -17,6 +17,8 @@ export async function POST(request: Request) {
   // Plain text only; long numbers (a meeting, a phone) and tokens never belong in a log.
   text = text.replace(/[^\x20-\x7e\n\t]/g, '').replace(/\d{8,}/g, '#').replace(/[A-Za-z0-9_-]{40,}/g, '#').slice(0, 11_500).trim();
   if (!text) return Response.json({ ok: false }, { status: 400 });
-  await audit(user.id, 'crash', 'app', null, { text });
+  // From 1.4.8 the app also sends the steps of a class whose small window was used, with nothing wrong.
+  const crashed = !/== Error\nNot a crash:[^\n]*$/.test(text);
+  await audit(user.id, crashed ? 'crash' : 'app_note', 'app', null, { text });
   return Response.json({ ok: true });
 }
