@@ -22,7 +22,7 @@ async function Content({ params, searchParams }: { params: Promise<{ id: string 
   const cards = current ? await deckCards(Number(current.id)) : [];
   return (
     <div className="space-y-4">
-      <Link href={`/admin/batches/${id}`} className="site-only inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
+      <Link href={`/admin/batches/${id}${current ? `?subject=${current.id}` : ''}`} className="site-only inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> {batch.course} · {batch.title}
       </Link>
       <div>

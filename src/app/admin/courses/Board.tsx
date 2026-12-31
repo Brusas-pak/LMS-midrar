@@ -2,7 +2,7 @@
 
 import { findGo } from '@/app/actions/find';
 
-import { useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { BatchCover } from '@/components/BatchCover';
@@ -121,6 +121,7 @@ function AppCourses({ data }: { data: BoardQualification[] }) {
   const [kind, setKind] = useState(data[0]?.id ?? 0);
   const [find, setFind] = useState('');
   const [open, setOpen] = useState<number | null>(null);
+  useFoldOnLeave(() => setOpen(null));
   const router = useRouter();
   const word = find.trim().toLowerCase();
   const q = data.find((x) => x.id === kind) ?? data[0];
@@ -222,8 +223,15 @@ function Column({ q, canEdit }: { q: BoardQualification; canEdit: boolean }) {
   );
 }
 
+/** Next keeps a page we left in memory as it was: what was opened here is folded on the way out, so it comes back tidy. */
+function useFoldOnLeave(fold: () => void) {
+  const run = useEffectEvent(fold);
+  useEffect(() => () => run(), []);
+}
+
 function CourseRow({ c, canEdit }: { c: BoardCourse; canEdit: boolean }) {
   const [open, setOpen] = useState(false);
+  useFoldOnLeave(() => setOpen(false));
   return (
     <div className="rounded-xl border border-line bg-surface">
       <div className="flex items-center gap-1 px-2 py-1.5">

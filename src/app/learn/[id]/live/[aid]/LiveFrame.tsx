@@ -10,14 +10,14 @@ import { Stage, type StageInfo } from './Stage';
  * Staff only (students: StudentLive.tsx). The teacher starts the class here in the portal, where it stays open on
  * every page, or in the Zoom Workplace app. Whoever starts first is the host.
  */
-export function LiveFrame({ activityId, backHref, info }: { activityId: number; backHref: string; info: StageInfo }) {
+export function LiveFrame({ activityId, backHref, back, info }: { activityId: number; backHref: string; back: string; info: StageInfo }) {
   const { open, left } = useClassDock();
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
 
   const here = () => {
     setMsg('');
-    if (!openClass({ id: activityId, title: info.title, href: `${backHref}/live/${activityId}`, back: backHref, staff: true })) setMsg(`You are in another class now: ${open?.title}. Leave it first.`);
+    if (!openClass({ id: activityId, title: info.title, href: `${backHref}/live/${activityId}`, back, staff: true })) setMsg(`You are in another class now: ${open?.title}. Leave it first.`);
   };
   const openApp = async () => {
     setMsg('');

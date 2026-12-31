@@ -60,6 +60,7 @@ export type Activity = {
   id: string;
   section_id: string;
   batch_id: string;
+  subject_id: string;
   kind: string;
   title: string;
   file_key: string | null;
@@ -78,7 +79,7 @@ export type Activity = {
 export async function openableActivity(user: CurrentUser, activityId: number): Promise<Activity | null> {
   if (!Number.isInteger(activityId)) return null;
   const base = `
-    SELECT a.id, a.section_id, s.batch_id, a.kind, a.title, a.file_key, a.file_name, a.mime, a.size_bytes,
+    SELECT a.id, a.section_id, s.batch_id, s.id AS subject_id, a.kind, a.title, a.file_key, a.file_name, a.mime, a.size_bytes,
            a.url, a.allow_download
       FROM activities a
       JOIN sections x ON x.id = a.section_id AND NOT x.archived

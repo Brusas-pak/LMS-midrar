@@ -12,10 +12,13 @@ import { ResultsBoard } from './ResultsBoard';
 
 export const metadata = { title: 'Results' };
 
-async function Content({ params }: { params: Promise<{ id: string }> }) {
+async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]/results'>) {
   const user = await requireUser('admin', 'trainer');
   const id = Number((await params).id);
   if (!Number.isInteger(id) || !(await staffCanSeeBatch(user, id))) notFound();
+  // The subject the person came from, only for the way back.
+  const from = Number((await searchParams).subject);
+  const keep = Number.isInteger(from) && from > 0 ? `subject=${from}` : '';
   const mine = await staffSubjects(user, id);
   const r = await batchResult(id, mine.all ? null : mine.ids);
   if (!r) notFound();
@@ -29,7 +32,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   for (const m of mails) lastMail[Number(m.user_id)] = { ok: m.ok, at: m.created_at };
   return (
     <>
-      <Link href={`/admin/batches/${id}`} className="site-only no-print mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
+      <Link href={`/admin/batches/${id}${keep && `?${keep}`}`} className="site-only no-print mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> {r.batch}
       </Link>
       {!mine.all && <p className="no-print mb-3 text-sm text-muted">Marks of your own subject only. The office releases the full result.</p>}
@@ -43,7 +46,7 @@ export default function ResultsPage(props: PageProps<'/admin/batches/[id]/result
   return (
     <div className="mx-auto max-w-[1680px]">
       <Suspense fallback={<Skeleton shape="report" />}>
-        <Content params={props.params} />
+        <Content {...props} />
       </Suspense>
     </div>
   );

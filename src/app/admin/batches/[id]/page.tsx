@@ -15,6 +15,7 @@ import { pkTime } from '@/lib/scheduleToday';
 import { zoomConfigured } from '@/lib/zoom';
 import { Students, type Enrolled } from './Students';
 import { CoverEditor } from './CoverEditor';
+import { Fold } from '@/components/Fold';
 import { SectionFold } from './SectionFold';
 import { CopySectionButton, PasteSection } from './SectionClipboard';
 import { Sortable } from '@/components/Sortable';
@@ -171,8 +172,8 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
         </section>
         <nav className="ap-seg !mb-0 mt-3.5" aria-label="Parts of this batch">
           <Link href={`/admin/batches/${batch.id}`} replace aria-current="page">Lessons</Link>
-          <Link href={`/admin/batches/${batch.id}/results`}>Results</Link>
-          <Link href={`/admin/batches/${batch.id}/report`}>Activity</Link>
+          <Link href={`/admin/batches/${batch.id}/results${current ? `?subject=${current.id}` : ''}`}>Results</Link>
+          <Link href={`/admin/batches/${batch.id}/report${current ? `?subject=${current.id}` : ''}`}>Activity</Link>
           <Link href={`/admin/batches/${batch.id}/cards${current ? `?subject=${current.id}` : ''}`}>Cards</Link>
         </nav>
       </div>
@@ -197,10 +198,10 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
               {editing ? <><Check size={16} /> Done editing</> : <><Pencil size={16} /> Edit content</>}
             </Link>
           )}
-          <Link href={`/admin/batches/${batch.id}/report`} className="btn bg-white/95 text-night hover:bg-white">
+          <Link href={`/admin/batches/${batch.id}/report${current ? `?subject=${current.id}` : ''}`} className="btn bg-white/95 text-night hover:bg-white">
             <BarChart3 size={16} /> Activity report
           </Link>
-          <Link href={`/admin/batches/${batch.id}/results`} className="btn bg-white/95 text-night hover:bg-white">
+          <Link href={`/admin/batches/${batch.id}/results${current ? `?subject=${current.id}` : ''}`} className="btn bg-white/95 text-night hover:bg-white">
             <ClipboardList size={16} /> Results
           </Link>
           <Link href={`/admin/batches/${batch.id}/cards${current ? `?subject=${current.id}` : ''}`} className="btn bg-white/95 text-night hover:bg-white">
@@ -369,7 +370,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
               {batch.short_desc && <p className="mt-3 border-t border-line pt-3 text-sm text-muted">{batch.short_desc}</p>}
             </aside>
           )}
-          <details className="group/st card h-fit" open>
+          <Fold className="group/st card h-fit">
             <summary className="flex cursor-pointer list-none items-center gap-2 p-4 [&::-webkit-details-marker]:hidden">
               <h2 className="flex-1 text-sm font-bold tracking-tight">Students ({enrolled.length})</h2>
               <ChevronDown size={17} className="text-muted transition group-open/st:rotate-180" />
@@ -377,7 +378,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
             <div className="px-4 pb-4">
               <Students rows={enrolled} isAdmin={canEdit} batchEnd={day(batch.end_date)} reopen={batchEnded ? undefined : { batchId: id, until: day(batch.end_date) }} />
             </div>
-          </details>
+          </Fold>
         </div>
       </div>
     </div>

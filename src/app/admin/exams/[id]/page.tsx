@@ -38,7 +38,7 @@ async function Content({ params }: PageProps<'/admin/exams/[id]'>) {
 
   return (
     <>
-      <Link href={`/admin/batches/${item.batch_id}`} className="site-only mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
+      <Link href={`/admin/batches/${item.batch_id}?subject=${item.subject_id}`} className="site-only mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> {item.batch} · {item.subject}
       </Link>
       <div className="mb-5 flex flex-wrap items-center gap-3">

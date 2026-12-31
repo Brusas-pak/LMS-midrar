@@ -34,7 +34,7 @@ async function Exam({ params }: PageProps<'/learn/[id]/exam/[aid]'>) {
 
   const header = (
     <>
-      <Link href={`/learn/${id}?tab=exams`} className="site-only mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
+      <Link href={`/learn/${id}?subject=${item.subject_id}&tab=exams`} className="site-only mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> Back to course
       </Link>
       <h1 dir="auto" className="text-2xl font-bold tracking-tight">

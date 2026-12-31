@@ -532,6 +532,8 @@ Then run `npm install`.
 
 126. **Occasions (31 Dec 2026)**: Website settings, Occasions. For a few days (45 at most) petals, leaves, crescents, lanterns or confetti fall for some seconds when the LMS opens, with a small note and an optional button. Admins only; a new one is off, nothing is added or switched on by itself. Table `occasions` (never deleted), rules in `src/lib/occasion.ts`, shown by `src/components/Occasion.tsx` from the public `/api/occasion` (only one that is on today; no drafts; up to a minute old). The effect plays once per opening, the note once a day per device; never over a class, an exam, a recording or another popup, and nothing falls when the phone's animations are off.
 
+127. **Tidy lists and Back to the same subject (31 Dec 2026)**: on a batch page the students list starts closed (`src/components/Fold.tsx`); courses opened in Course Management are closed again after leaving the page (Next keeps left pages in memory). "Back" from a class, file, recording, exam, cards, results or report returns to the subject it belongs to (`openableActivity` now also gives `subject_id`; results and report carry `?subject=` only for that link). App 1.4.8 on a real Fold 4: "Notes & files" kept the LMS in front, seen in its log.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

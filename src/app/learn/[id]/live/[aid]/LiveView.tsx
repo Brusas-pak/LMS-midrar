@@ -33,6 +33,8 @@ export async function LiveView({ user, batchId, activityId, backHref, backLabel 
     ),
   ]);
   const student = user.role === 'student';
+  // Back to the subject this class belongs to, not to the first one.
+  const back = `${backHref}?subject=${item.subject_id}`;
   const info: StageInfo = {
     title: item.title, course: about?.course ?? '', batch: about?.batch ?? '', teachers: about?.teachers ?? '',
     when: formatClassTime(live.start_at), startAt: new Date(live.start_at).toISOString(), state,
@@ -40,13 +42,13 @@ export async function LiveView({ user, batchId, activityId, backHref, backLabel 
 
   return (
     <>
-      <Link href={backHref} className="site-only mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
+      <Link href={back} className="site-only mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-dark">
         <ChevronLeft size={16} /> {backLabel}
       </Link>
       {student && (canJoin(state) || (state === 'ended' && mayStart(live))) ? (
-        <StudentLive key={state} me={user.id} activityId={Number(item.id)} batchId={batchId} info={info} />
+        <StudentLive key={state} me={user.id} activityId={Number(item.id)} batchId={batchId} back={back} info={info} />
       ) : !student ? (
-        <LiveFrame activityId={Number(item.id)} backHref={backHref} info={info} />
+        <LiveFrame activityId={Number(item.id)} backHref={backHref} back={back} info={info} />
       ) : state === 'upcoming' ? (
         // Counts to the moment Join opens; the page then turns into the waiting screen by itself.
         <Stage info={info}>
@@ -55,7 +57,7 @@ export async function LiveView({ user, batchId, activityId, backHref, backLabel 
       ) : (
         <Stage info={info} checks={false}>
           <p className="max-w-sm text-sm text-white/70">The recording shows in the course as soon as it is ready.</p>
-          <Link href={`${backHref}?tab=recordings`} className="btn-primary px-6 py-3"><PlayCircle size={17} /> See recordings</Link>
+          <Link href={`${back}&tab=recordings`} className="btn-primary px-6 py-3"><PlayCircle size={17} /> See recordings</Link>
         </Stage>
       )}
     </>
