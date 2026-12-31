@@ -499,6 +499,8 @@ Then run `npm install`.
    - The WhatsApp assistant reminds of each class 30 minutes before (was 45) and of each viva 10 minutes before, with its LMS link; vivas are in the morning list and in "aaj". `told` in its state holds the time too, so a moved class is reminded again. "Class starting soon" on phones works the same way.
    - Every LoR step is a new unread reminder (`lorNotes` keys); before, a step after one already read made no mark on the bell.
 
+118. **Fuller counseling page, covers for the last blogs (31 Dec 2026)**: `/counseling` now has the counsellors' photos at the top, a picture for each of the 12 kinds (`public/counseling`, a tap picks that kind in the form), and 14 questions (`COUNSELING_FAQS` in `lib/counseling.ts`), after almidrar.com/islamic-counseling. The promise "no records" was left out, because the LMS does keep the booking request. The three Arabic lesson posts have no picture on almidrar.com either, so covers were drawn for them; the co-parenting post got its own from there. They are data (`blog_posts.image_key`), changeable in Website > Blogs.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.
