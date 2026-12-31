@@ -524,6 +524,8 @@ Then run `npm install`.
    - *Limit:* `ZoomMtg.expel`, `endMeeting` and the app's `removeUser` were tested against a made-up Zoom, not in a real meeting.
    - *Notes button in the app:* Zoom's small window sent the whole app to the back; `ZoomClass.java` now waits for Zoom's screen to stop and brings the LMS forward (1.4.6).
 
+123. **Zoom's list of apps hidden in class (31 Dec 2026)**: Zoom shows "Apps with real time access" (our own Marketplace app, "LMS embed", and who uses it). App 1.4.7 (code 13) hides the button and closes the list (`noApps` in `ZoomClass.java`); the web class hides it in CSS (`meeting.html`), as only Zoom's server can switch it off. In Zoom Workplace it stays, so the Marketplace app should carry a presentable name. If a real third-party app (an AI note taker) is ever used in classes, tell the students in another way: this notice is hidden.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

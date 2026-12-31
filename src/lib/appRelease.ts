@@ -8,7 +8,7 @@
  */
 export type Release = { version: string; code: number; href: string | null; size: string; from: number };
 export const LIGHT: Release & { href: string } = { version: '1.3.1', code: 6, href: '/app/AlMidrar-LMS-1.3.1.apk', size: '3 MB', from: 8 };
-export const FULL: Release = { version: '1.4.6', code: 12, href: null, size: '200 MB', from: 9 };
+export const FULL: Release = { version: '1.4.7', code: 13, href: null, size: '200 MB', from: 9 };
 
 /** The app that is open now, and what its phone can run. A null means the phone did not say. */
 export type Installed = { edition: 'light' | 'full'; code: number; android: number | null; bits64: boolean | null };

@@ -13,6 +13,8 @@
     #msg.hide { display: none; }
     #msg button.ghost { background: #3a3a3a; margin-left: 8px; }
     #msg button { margin-top: 14px; padding: 9px 18px; border: 0; border-radius: 10px; background: #f08a24; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+    /* Zoom's "Apps accessing content in this meeting": it only lists our own Marketplace app, with the names of those in the class. */
+    #app-signal, [aria-label="apps accessing content in this meeting" i], [class*="third-part-app-info"] { display: none !important; }
     /* Students: no meeting information (its link and passcode) and nothing to invite with. */
     body.student .meeting-info-icon__icon-wrap, body.student [aria-label="meeting information" i], body.student [class*="meeting-url-row"],
     body.student [aria-label*="invit" i] { display: none !important; }
