@@ -38,6 +38,37 @@ export function forgetStatus(meetingId: string) {
 const HOST_SEEN = `interval '90 seconds'`;
 
 /**
+ * Taught from our pages, and nobody of the staff is inside any more. Zoom still says "started" then, because it makes a
+ * student who stayed the host; a class without staff is no class. `left` seconds after the last one left (a page that is
+ * loaded again, a second teacher who is still in), `lost` seconds after the last sign of life. Not decided here when
+ * Zoom Workplace was opened for this class: from there nobody reports to us.
+ */
+const staffGone = (left: number, lost: number) => `COALESCE(
+  l.host_seen_at > l.start_at - interval '3 hours'
+  AND (l.app_at IS NULL OR l.app_at < l.start_at - interval '3 hours')
+  AND ((l.host_left_at >= l.host_seen_at AND l.host_left_at < now() - interval '${left} seconds') OR l.host_seen_at < now() - interval '${lost} seconds'), false)`;
+
+/**
+ * Students who are still inside must go now: the staff left a minute ago, or have not been heard of for two and a half.
+ * With `now`, for a student who wants to come in: nobody enters while no staff is inside, not even for a moment.
+ */
+export async function classWithoutStaff(activityId: number, now = false): Promise<boolean> {
+  return !!(await queryOne<{ gone: boolean }>(`SELECT ${now ? staffGone(0, 90) : staffGone(60, 150)} AS gone FROM live_classes l WHERE l.activity_id = $1`, [activityId]))?.gone;
+}
+
+/** Staff asked for Zoom's start link. */
+export const markWorkplace = (activityId: number) => query('UPDATE live_classes SET app_at = now() WHERE activity_id = $1', [activityId]);
+
+/** The host ended the class for everybody: over at once, whatever Zoom still says. */
+export async function markEnded(activityId: number) {
+  const r = await queryOne<{ zoom_meeting_id: string }>(
+    "UPDATE live_classes SET host_left_at = now() - interval '5 minutes', host_seen_at = now() - interval '5 minutes', app_at = NULL WHERE activity_id = $1 AND host_started_at IS NOT NULL RETURNING zoom_meeting_id",
+    [activityId]
+  );
+  if (r) forgetStatus(r.zoom_meeting_id);
+}
+
+/**
  * on: a host's page says "I am inside the meeting" (on entering, then every 25 seconds). off: that page left.
  * Opening a start link does not count: the person may never start the class in the Zoom app.
  */
@@ -63,14 +94,15 @@ async function zoomStarted(meetingId: string, account: number | null): Promise<b
   const hit = statusCache.get(meetingId);
   if (hit && Date.now() - hit.at < (hit.started ? 10_000 : 8_000)) return hit.started;
   let started = false;
-  const ours = await query<{ on: boolean }>(
-    `SELECT COALESCE(host_seen_at > now() - ${HOST_SEEN} AND (host_left_at IS NULL OR host_left_at < host_seen_at), false) AS on
-       FROM live_classes WHERE zoom_meeting_id = $1`,
+  const ours = await query<{ on: boolean; gone: boolean }>(
+    `SELECT COALESCE(l.host_seen_at > now() - ${HOST_SEEN} AND (l.host_left_at IS NULL OR l.host_left_at < l.host_seen_at), false) AS on, ${staffGone(30, 90)} AS gone
+       FROM live_classes l WHERE l.zoom_meeting_id = $1`,
     [meetingId]
   );
   started = ours.some((r) => r.on);
   try {
-    if (!started) {
+    // Zoom is not asked about a class its staff has left: with a student still inside it would say "started".
+    if (!started && !(ours.length && ours.every((r) => r.gone))) {
       started = zoomConfigured() && (await getMeeting(meetingId, account)).status === 'started';
       // Taught from Zoom Workplace: remembered (once a minute), so its end is known too.
       if (started) await query("UPDATE live_classes SET on_air_at = now() WHERE zoom_meeting_id = $1 AND (on_air_at IS NULL OR on_air_at < now() - interval '1 minute')", [meetingId]);

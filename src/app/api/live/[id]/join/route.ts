@@ -1,9 +1,9 @@
 import { getCurrentUser } from '@/lib/auth';
 import { hit, tooMany } from '@/lib/rateLimit';
 import { openableActivity } from '@/lib/access';
-import { classStatus, formatClassTime, getLiveClass, opensAt } from '@/lib/live';
+import { classStatus, classWithoutStaff, formatClassTime, getLiveClass, opensAt } from '@/lib/live';
 import { claimDevice, cleanDevice } from '@/lib/liveDevice';
-import { hostZak, sdkSignature, staffKey, zoomConfigured } from '@/lib/zoom';
+import { hostZak, sdkSignature, staffKey, studentKey, zoomConfigured } from '@/lib/zoom';
 
 /** Everything the in-page Zoom client needs to join, for a user allowed to open this class now. */
 export async function POST(request: Request, ctx: RouteContext<'/api/live/[id]/join'>) {
@@ -29,6 +29,10 @@ export async function POST(request: Request, ctx: RouteContext<'/api/live/[id]/j
       : 'This class has ended.';
     return Response.json({ ok: false, error, status: state }, { status: 403 });
   }
+  // The staff has just left and Zoom still says "on" (another student is inside): wait outside. A second teacher who is
+  // still in, or one who comes back, reports within seconds, and the page tries again by itself.
+  if (user.role === 'student' && (await classWithoutStaff(id, true)))
+    return Response.json({ ok: false, error: 'The teacher is not in the class right now.', status: 'waiting' }, { status: 403 });
 
   // One device per student per class.
   let moved = false;
@@ -67,7 +71,7 @@ export async function POST(request: Request, ctx: RouteContext<'/api/live/[id]/j
       title: item?.title ?? '',
       userName: user.name,
       userEmail: user.email,
-      customerKey: user.role === 'student' ? '' : staffKey(id),
+      customerKey: user.role === 'student' ? studentKey(id) : staffKey(id),
       track: user.role === 'student',
       moved,
     },

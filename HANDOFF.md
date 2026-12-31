@@ -510,6 +510,20 @@ Then run `npm install`.
    - Staff batch page: files, classes and exams are `Link`s. A plain `<a>` reloaded the page and dropped the open class.
    - Device list: our app is "LMS app"; a phone's Chrome in "Desktop site" mode is no longer called a Linux computer.
 
+121. **"A new version is available" inside the app (31 Dec 2026)**: `AppUpdate.tsx` shows it when the app opens or comes back, only when this phone can run the newer app. All releases are in `src/lib/appRelease.ts` (the download page reads it too); change it with every new app.
+   - The full app (Zoom's screens) is offered to 64-bit phones with Android 9 or newer. Older phones hear nothing about it; they are only told of a newer light app.
+   - `FULL.href` is null until the 200 MB file has a place to be downloaded from. Until then nobody sees the popup for it.
+   - Never during a class, an exam or a recording, nor before sign-in. "Later" holds for a day, for that version only.
+   - App 1.4.6 (code 12) answers `appInfo` (code, Android version, 64-bit). Older apps are recognised by what they can do.
+
+122. **No class without staff, End instead of Leave, nobody from outside (31 Dec 2026)**
+   - *Why:* staff pressed Leave, Zoom made a student the host, Zoom kept saying "started", and the LMS believed it.
+   - *Rule:* while no staff is inside, students cannot come in (at once), those inside are taken out 60 s after staff left (150 s after the last sign of them), and the class is not "live" (`staffGone`, `classWithoutStaff` in `src/lib/live.ts`). `hostend` ends it at once. A class run from Zoom Workplace (`live_classes.app_at`) still goes by Zoom's own word.
+   - *End:* the host's button is End (web, card, app 1.4.6); a co-host still sees Leave. Leaving as host is in Zoom's own End button. App 1.4.5 opens Zoom's screen instead, its plugin has no `zoomEnd`.
+   - *Outsiders:* the join answer carries a signed mark (`studentKey`/`staffKey` in `src/lib/zoom.ts`). The host's page or app asks `op: 'people'` (`src/lib/liveGuest.ts`) and removes whoever has no mark; names are the fallback, written to the audit log as `remove_outsider`. It works only while the host is in the LMS, not in Workplace. Students see no meeting information and no invite button.
+   - *Limit:* `ZoomMtg.expel`, `endMeeting` and the app's `removeUser` were tested against a made-up Zoom, not in a real meeting.
+   - *Notes button in the app:* Zoom's small window sent the whole app to the back; `ZoomClass.java` now waits for Zoom's screen to stop and brings the LMS forward (1.4.6).
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

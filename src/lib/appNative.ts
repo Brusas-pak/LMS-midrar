@@ -1,5 +1,7 @@
 'use client';
 
+import type { Installed } from './appRelease';
+
 /**
  * Browser things a phone app's WebView cannot do by itself, done by our Android app (AppTools plugin).
  * Outside the app (or in an older app without the plugin) the normal browser way is used.
@@ -11,14 +13,17 @@ type AppTools = {
   classOff?: () => Promise<void>;
   lastCrash: () => Promise<{ text: string }>;
   crashSent: () => Promise<void>;
+  appInfo?: () => Promise<{ code: number; android: number; bits64: boolean }>;
   zoomOpen: (o: object) => Promise<void>;
   zoomBack: () => Promise<void>;
   zoomSmall: () => Promise<void>;
   zoomLeave: () => Promise<void>;
+  zoomEnd?: () => Promise<void>;
+  zoomRemove?: (o: { id: string }) => Promise<void>;
   zoomCoHost: (o: { id: string; key: string }) => Promise<void>;
   addListener: (event: 'zoom', fn: (e: ZoomEvent) => void) => Promise<{ remove: () => Promise<void> }>;
 };
-export type ZoomEvent = { type: 'joined' | 'left' | 'failed' | 'tick' | 'small'; error?: string; host?: boolean; staff?: { id: string; key: string }[] };
+export type ZoomEvent = { type: 'joined' | 'left' | 'failed' | 'tick' | 'small'; error?: string; host?: boolean; people?: { id: string; key: string; name: string }[]; staff?: { id: string; key: string }[] };
 type Cap = { PluginHeaders?: { name: string; methods?: { name: string }[] }[]; isNativePlatform?: () => boolean; Plugins?: { AppTools?: AppTools }; registerPlugin?: (name: string) => AppTools };
 
 function tools(): AppTools | null {
@@ -40,6 +45,26 @@ export function classInApp(on: boolean, title = '') {
 
 const appCan = (method: string) =>
   !!(window as unknown as { Capacitor?: Cap }).Capacitor?.PluginHeaders?.some((p) => p.name === 'AppTools' && p.methods?.some((m) => m.name === method));
+
+/** Which of our apps this is. Null in a browser. Apps before 1.4.6 cannot say it: known by what they can do. */
+export async function installedApp(): Promise<Installed | null> {
+  const t = tools();
+  if (!t) return null;
+  const edition = appCan('zoomOpen') ? 'full' : 'light';
+  if (appCan('appInfo')) {
+    try {
+      const i = await t.appInfo!();
+      return { edition, code: Number(i.code) || 0, android: Number(i.android) || null, bits64: !!i.bits64 };
+    } catch {
+      return null;
+    }
+  }
+  const code = appCan('zoomSmall') ? 11 : appCan('crashSent') ? 10 : edition === 'full' ? 7 : 6;
+  const m = /Android (\d+)/.exec(navigator.userAgent);
+  // A 64-bit phone says aarch64, or armv8l to a 32-bit page; a real 32-bit phone says armv7l.
+  const cpu = navigator.platform;
+  return { edition, code, android: m ? Number(m[1]) : null, bits64: /aarch64|armv8/i.test(cpu) ? true : /armv7/i.test(cpu) ? false : null };
+}
 
 /** The app closed by itself last time: its reason goes to the audit log. Quiet on every other start and in a browser. */
 let crashAsked = false;
@@ -81,6 +106,9 @@ export function zoomInApp() {
       t.zoomOpen({ signature: c.signature, meetingNumber: String(c.meetingNumber), passWord: c.passWord ?? '', userName: c.userName, userEmail: c.userEmail ?? '', zak: c.zak ?? '', customerKey: c.customerKey ?? '', host: !!c.host }),
     back: () => quiet(t.zoomBack()),
     leave: () => quiet(t.zoomLeave()),
+    /** Ends the class for everybody; fails when this person is not the host. Null before 1.4.6: Zoom's own button does it. */
+    end: appCan('zoomEnd') ? () => t.zoomEnd!() : null,
+    remove: (id: string) => appCan('zoomRemove') && quiet(t.zoomRemove!({ id })),
     coHost: (id: string, key: string) => quiet(t.zoomCoHost({ id, key })),
     listen: (fn: (e: ZoomEvent) => void) => {
       const l = t.addListener('zoom', fn);

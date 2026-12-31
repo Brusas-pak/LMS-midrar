@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { LogOut, Minimize2, Smartphone, Video } from 'lucide-react';
 import { NotesBubble } from './NotesBubble';
 import { holdStorage, zoomInApp, type ZoomEvent } from '@/lib/appNative';
-import { classClosed, classHands, classOnWeb, classPhase, phaseNow, takeClassHere, useClassDock, type OpenClass } from '@/lib/classDock';
+import { classClosed, classHands, classHelper, classOnWeb, endsClass, classPhase, phaseNow, takeClassHere, useClassDock, type OpenClass } from '@/lib/classDock';
 
 type Join = {
   ok: boolean; error?: string; status?: string; busy?: boolean; moved?: boolean; host?: boolean; track?: boolean;
@@ -30,7 +30,11 @@ function deviceId() {
  * them: it asks the server for the class, counts the attendance on the app's ticks, and brings the person back in.
  */
 export function NativeClass({ open }: { open: OpenClass }) {
-  const { phase, takeover, turn } = useClassDock();
+  const dock = useClassDock();
+  const { phase, takeover, turn } = dock;
+  const ends = endsClass(dock);
+  const [ask, setAsk] = useState<'' | 'end' | 'ending' | 'not'>('');
+  const ended = useRef(false);
   const path = usePathname();
   const router = useRouter();
   const [note, setNote] = useState('Opening the class…');
@@ -48,6 +52,23 @@ export function NativeClass({ open }: { open: OpenClass }) {
     let over = false, inside = false, att: number | null = null, busy = false, ticks = 0, me: Join | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const asked = new Set<string>();
+    // Only people the LMS let in stay: the host's app asks the server about each new person, on the second look.
+    const known = new Set<string>(), seen = new Set<string>();
+    const guard = async (people: NonNullable<ZoomEvent['people']>) => {
+      const fresh = people.filter((p) => !known.has(p.id) && seen.has(p.id)).slice(0, 150);
+      people.forEach((p) => seen.add(p.id));
+      if (!fresh.length) return;
+      const names = new Set(fresh.map((p) => p.name));
+      const same = people.filter((p) => names.has(p.name) && !fresh.includes(p)).slice(0, 150);
+      try {
+        const r = (await post({ op: 'people', who: [...same, ...fresh] })) as { remove?: string[] };
+        if (over || !r?.remove) return;
+        for (const p of fresh) {
+          if (r.remove.includes(p.id)) zoom.remove(p.id);
+          else known.add(p.id);
+        }
+      } catch {}
+    };
     const putBack = holdStorage();
     const post = (body: object) =>
       fetch(`/api/live/${id}/attend`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ device, att, ...body }), keepalive: true }).then((r) => r.json());
@@ -68,6 +89,10 @@ export function NativeClass({ open }: { open: OpenClass }) {
           inside = false;
           classPhase('kicked');
           zoom.leave();
+        } else if (r?.over) {
+          // The staff has left: the class is over, nobody stays in it alone.
+          att = null;
+          zoom.leave();
         } else if (!att && r?.ok && r.att) att = r.att;
         else if (att && r?.gone) att = null;
       } catch {}
@@ -75,7 +100,7 @@ export function NativeClass({ open }: { open: OpenClass }) {
     };
     const left = () => {
       if (me?.track && att) post({ op: 'leave' }).catch(() => {});
-      if (me && !me.track) post({ op: 'hostleave' }).catch(() => {});
+      if (me && !me.track) post({ op: ended.current ? 'hostend' : 'hostleave' }).catch(() => {});
       att = null;
     };
 
@@ -94,10 +119,12 @@ export function NativeClass({ open }: { open: OpenClass }) {
         else post({ op: 'host' }).catch(() => {});
       } else if (e.type === 'tick') {
         if (me?.track) return void beat();
-        // The host tells the server the class is on, and makes staff who join later co-host.
-        if (e.host && ++ticks % 2 === 1) post({ op: 'host' }).catch(() => {});
+        // Staff tell the server they are inside; the host also makes staff who join later co-host.
+        classHelper(!e.host);
+        if (++ticks % 2 === 1) post({ op: 'host' }).catch(() => {});
+        if (e.host && e.people) void guard(e.people);
         for (const p of e.staff ?? []) {
-          if (p.key === me?.customerKey || asked.has(p.key)) continue;
+          if (!p.key.startsWith('s') || p.key === me?.customerKey || asked.has(p.key)) continue;
           asked.add(p.key);
           post({ op: 'staffkey', key: p.key }).then((r) => r?.ok && zoom.coHost(p.id, p.key)).catch(() => asked.delete(p.key));
         }
@@ -162,8 +189,23 @@ export function NativeClass({ open }: { open: OpenClass }) {
     // Zoom answers "left" by itself; when it never opened, close here.
     if (phase !== 'in') classClosed();
   };
+  const end = async () => {
+    const stop = zoomInApp()?.end;
+    if (!stop) return;
+    setAsk('ending');
+    ended.current = true;
+    try {
+      await stop();
+    } catch {
+      ended.current = false;
+      setAsk('not');
+    }
+  };
+  // Apps before 1.4.6 cannot end a class from here: the way is Zoom's own End button.
+  const askEnd = () => (zoomInApp()?.end ? setAsk('end') : void zoomInApp()?.back());
   useEffect(() =>
     classHands({
+      askEnd: () => (zoomInApp()?.end ? setAsk('end') : void zoomInApp()?.back()),
       leave: () => {
         zoomInApp()?.leave();
         if (phaseNow() !== 'in') classClosed();
@@ -176,14 +218,30 @@ export function NativeClass({ open }: { open: OpenClass }) {
   const pad = open.me && !open.staff && !stuck && (phase === 'in' || notes)
     ? <NotesBubble me={open.me} id={id} title={title} place={full ? 'page' : 'strip'} open={notes} onOpen={setNotes} /> : null;
 
+  const endAsk = ask && (
+    <div className="class-end" role="alertdialog" aria-modal="true" aria-label="End the class?">
+      <div>
+        <b>{ask === 'not' ? 'The class was not ended' : ask === 'ending' ? 'Ending the class…' : 'End the class?'}</b>
+        <p>{ask === 'not' ? 'Only the host can end it for everybody. Go back to the class and use Zoom\u2019s own End button.' : 'It ends for everybody. To leave and let another host go on, use Zoom\u2019s own End button.'}</p>
+        {ask !== 'ending' && (
+          <span>
+            <button type="button" onClick={() => setAsk('')}>{ask === 'not' ? 'OK' : 'Go on'}</button>
+            {ask === 'end' && <button type="button" className="end" onClick={end}>End class</button>}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+
   if (!full)
     return (
       <>
       <div className="class-native" role="region" aria-label={`Live class: ${title}`}>
         <span className="live-dot shrink-0" />
         <button type="button" className="min-w-0 flex-1 truncate text-left" dir="auto" onClick={() => (phase === 'in' ? back() : router.push(open.href))}>{phase === 'in' ? 'You are in the class' : 'Opening the class…'}<small dir="auto">{title}</small></button>
-        <button type="button" className="leave" onClick={leave}><LogOut size={16} /> Leave</button>
+        <button type="button" className="leave" onClick={ends ? askEnd : leave}><LogOut size={16} /> {ends ? 'End' : 'Leave'}</button>
       </div>
+      {endAsk}
       {pad}
       </>
     );
@@ -212,7 +270,7 @@ export function NativeClass({ open }: { open: OpenClass }) {
               <b>{note}</b>
               {phase === 'in' && <p>The class goes on. You can look at other pages and come back.</p>}
               <span>
-                <button type="button" onClick={failed ? classClosed : leave}>{failed ? 'Close' : 'Leave'}</button>
+                <button type="button" onClick={failed ? classClosed : ends ? askEnd : leave}>{failed ? 'Close' : ends ? 'End class' : 'Leave'}</button>
                 {phase === 'in' && <button type="button" className="go" onClick={back}>Back to the class</button>}
                 {failed && (
                   <button
@@ -234,6 +292,7 @@ export function NativeClass({ open }: { open: OpenClass }) {
         </div>
       </div>
     </div>
+    {endAsk}
     {pad}
     </>
   );

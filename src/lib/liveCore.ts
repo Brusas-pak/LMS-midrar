@@ -120,7 +120,7 @@ export async function changeLive(adminId: number, activityId: number, title: str
   }
   await query('UPDATE activities SET title = $2 WHERE id = $1', [id, t]);
   await query(
-    `UPDATE live_classes SET start_at = $2, duration_min = $3, zoom_meeting_id = $4, zoom_passcode = COALESCE($5, zoom_passcode)${moved || passcode !== null ? ', host_started_at = NULL, host_left_at = NULL, on_air_at = NULL' : ''}
+    `UPDATE live_classes SET start_at = $2, duration_min = $3, zoom_meeting_id = $4, zoom_passcode = COALESCE($5, zoom_passcode)${moved || passcode !== null ? ', host_started_at = NULL, host_left_at = NULL, host_seen_at = NULL, on_air_at = NULL, app_at = NULL' : ''}
       WHERE activity_id = $1`,
     [id, start.toISOString(), dur, meetingId, passcode]
   );

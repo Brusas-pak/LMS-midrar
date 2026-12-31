@@ -13,6 +13,13 @@
     #msg.hide { display: none; }
     #msg button.ghost { background: #3a3a3a; margin-left: 8px; }
     #msg button { margin-top: 14px; padding: 9px 18px; border: 0; border-radius: 10px; background: #f08a24; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+    /* Students: no meeting information (its link and passcode) and nothing to invite with. */
+    body.student .meeting-info-icon__icon-wrap, body.student [aria-label="meeting information" i], body.student [class*="meeting-url-row"],
+    body.student [aria-label*="invit" i] { display: none !important; }
+    #note { position: fixed; z-index: 2147483646; left: 50%; bottom: 84px; transform: translateX(-50%); max-width: calc(100vw - 32px); padding: 10px 18px;
+            border-radius: 99px; background: #fff; color: #1d1b19; font-size: 14px; font-weight: 600; box-shadow: 0 8px 30px rgba(0,0,0,.4); }
+    /* Zoom makes a student its host when the staff is gone: no host tools, and the class closes by itself. */
+    body.student [aria-label*="host tools" i] { display: none !important; }
     /* Students: no participant list (button, side panel or window) and no annotate tools. */
     body.student [aria-label*="participants" i], body.student [aria-label*="Participants Settings" i],
     body.student .participants-section-container, body.student #wc-container-right .participants-wrapper__inner,
@@ -45,6 +52,7 @@
 <body>
   <div id="msg"><div><div class="ring"></div>Opening the class…</div></div>
   <div id="wm"></div>
+  <div id="note" role="status" hidden></div>
   <script>
   (function () {
     var qs = new URLSearchParams(location.search);
@@ -98,6 +106,7 @@
     function takeHere() { location.replace(here + '&t=1'); }
     function tell(type) {
       if (tabMode) {
+        if (type === 'notended') alert('Only the host can end the class.');
         if (type === 'busy') say('This class is already open on another device. You can be in a class on one device only.', 'Use this device', takeHere);
         if (type === 'kicked') say('This class was opened on another device.', 'Use this device', takeHere);
         return;
@@ -113,6 +122,8 @@
         .then(function (r) {
           // Another device took this class over: leave here.
           if (r && r.kicked) quit('device');
+          // The staff has left: the class is over, nobody stays in it alone.
+          if (r && r.over) quit('over');
           return r;
         });
     }
@@ -136,7 +147,7 @@
       if (beating || quitting) return;
       beating = true;
       attend(att ? 'ping' : 'join').then(function (r) {
-        if (!r || r.kicked) return;
+        if (!r || r.kicked || r.over) return;
         if (!att && r.ok && r.att) att = r.att;
         else if (att && r.gone) att = null;
       }).catch(function () {}).then(function () { beating = false; });
@@ -210,7 +221,47 @@
 
     // Whoever starts the class (teacher or admin) is its host. The host's page makes staff who come later co-host by
     // itself. Zoom allows co-hosts only on a paid account with "Co-host" on; on a free one nothing is tried.
-    var asked = {}, coOn = null;
+    var asked = {}, coOn = null, roleTold = null;
+    // Only people the LMS let in stay in the class. Somebody with a passed-on Zoom link has no mark from the server:
+    // the host's page asks the server about each new person (on the second look, when Zoom surely knows them) and removes them.
+    var known = {}, seen = {}, guarding = false, noteTimer = null;
+    function person(u) { return { id: u.userId, key: u.customerKey || '', name: u.userName || '' }; }
+    function guard(all) {
+      if (guarding || quitting) return;
+      var fresh = all.filter(function (u) {
+        if (u.self || u.isHost || u.isCoHost || known[u.userId]) return false;
+        seen[u.userId] = (seen[u.userId] || 0) + 1;
+        return seen[u.userId] > 1;
+      }).slice(0, 150);
+      if (!fresh.length) return;
+      var names = {};
+      fresh.forEach(function (u) { names[u.userName] = 1; });
+      // Others with the same name go along, so one student's place is not taken twice.
+      var same = all.filter(function (u) { return names[u.userName] && fresh.indexOf(u) < 0; }).slice(0, 150);
+      guarding = true;
+      fetch('/api/live/' + id + '/attend', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'people', who: same.concat(fresh).map(person) }) })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (r) {
+          guarding = false;
+          if (!r || !r.remove) return;
+          var out = {}, n = 0;
+          r.remove.forEach(function (x) { out[x] = 1; });
+          fresh.forEach(function (u) {
+            if (!out[u.userId]) { known[u.userId] = 1; return; }
+            n++;
+            // One after the other: Zoom takes one such request at a time.
+            setTimeout(function () { ZoomMtg.expel({ userId: u.userId, success: function () { known[u.userId] = 1; }, error: function (e) { console.error(e); } }); }, n * 1200);
+          });
+          if (!n) return;
+          var box = document.getElementById('note');
+          box.textContent = n === 1 ? 'Removed a person who did not come through the LMS.' : 'Removed ' + n + ' people who did not come through the LMS.';
+          box.hidden = false;
+          clearTimeout(noteTimer);
+          noteTimer = setTimeout(function () { box.hidden = true; }, 8000);
+        })
+        .catch(function () { guarding = false; });
+    }
+
     function staffCheck(mine) {
       try {
         ZoomMtg.getAttendeeslist({ success: function (x) {
@@ -218,8 +269,10 @@
           var me = all.filter(function (u) { return u.self; })[0];
           if (!me) return;
           // Only the real host's leaving means the class may be over.
+          if (roleTold !== !!me.isHost) { roleTold = !!me.isHost; tell(roleTold ? 'host' : 'cohost'); }
           isHost = !!me.isHost;
           if (!isHost) return;
+          guard(all);
           if (coOn === null) {
             return ZoomMtg.getCurrentMeetingInfo({ success: function (i) { coOn = !!(i && i.result && i.result.isCOHostEnabled); }, error: function () {} });
           }
@@ -227,7 +280,7 @@
           all.forEach(function (u) {
             var k = u.customerKey;
             // Each mark counts once and for one person only, so a copied mark is worth nothing.
-            if (u.self || u.isHost || u.isCoHost || !k || k === mine || asked[k]) return;
+            if (u.self || u.isHost || u.isCoHost || !k || k[0] !== 's' || k === mine || asked[k]) return;
             if (all.filter(function (o) { return o.customerKey === k; }).length > 1) { asked[k] = 1; return; }
             asked[k] = 1;
             fetch('/api/live/' + id + '/attend', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'staffkey', key: k }) })
@@ -288,7 +341,7 @@
               customerKey: c.customerKey || undefined,
               success: function () {
                 tell('joined');
-                if (c.host) { cameraOn(); setInterval(function () { staffCheck(c.customerKey); }, 8000); hostIn(); hostTimer = setInterval(hostIn, 25000); }
+                if (c.host) { cameraOn(); setTimeout(function () { staffCheck(c.customerKey); }, 2500); setInterval(function () { staffCheck(c.customerKey); }, 8000); hostIn(); hostTimer = setInterval(hostIn, 25000); }
                 wm.textContent = c.userEmail;
                 wm.style.display = 'block';
                 var move = function () {
@@ -323,6 +376,21 @@
         });
     }
 
+    // The portal's own End button (staff who are the host): the class ends for everybody, in Zoom and in the LMS.
+    window.addEventListener('message', function (e) {
+      if (tabMode || e.source !== parent || e.origin !== location.origin || !e.data || e.data.source !== 'lms-dock' || e.data.op !== 'end' || quitting || !hostTimer) return;
+      var answered = false;
+      var no = function (x) { if (answered) return; answered = true; if (x) console.error(x); tell('notended'); };
+      var done = function () {
+        if (answered) return;
+        answered = quitting = true;
+        clearInterval(hostTimer); hostTimer = null;
+        attend('hostend', true);
+        setTimeout(function () { location.replace(leftUrl); }, 1200);
+      };
+      try { ZoomMtg.endMeeting({ success: done, error: no }); } catch (x) { no(x); }
+      setTimeout(no, 8000);
+    });
     // The portal's own Leave button (this page runs in a frame there).
     window.addEventListener('message', function (e) {
       if (tabMode || e.source !== parent || e.origin !== location.origin || !e.data || e.data.source !== 'lms-dock' || e.data.op !== 'leave' || quitting) return;

@@ -3,14 +3,15 @@
 import type { ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { LogOut } from 'lucide-react';
-import { backToClass, leaveClass, useClassDock } from '@/lib/classDock';
+import { backToClass, endsClass, leaveClass, useClassDock } from '@/lib/classDock';
 
 /**
  * Wherever a class can be joined: while this person is already in it, "Join" becomes "You are in the class" with the
  * way back and a Leave button. `title` makes it a card of its own, in place of a card that is one big link.
  */
 export function ClassHere({ id, title, className = '', children }: { id: number | string; title?: string; className?: string; children: ReactNode }) {
-  const { open, phase, leaving } = useClassDock();
+  const dock = useClassDock();
+  const { open, phase, leaving } = dock;
   const router = useRouter();
   if (open?.id !== Number(id)) return children;
   return (
@@ -24,7 +25,7 @@ export function ClassHere({ id, title, className = '', children }: { id: number 
       </span>
       <span className="flex gap-2">
         <button type="button" className="go" onClick={() => backToClass() || router.push(open.href)}>Go to class</button>
-        <button type="button" className="leave" disabled={leaving} onClick={leaveClass}><LogOut size={15} /> Leave</button>
+        <button type="button" className="leave" disabled={leaving} onClick={leaveClass}><LogOut size={15} /> {endsClass(dock) ? 'End' : 'Leave'}</button>
       </span>
     </div>
   );
