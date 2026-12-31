@@ -77,7 +77,7 @@ export async function login(_prev: FormState, form: FormData): Promise<FormState
   if (user.approval === 'pending') return { error: 'Your account is waiting for the office to approve it. We will let you know on WhatsApp or email.' };
   if (user.approval !== 'approved') return { error: 'This account was not approved. Please contact Al Midrar on WhatsApp.' };
 
-  if (user.role === 'student' && !(await studentLoginAllowed(Number(user.id), await deviceId(true)))) {
+  if (user.role === 'student' && !(await studentLoginAllowed(Number(user.id), await deviceId(true), (await requestInfo(client)).info))) {
     const n = await loginDeviceLimit();
     return { error: `This account is already signed in on ${n} device${n === 1 ? '' : 's'}. Sign out on one of them first, or ask the Al Midrar office to sign it out.` };
   }

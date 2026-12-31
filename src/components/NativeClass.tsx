@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { LogOut, Minimize2, Smartphone, Video } from 'lucide-react';
 import { NotesBubble } from './NotesBubble';
-import { zoomInApp, type ZoomEvent } from '@/lib/appNative';
+import { holdStorage, zoomInApp, type ZoomEvent } from '@/lib/appNative';
 import { classClosed, classHands, classOnWeb, classPhase, phaseNow, takeClassHere, useClassDock, type OpenClass } from '@/lib/classDock';
 
 type Join = {
@@ -39,6 +39,7 @@ export function NativeClass({ open }: { open: OpenClass }) {
   const [notes, setNotes] = useState(false);
   const full = path === open.href;
   const { id, title } = open;
+  const opened = useRef(open);
 
   useEffect(() => {
     const zoom = zoomInApp();
@@ -47,6 +48,7 @@ export function NativeClass({ open }: { open: OpenClass }) {
     let over = false, inside = false, att: number | null = null, busy = false, ticks = 0, me: Join | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const asked = new Set<string>();
+    const putBack = holdStorage();
     const post = (body: object) =>
       fetch(`/api/live/${id}/attend`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ device, att, ...body }), keepalive: true }).then((r) => r.json());
     const stop = (text: string) => {
@@ -79,7 +81,11 @@ export function NativeClass({ open }: { open: OpenClass }) {
 
     const off = zoom.listen((e: ZoomEvent) => {
       if (over) return;
-      if (e.type === 'joined') {
+      putBack();
+      if (e.type === 'small') {
+        // "Notes & files" on Zoom's screen: the class is a small window now, the course page comes in front.
+        if (location.pathname === opened.current.href) router.push(opened.current.back);
+      } else if (e.type === 'joined') {
         inside = true;
         setNote('You are in the class');
         setFailed(false);
@@ -141,7 +147,7 @@ export function NativeClass({ open }: { open: OpenClass }) {
       if (inside) left();
       zoom.leave();
     };
-  }, [id, takeover, turn, round]);
+  }, [id, takeover, turn, round, router]);
 
   // Signed out: the class goes too.
   const out = /^\/(login|signup)/.test(path);

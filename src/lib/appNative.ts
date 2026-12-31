@@ -13,11 +13,12 @@ type AppTools = {
   crashSent: () => Promise<void>;
   zoomOpen: (o: object) => Promise<void>;
   zoomBack: () => Promise<void>;
+  zoomSmall: () => Promise<void>;
   zoomLeave: () => Promise<void>;
   zoomCoHost: (o: { id: string; key: string }) => Promise<void>;
   addListener: (event: 'zoom', fn: (e: ZoomEvent) => void) => Promise<{ remove: () => Promise<void> }>;
 };
-export type ZoomEvent = { type: 'joined' | 'left' | 'failed' | 'tick'; error?: string; host?: boolean; staff?: { id: string; key: string }[] };
+export type ZoomEvent = { type: 'joined' | 'left' | 'failed' | 'tick' | 'small'; error?: string; host?: boolean; staff?: { id: string; key: string }[] };
 type Cap = { PluginHeaders?: { name: string; methods?: { name: string }[] }[]; isNativePlatform?: () => boolean; Plugins?: { AppTools?: AppTools }; registerPlugin?: (name: string) => AppTools };
 
 function tools(): AppTools | null {
@@ -67,12 +68,13 @@ export function sendAppCrash() {
 export const ZOOM_SCREENS = true;
 
 /**
- * Zoom's own class screens inside our app. Null in a browser or an older app: the web class is used. `crashSent` came
- * with 1.4.2, the first version whose crashes reach us. See ZOOM_SCREENS.
+ * Zoom's own class screens inside our app. Null in a browser or an older app: the web class is used. `zoomSmall` came
+ * with 1.4.5: before it, Zoom wiped the app's cookies (the student was signed out and not marked present), and the class
+ * could not be made small. See ZOOM_SCREENS.
  */
 export function zoomInApp() {
   const t = tools();
-  if (!t || !appCan('zoomOpen') || !appCan('crashSent')) return null;
+  if (!t || !appCan('zoomOpen') || !appCan('zoomSmall')) return null;
   const quiet = (p: Promise<void>) => void p.catch(() => {});
   return {
     open: (c: { signature?: string; meetingNumber?: string; passWord?: string; userName?: string; userEmail?: string; zak?: string; customerKey?: string; host?: boolean }) =>
@@ -85,6 +87,24 @@ export function zoomInApp() {
       return () => void Promise.resolve(l).then((h) => h.remove()).catch(() => {});
     },
   };
+}
+
+/**
+ * Zoom may also empty the page's own storage (theme, unsaved notes). Called on every event of the class: a mark tells
+ * whether the storage was wiped; then what it held at the last event is put back, without touching anything newer.
+ */
+export function holdStorage() {
+  const MARK = 'lms.class.on';
+  let had: [string, string][] = [];
+  const look = (first = false) => {
+    try {
+      if (first) localStorage.setItem(MARK, '1');
+      if (localStorage.getItem(MARK)) had = Object.entries({ ...localStorage });
+      else for (const [k, v] of had) if (localStorage.getItem(k) === null) localStorage.setItem(k, v);
+    } catch {}
+  };
+  look(true);
+  return () => look();
 }
 
 /** Print (or save as PDF) the current page. */

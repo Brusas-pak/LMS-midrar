@@ -503,6 +503,13 @@ Then run `npm install`.
 
 119. **LoR ID in the viva messages (31 Dec 2026)**: the WhatsApp assistant's viva lines (morning list, "aaj", 10 minutes before) show the student's name with the LoR ID, which can be pasted in the LoR search. The owner asked for both. That chat is not end-to-end encrypted, so still no number, email or marks go through it.
 
+120. **Class and notes together, sign-in kept in the app (31 Dec 2026)**
+   - Cause of "sign in again, already on 2 devices": Zoom's Android SDK (`PTUI.onWebLogout`) removes every cookie of the app when it starts or closes a class. The student was signed out, was not marked present ("0 joined"), and the phone looked like a new device.
+   - App 1.4.5 (code 11): `KeepSignedIn.java` holds our two cookies in memory during a class and puts them back within a second; `disableClearWebKitCache`; the page's own storage is put back by `holdStorage()`. "Notes & files" on Zoom's screen brings the LMS in front and the class into a small window (Android picture in picture, off in the SDK until `disablePIPMode(false)`). Students get no gallery view, so no swipe to other people.
+   - Website: `zoomInApp()` needs the plugin method `zoomSmall`, so apps before 1.4.5 get the web class window, which has none of these faults. A sign-in from our app on the same phone model takes the place of that phone's old session (`studentLoginAllowed`); it never adds a device.
+   - Staff batch page: files, classes and exams are `Link`s. A plain `<a>` reloaded the page and dropped the open class.
+   - Device list: our app is "LMS app"; a phone's Chrome in "Desktop site" mode is no longer called a Linux computer.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

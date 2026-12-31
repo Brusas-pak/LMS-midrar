@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import Link from 'next/link';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { AlertTriangle, CheckCircle2, Download, ShieldCheck } from 'lucide-react';
@@ -104,7 +105,7 @@ async function Body({ searchParams }: { searchParams: Promise<Record<string, str
           <tbody className="divide-y divide-line">
             {sessions.map((s) => (
               <tr key={s.id}>
-                <td className="px-4 py-2"><a className="font-semibold hover:underline" href={`/admin/users/${s.user_id}`}>{s.name}</a> <span className="text-xs text-muted">{s.role}</span></td>
+                <td className="px-4 py-2"><Link className="font-semibold hover:underline" href={`/admin/users/${s.user_id}`}>{s.name}</Link> <span className="text-xs text-muted">{s.role}</span></td>
                 <td>{deviceLine(s.info)}</td>
                 <td className="text-muted">{[placeLine(s.info), s.last_ip].filter(Boolean).join(' · ') || '—'}</td>
                 <td className="text-muted">{when(s.created_at)}</td>

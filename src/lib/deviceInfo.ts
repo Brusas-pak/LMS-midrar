@@ -38,6 +38,12 @@ const clip = (v: unknown, n = 60) =>
 /** Client hints come quoted: "Android" → Android. */
 const unq = (v: string | null | undefined) => clip((v ?? '').replace(/^"|"$/g, ''));
 
+/** Our Android app adds this word to its User-Agent (capacitor.config.json). */
+export const OUR_APP = /\bAlMidrarApp\b/;
+
+/** A phone's Chrome with "Desktop site" on calls itself a Linux computer; its touch screen gives it away. */
+const desktopSite = (d: Partial<DeviceInfo>) => d.os === 'Linux' && /^yes/.test(d.touch ?? '') && Math.min(...(d.screen ?? '').split('@')[0].split('x').map(Number)) < 600;
+
 export function parseDevice(ua: string, hints: { platform?: string | null; platformVersion?: string | null; mobile?: string | null; model?: string | null; brands?: string | null } = {}): Pick<DeviceInfo, 'kind' | 'os' | 'browser' | 'model'> {
   const u = ua || '';
   let os = 'Unknown';
@@ -65,7 +71,8 @@ export function parseDevice(ua: string, hints: { platform?: string | null; platf
   else if ((m = u.match(/(?:Firefox|FxiOS)\/(\d+)/))) browser = `Firefox ${m[1]}`;
   else if ((m = u.match(/(?:Chrome|CriOS)\/(\d+)/))) browser = `Chrome ${m[1]}`;
   else if ((m = u.match(/Version\/(\d+).*Safari/))) browser = `Safari ${m[1]}`;
-  if (/; wv\)/.test(u) || /FBAN|FBAV|Instagram/.test(u)) browser += ' (in-app)';
+  if (OUR_APP.test(u)) browser = 'LMS app';
+  else if (/; wv\)/.test(u) || /FBAN|FBAV|Instagram/.test(u)) browser += ' (in-app)';
 
   let kind: DeviceInfo['kind'] = 'Unknown';
   if (/iPad|Tablet/.test(u) || (/Android/.test(u) && !/Mobile/.test(u))) kind = 'Tablet';
@@ -97,8 +104,11 @@ export function cleanClient(raw: string): Pick<DeviceInfo, 'screen' | 'tz' | 'la
 /** One short line for lists: "Chrome 131 on Windows 11 · Computer". */
 export function deviceLine(d: Partial<DeviceInfo> | null | undefined): string {
   if (!d || !d.browser) return 'Older sign-in (device not recorded)';
+  // Sign-ins saved before the app had its own name here.
+  const browser = OUR_APP.test(d.ua ?? '') ? 'LMS app' : d.browser;
+  if (desktopSite(d)) return `${browser} on an Android phone ("Desktop site" is on) · Mobile`;
   const what = [d.model && d.model !== d.kind ? d.model : null, d.kind && d.kind !== 'Unknown' ? d.kind : null].filter(Boolean).join(', ');
-  return `${d.browser || 'Unknown browser'} on ${d.os || 'unknown system'}${what ? ` · ${what}` : ''}`;
+  return `${browser} on ${d.os || 'unknown system'}${what ? ` · ${what}` : ''}`;
 }
 
 /** "Lahore, Punjab, PK". */

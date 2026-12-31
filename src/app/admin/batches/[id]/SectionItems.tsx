@@ -1,6 +1,7 @@
 'use client';
 
 import { IdChip } from '@/components/IdChip';
+import Link from 'next/link';
 import { useState, useTransition } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { READ_KINDS } from '@/lib/readable';
@@ -116,12 +117,15 @@ function Row({ item, canEdit, mine = false, manageLive = false, first, last }: {
     );
   const { id: batchId } = useParams<{ id: string }>();
   const href = item.kind === 'link' ? item.url! : item.kind === 'live' && item.live ? `/admin/batches/${item.live.batchId}/live/${item.id}` : item.kind === 'exam' ? `/admin/exams/${item.id}` : READ_KINDS.includes(item.kind) ? `/admin/batches/${batchId}/file/${item.id}` : `/api/files/${item.id}`;
+  // Our own pages open inside the portal: a class that is on stays on. Other sites and files get their own tab.
+  const inside = item.kind === 'exam' || item.kind === 'live' || READ_KINDS.includes(item.kind);
+  const Open = inside ? Link : 'a';
 
   return (
     <div id={`c-${item.id}`} className={`open-row group scroll-mt-24 px-4 py-2.5 target:bg-brand/10 ${item.visible ? '' : 'bg-paper/60'}`}>
       <div className="lesson-row flex items-center gap-3">
         <KindIcon kind={item.kind} />
-        <a href={href} target={item.kind === 'exam' || item.kind === 'live' || READ_KINDS.includes(item.kind) ? undefined : '_blank'} rel="noopener noreferrer" className="min-w-0 flex-1 hover:text-brand-dark">
+        <Open href={href} {...(inside ? {} : { target: '_blank', rel: 'noopener noreferrer' })} className="min-w-0 flex-1 hover:text-brand-dark">
           <span className="block truncate text-sm font-medium">{item.title}</span>
           <span className="text-xs text-muted">
             {KIND_LABEL[item.kind]}
@@ -133,7 +137,7 @@ function Row({ item, canEdit, mine = false, manageLive = false, first, last }: {
             {item.demo && ' · free demo'}
             {item.by && ` · added by ${item.by}`}
           </span>
-        </a>
+        </Open>
         {!canEdit && manageLive && item.live && (
           <span className="flex shrink-0 items-center gap-0.5">
             <IconBtn label="Edit class" onClick={edit} disabled={pending}>
