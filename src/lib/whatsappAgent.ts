@@ -7,6 +7,8 @@ import { openOrder } from '@/lib/announcements';
 import { noticeFor } from '@/lib/noticeText';
 import { applyWords, NO, skipNumbers, TODAY, YES } from '@/lib/scheduleWords';
 import { pkTime, todaysClasses } from '@/lib/scheduleToday';
+import { askHour, dayPlan, pickers, savedTimetable, toBatch } from '@/lib/timetable';
+import { changePlan, dayAsked } from '@/lib/planWords';
 import { newWhen, onlyNumbers, parseCommand, pickClasses, retitle, type ClassItem, type Command } from '@/lib/agentCommands';
 
 /**
@@ -15,6 +17,8 @@ import { newWhen, onlyNumbers, parseCommand, pickClasses, retitle, type ClassIte
  *  - every change is proposed first and done only after the admin replies "yes";
  *  - a proposal waits for that "yes" until its last class time has passed (at most 18 hours); it also
  *    shows in Daily schedule, where the admin can create or drop it too;
+ *  - with a timetable saved, it proposes the next day's classes each evening (and today's in the morning if none was
+ *    made): the same proposal, the same "yes";
  *  - reminders: today's classes each morning, and each class 45 minutes before it starts.
  */
 type State = {
@@ -24,19 +28,21 @@ type State = {
   linkHash: string | null; // sha256 of the one-time link code
   linkUntil: number | null;
   linkBy: number | null;
-  pending: { rows: PlanRow[]; at: number; accounts?: Option[]; choose?: boolean; /** A notice whose students are not known yet: the next message names them. */ who?: boolean; src?: string; msgIds?: string[] } | null;
+  pending: { rows: PlanRow[]; at: number; accounts?: Option[]; choose?: boolean; /** A notice whose students are not known yet: the next message names them. */ who?: boolean; src?: string; msgIds?: string[]; /** Proposed from the timetable for this day. */ day?: string } | null;
   refs: { m: string; ids: number[] }[]; // which classes each message was about, for replies ("ye wala delete kar do")
   recent: number[]; // the classes the last answer was about
   reminded: number[]; // live class ids already reminded
   morningDay: string;
+  askedDay: string; // the evening the next day was proposed from the timetable
+  noDay: string; // the day whose proposal was answered with no
   seen: string[]; // last message ids handled (a poll may repeat)
 };
 
-const EMPTY: State = { offset: null, owner: null, adminId: null, linkHash: null, linkUntil: null, linkBy: null, pending: null, refs: [], recent: [], reminded: [], morningDay: '', seen: [] };
+const EMPTY: State = { offset: null, owner: null, adminId: null, linkHash: null, linkUntil: null, linkBy: null, pending: null, refs: [], recent: [], reminded: [], morningDay: '', askedDay: '', noDay: '', seen: [] };
 /** A waiting proposal is dropped once all its classes are in the past, or after 18 hours. */
 function pendingStale(p: NonNullable<State['pending']>) {
-  if (Date.now() - p.at > 18 * 3600_000) return true;
-  const times = p.rows.filter((r) => r.on && r.when).map((r) => Date.parse(`${r.when}:00+05:00`)).filter(Number.isFinite);
+  if (!p.day && Date.now() - p.at > 18 * 3600_000) return true;
+  const times = p.rows.filter((r) => (r.on || p.day) && r.when).map((r) => Date.parse(`${r.when}:00+05:00`)).filter(Number.isFinite);
   return times.length > 0 && Math.max(...times) < Date.now();
 }
 
@@ -44,7 +50,7 @@ function pendingStale(p: NonNullable<State['pending']>) {
 export async function waitingPlan() {
   const s = await loadState();
   if (!s.pending || pendingStale(s.pending)) return null;
-  return { at: s.pending.at, rows: s.pending.rows, accounts: s.pending.accounts ?? [], choose: !!s.pending.choose };
+  return { at: s.pending.at, rows: s.pending.rows, accounts: s.pending.accounts ?? [], choose: !!s.pending.choose, day: s.pending.day ?? null };
 }
 
 /**
@@ -90,6 +96,19 @@ export async function takeWaitingPlan(adminId: number, at: number): Promise<bool
   return true;
 }
 
+/**
+ * Daily schedule: the admin made this day's classes from the timetable in the LMS, so the same question on WhatsApp is
+ * closed (a "yes" there must not make them again).
+ */
+export async function closeDayAsked(adminId: number, days: string[], made: number) {
+  const s = await loadState();
+  const day = s.pending?.day;
+  if (!day || !days.includes(day)) return;
+  s.pending = null;
+  await saveState(s, adminId);
+  if (s.owner) await sendText(s.owner, `${dayName(day)} ki classes LMS se bana di gayin: ${made}. ✅`).catch(() => {});
+}
+
 /** A short note to the owner on WhatsApp; never throws. */
 export async function tellOwner(text: string) {
   const s = await loadState();
@@ -131,6 +150,7 @@ export async function unlink(adminId: number) {
 }
 
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date());
+const tomorrow = () => new Date(Date.parse(`${today()}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 const hourPk = () => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
 
 const HELP = [
@@ -140,6 +160,7 @@ const HELP = [
   '• Har class ka Zoom apne alfaaz mein: *Sem 2 ki dono classes Zoom 2 se, baqi main Zoom se* / *line 3 zoom 2 se*',
   '• Class badalni ho to apne alfaaz mein likhen, ya us class wale mere message par reply karen: *Hadith ki 8 baje wali class cancel* / *ye wala link delete kar do* / *Tafseer ka time saade 8 kar do* / *aaj wali class 30 min late kar do*',
   '• Orientation ka Zoom invite waisa hi paste karen: tamam students ko reminder jayega, Zoom ke direct button ke sath. Baad mein *orientation cancel* ya *orientation 7 baje kar do* bhi likh sakte hain.',
+  '• *kal ka schedule* / *Friday ki classes*: timetable se us din ki classes bataunga. Badalne ke liye: *line 3 9 baje kar do*, *line 2 batch 27 mein*, *skip 4*',
   '• *today* / *aaj* — aaj ki classes',
 ].join('\n');
 
@@ -165,6 +186,34 @@ function describe(rows: PlanRow[], accounts: Option[] = []) {
     .join('\n');
 }
 
+const dayName = (d: string) => {
+  const n = Math.round((Date.parse(`${d}T00:00:00Z`) - Date.parse(`${today()}T00:00:00Z`)) / 86_400_000);
+  const w = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'short' }).format(new Date(`${d}T00:00:00Z`));
+  return n === 0 ? `Aaj (${w})` : n === 1 ? `Kal (${w})` : w;
+};
+
+/** The day from the timetable: one short line for each class. */
+function describeDay(p: NonNullable<State['pending']>) {
+  const lines = p.rows.map((r, i) => {
+    const zoom = r.account ? ` · ${p.accounts?.find((a) => a.id === r.account)?.label ?? 'Zoom'}` : '';
+    const other = r.when.slice(0, 10) !== p.day ? `${r.when.slice(8, 10)}/${r.when.slice(5, 7)} ` : '';
+    return `${i + 1}. ${other}${pkTime(new Date(`${r.when}:00+05:00`))} · *${r.topic}*${/T\.A\./.test(r.title) ? ' (T.A.)' : ''} · ${r.batchLabel || r.heading}${zoom}${r.on ? '' : ' (chhor di)'}${!r.on && r.note ? `\n   ⚠ ${roman(r.note)}` : ''}`;
+  });
+  const on = p.rows.filter((r) => r.on).length;
+  return `${dayName(p.day!)}, timetable ke mutabiq:\n${lines.join('\n')}\n\n${on ? `${on} ${on === 1 ? 'class' : 'classes'} banani ho to *yes*, chhorna ho to *no*.` : 'Abhi koi class chuni hui nahi.'} Badalna ho to: *line 2 9 baje kar do*, *line 3 batch 27 mein*, *skip 4*.${p.rows.some((r) => r.on && !r.notify) ? ' Students ko reminder nahi jayega.' : ''}`;
+}
+
+/** The plan that waits, as text with its question. */
+const show = (p: NonNullable<State['pending']>) => (p.day ? describeDay(p) : `${describe(p.rows, p.accounts)}\n\nKarna ho to *yes*, chhorna ho to *no*.`);
+
+/** Proposes a day from the timetable and lets it wait for "yes". null = nothing to propose. */
+async function proposeDay(s: State, day: string): Promise<string | null> {
+  const plan = await dayPlan(day);
+  if (!plan?.rows.some((r) => r.on)) return null;
+  s.pending = { rows: plan.rows, at: Date.now(), accounts: (await pickers([])).accounts, day };
+  return `${describeDay(s.pending)}${plan.made.length ? `\n(${plan.made.length} pehle se bani hui hain.)` : ''}`;
+}
+
 type Reply = string | { text: string; about: number[] } | null;
 
 /** The LMS keeps its own messages in English; over WhatsApp the assistant answers in Roman Urdu. */
@@ -175,6 +224,13 @@ const RU: [RegExp, string][] = [
   [/^Time changed, in Zoom too\./, 'Time badal gaya, Zoom mein bhi.'],
   [/^Class removed, in Zoom too\./, 'Class hata di, Zoom se bhi.'],
   [/Students reminded\./, 'Students ko reminder chala gaya.'],
+  [/^This class is already made: not made again\./, 'Yeh class pehle se bani hui hai, dobara nahi banayi.'],
+  [/^Made already, with a change\./, 'Yeh badal kar banayi ja chuki hai.'],
+  [/^Left out for this day\./, 'Is din ke liye chhor di gayi thi.'],
+  [/^This class was made and then cancelled\./, 'Is din ki class cancel ki gayi thi.'],
+  [/^The batch starts on (.+)\./, 'Yeh batch $1 se shuru hoga.'],
+  [/^The batch ended on (.+)\./, 'Yeh batch $1 ko khatam ho gaya.'],
+  [/^This week's class is already there: (.+)\./, 'Is hafte ki class pehle se hai: $1.'],
   [/^Not done\./, 'Nahi hua.'],
   [/^Already made: nothing to do\./, 'Pehle se bani hui hai: kuch karne ko nahi.'],
   [/^Revised timetable: the class moves to the new time\./, 'Naya timetable: class naye time par chali jayegi.'],
@@ -276,6 +332,23 @@ async function handle(s: State, m: Inbound): Promise<Reply> {
   // A reply to one of the assistant's messages (or to the admin's own schedule message): that message's classes.
   const quoted = m.context?.id ?? m.context?.message_id;
   const replied = quoted ? s.refs.find((r) => r.m === String(quoted))?.ids ?? null : null;
+  // Words that change the classes still waiting for "yes": another time, another batch, not this one.
+  if (s.pending && !s.pending.choose && !s.pending.who && text.length <= 200 && s.pending.rows.some((r) => r.action === 'create') && (!quoted || s.pending.msgIds?.includes(String(quoted))) && !YES.test(word) && !NO.test(word) && !TODAY.test(word) && !skipNumbers(word)) {
+    const p = s.pending;
+    const c = changePlan(text, p.rows, today());
+    if (c && 'ask' in c) return c.ask;
+    if (c && 'rows' in c) {
+      Object.assign(p, { rows: c.rows, at: Date.now() });
+      return show(p);
+    }
+    if (c && 'batch' in c) {
+      const moved = await Promise.all(c.batch.lines.map((n) => toBatch(p.rows[n - 1], c.batch.no, c.batch.semester)));
+      if (moved.some((r) => !r)) return `Batch ${c.batch.no} mein yeh subject nahi mila. LMS (Daily schedule) mein batch chun len.`;
+      p.rows = p.rows.map((r, i) => moved[c.batch.lines.indexOf(i + 1)] ?? r);
+      p.at = Date.now();
+      return show(p);
+    }
+  }
   const short = text.length <= 300 && !/topic\s*:|notification|time\s*table|kindly\s+note|assalam|السلام/i.test(text);
   if (quoted && short) {
     const c = parseCommand(text);
@@ -292,8 +365,19 @@ async function handle(s: State, m: Inbound): Promise<Reply> {
       ? { text: `Aaj ki classes:\n${list.map((c) => `• ${pkTime(c.start_at)} (link ${pkTime(c.opens_at)} se) · ${c.subject} · ${c.course} · ${c.batch}`).join('\n')}\n\nBadalna ho to isi par reply karen, maslan *Hadith wali cancel* ya *8 baje wali 9 baje kar do*.`, about: list.map((c) => Number(c.id)) }
       : 'Aaj abhi koi class nahi bani.';
   }
+  const asked = dayAsked(text, today());
+  if (asked) {
+    const plan = await proposeDay(s, asked);
+    if (plan) return plan;
+    if (!(await savedTimetable())) return 'Timetable abhi LMS mein nahi hai. Daily schedule > Timetable mein Word ya PDF file dalen, phir main har din ki classes khud bataunga.';
+    const d = await dayPlan(asked);
+    return d?.rows.length
+      ? `${dayName(asked)}: timetable se banane ko kuch nahi.\n${d.rows.map((r) => `• ${r.topic} · ${roman(r.note)}`).join('\n')}`
+      : d?.made.length ? `${dayName(asked)} ki sab classes ban chuki hain (${d.made.length}). ✅` : `${dayName(asked)}: timetable mein koi class nahi.`;
+  }
   if (NO.test(word)) {
     const had = !!s.pending;
+    if (s.pending?.day) s.noDay = s.pending.day;
     s.pending = null;
     return had ? 'Chhor diya. Kuch nahi badla.' : 'Abhi kuch baqi nahi.';
   }
@@ -301,6 +385,7 @@ async function handle(s: State, m: Inbound): Promise<Reply> {
   if (skip) {
     if (!s.pending) return 'Abhi kuch baqi nahi.';
     for (const n of skip) if (s.pending.rows[n - 1]) s.pending.rows[n - 1].on = false;
+    if (s.pending.day) return describeDay(s.pending);
     return `${describe(s.pending.rows, s.pending.accounts)}\n\nBaqi karna ho to *yes*, chhorna ho to *no*.`;
   }
   // A notice without a batch: this message says whose it is.
@@ -342,6 +427,7 @@ async function handle(s: State, m: Inbound): Promise<Reply> {
   }
   if (s.pending && /\b(students?|bachon|bachchon|talaba)\s+(?:ko\s+)?(?:mat|na|nahi|nhi)\s+(?:batao|bataen|bataein|bhejo|batana)\b|^(no reminder|without reminder|reminder mat bhejo)$/.test(word)) {
     for (const r of s.pending.rows) r.notify = false;
+    if (s.pending.day) return describeDay(s.pending);
     return `${describe(s.pending.rows, s.pending.accounts)}\n\nStudents ko reminder nahi jayega. Karna ho to *yes*, chhorna ho to *no*.`;
   }
   if (YES.test(word)) {
@@ -373,7 +459,7 @@ async function handle(s: State, m: Inbound): Promise<Reply> {
     if (w.understood) {
       s.pending.rows = w.rows;
       s.pending.at = Date.now();
-      return `${roman(w.reply)}\n\n${describe(w.rows, s.pending.accounts)}\n\nKarna ho to *yes*, chhorna ho to *no*.`;
+      return `${roman(w.reply)}\n\n${show(s.pending)}`;
     }
   }
 
@@ -425,7 +511,7 @@ async function handle(s: State, m: Inbound): Promise<Reply> {
   if (!plan.rows.some((r) => r.on) && ours && !s.pending && plan.rows.every((r) => r.action === 'notice' && !r.batchId)) return askWho(plan.rows);
   if (!plan.rows.some((r) => r.on))
     return s.pending
-      ? `Is message mein koi schedule nahi mila.\n\nPichla schedule abhi bhi intezar mein hai:\n${describe(s.pending.rows, s.pending.accounts)}\n\nKarna ho to *yes*, chhorna ho to *no*.`
+      ? `Is message mein koi schedule nahi mila.\n\nPichla schedule abhi bhi intezar mein hai:\n${show(s.pending)}`
       : `Is message mein koi schedule nahi mila. Office ka poora message paste karen.\n\n${HELP}`;
   s.pending = { rows: plan.rows, at: Date.now(), accounts: plan.accounts, src: m.id };
   const warned = describe(plan.rows.filter((r) => r.action !== 'open' && r.action !== 'openoff' && (r.action !== 'notice' || !r.batchId)), plan.accounts).includes('⚠');
@@ -438,12 +524,24 @@ async function reminders(s: State): Promise<{ text: string; about: number[] }[]>
   const list = await todaysClasses();
   if (s.morningDay !== today() && hourPk() >= 8) {
     s.morningDay = today();
+    if (s.pending && pendingStale(s.pending)) s.pending = null;
+    // Classes of today that are in the timetable and not made yet: ask for them, unless they were turned down.
+    const plan = !s.pending && s.noDay !== today() ? await proposeDay(s, today()) : null;
     out.push({
-      text: list.length
+      text: plan ? `Subah bakhair. ${plan}` : s.pending?.day === today() ? `Subah bakhair. Yeh abhi baqi hai:\n${describeDay(s.pending)}` : list.length
         ? `Subah bakhair. Aaj ki classes:\n${list.map((c) => `• ${pkTime(c.start_at)} · ${c.subject} · ${c.course}`).join('\n')}\n\nKoi class reh gayi ho to schedule yahan paste karen.`
         : 'Subah bakhair. Aaj ki koi class abhi nahi bani: aaj ka schedule yahan paste karen.',
       about: list.map((c) => Number(c.id)),
     });
+  }
+  // In the evening: tomorrow from the timetable. While another question waits, it is asked after that one.
+  if (s.askedDay !== today() && !(s.pending && !pendingStale(s.pending))) {
+    const at = await askHour();
+    if (at && hourPk() >= at) {
+      s.askedDay = today();
+      const plan = await proposeDay(s, tomorrow());
+      if (plan) out.push({ text: plan, about: [] });
+    }
   }
   const now = Date.now();
   for (const c of list) {
@@ -473,9 +571,8 @@ export async function agentTick(wait = 20) {
   try {
     const s = await loadState();
     const { messages, next } = await pollUpdates(s.offset, Math.max(0, Math.min(20, Math.round(wait))));
-    // The poll held up to 20 s: read the state again so a link code made meanwhile is not lost.
-    const fresh = await loadState();
-    Object.assign(s, { linkHash: fresh.linkHash, linkUntil: fresh.linkUntil, linkBy: fresh.linkBy, owner: fresh.owner, adminId: fresh.adminId });
+    // The poll held up to 20 s: read the state again, so what the LMS did meanwhile (a link code, a plan confirmed there) stands.
+    Object.assign(s, await loadState());
     s.offset = next;
     for (const m of messages) {
       if (s.seen.includes(m.id)) continue;
@@ -503,7 +600,9 @@ export async function agentTick(wait = 20) {
     }
     if (s.owner)
       for (const r of await reminders(s)) {
-        const sent = await sendText(s.owner, r.text);
+        const asks = !!s.pending?.day && /\*yes\*/.test(r.text);
+        const sent = await sendText(s.owner, asks ? `${r.text}\n\nYa isi message par react karen: 👍 = kar do, 👎 = chhor do.` : r.text);
+        if (asks && s.pending) s.pending.msgIds = sent.slice(-1);
         if (r.about.length) for (const id of sent) remember(s, id, r.about);
       }
     await saveState(s);

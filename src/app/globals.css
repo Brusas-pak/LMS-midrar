@@ -667,3 +667,7 @@ summary > svg:is(:first-child, :last-child) { transition: rotate 0.3s, transform
 
 /* A reminder the student has not seen yet. */
 .new-dot { display: inline-block; width: 8px; height: 8px; margin-inline-start: 7px; border-radius: 999px; background: var(--color-brand); vertical-align: 1px; }
+
+/* Unsaved changes: the buttons stay in sight, above the tab bar in the app. */
+.save-bar { position: sticky; bottom: 1rem; z-index: 30; border: 1px solid var(--color-line); border-radius: 1.25rem; background: var(--color-surface); padding: 0.75rem 0.875rem; box-shadow: 0 18px 44px -18px rgb(40 24 10 / 0.45); }
+html[data-app] .save-bar { bottom: calc(5.75rem + env(safe-area-inset-bottom)); }

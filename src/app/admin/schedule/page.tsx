@@ -14,6 +14,8 @@ import { openItems } from '@/lib/announcements';
 import { ScheduleDesk, ChangeTimeButton, HideNoticeButton, OpenButtons } from './ScheduleDesk';
 import { CancelClassButton } from './CancelClass';
 import { WaitingPlan } from './WaitingPlan';
+import { TimetableDay } from './TimetableDay';
+import { dayPlan, pickers } from '@/lib/timetable';
 import { waitingPlan } from '@/lib/whatsappAgent';
 
 export const metadata = { title: 'Daily schedule' };
@@ -99,7 +101,9 @@ function Classes({ list, now }: { list: Today[]; now: number }) {
 
 async function Body() {
   await requireUser('admin');
-  const [today, log, notices, waiting, open] = await Promise.all([
+  const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date());
+  const nextDate = new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  const [today, log, notices, waiting, open, planToday, planNext] = await Promise.all([
     todaysClasses(),
     todayLog(),
     query<Notice>(
@@ -111,7 +115,12 @@ async function Body() {
     ),
     waitingPlan(),
     openItems(),
+    dayPlan(date),
+    dayPlan(nextDate),
   ]);
+  // The day the assistant asked about shows as it stands on WhatsApp, with the changes made there.
+  const plans = [planToday, planNext].filter((p) => p !== null).map((p) => (waiting?.day === p.date ? { ...p, rows: waiting.rows } : p));
+  const pick = plans.length ? await pickers(plans.flatMap((p) => p.rows)) : null;
   const now = nowMs();
   const next = today.find((c) => ms(c.start_at) > now);
   // A reminder or a done line leads to the class it is about; to its batch when that class is not on today's list.
@@ -137,7 +146,8 @@ async function Body() {
           </Link>
         )}
       </div>
-      {waiting && <WaitingPlan at={waiting.at} rows={waiting.rows} accounts={waiting.accounts} choose={waiting.choose} />}
+      {waiting && !(plans.length && waiting.day) && <WaitingPlan at={waiting.at} rows={waiting.rows} accounts={waiting.accounts} choose={waiting.choose} />}
+      <TimetableDay key={plans.map((p) => p.date).join()} plans={plans} pick={pick} asked={waiting?.day ?? null} />
       <ScheduleDesk />
       <Board
         panels={[

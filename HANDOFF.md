@@ -470,6 +470,11 @@ Then run `npm install`.
    - Zoom and storage calls have time limits, and the minute tick gives reminders at most 25 s, so a slow service cannot hold a page or the WhatsApp assistant.
    - For the company server: Firebase stays for notifications (free), the project should belong to the institute. The WhatsApp assistant on the owner's own number is for the demo only; the institute needs WhatsApp Business API on its own number (price in the cost statement), and Meta's rules on AI assistants must be read first.
 
+109. **Timetable (31 Dec 2026)**: Daily schedule > Timetable (`/admin/schedule/timetable`). The admin chooses the office's timetable once (.docx or PDF). It is read in the admin's browser (`timetableFile.ts`, `timetableParse.ts`); only the classes go to the server, never the file. `timetableMatch.ts` finds batch and subject; doubtful lines are marked. Saved in table `timetables` (no delete; a new one archives the old).
+    - Daily schedule shows the classes of today, tomorrow or another day (`TimetableDay.tsx`, `dayPlan()`), each with a tick and a full edit (batch, subject, day, time, name, Zoom, recording). Nothing is made before the button is pressed. Not suggested: cancelled, already made this week, batch ended or not begun. Lines made or left out are kept in app_settings `timetable_done`.
+    - WhatsApp: "kal ka schedule", "Friday ki classes", "line 2 9 baje kar do", "line 3 batch 27 mein", "skip 4", yes/no or thumbs. It asks by itself each evening (hour on the Timetable page, default 6 PM, app_settings `timetable`) and in the morning for unmade classes. LMS and WhatsApp share one question: answering in one place closes it in the other.
+    - Security: all actions are admin only and check every row; uploads are rate limited; `runPlan` refuses to make the same class twice.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

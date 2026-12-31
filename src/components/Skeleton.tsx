@@ -115,6 +115,20 @@ const SHAPES = {
       </div>
     </div>
   ),
+  /** Timetable: the file on top, then a card for each day. */
+  timetable: () => (
+    <div className="space-y-4">
+      <Box c="flex items-center gap-4 p-5"><i className="h-11 w-11 shrink-0 rounded-2xl" /><div className="flex-1"><i className="h-4 w-48" /><i className="mt-2 h-3 w-64 max-w-full" /></div></Box>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        {[5, 5, 4, 4].map((n, i) => (
+          <Box key={i} c={i > 1 ? 'hidden lg:block' : ''}>
+            <div className="border-b border-line px-5 py-4"><i className="h-5 w-28" /></div>
+            {range(n).map((k) => <div key={k} className="flex gap-4 border-b border-line px-5 py-4 last:border-0"><i className="h-4 w-16 shrink-0" /><div className="flex-1"><i className="h-3.5 w-3/5" /><i className="mt-2 h-3 w-2/5" /></div></div>)}
+          </Box>
+        ))}
+      </div>
+    </div>
+  ),
   /** Users: the table with the form to add one beside it. */
   people: () => (
     <>

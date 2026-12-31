@@ -72,6 +72,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/admin\/invoices/, 'Invoices'],
   [/^\/admin\/support\/./, 'Support ticket'],
   [/^\/admin\/support/, 'Support tickets'],
+  [/^\/admin\/schedule\/timetable/, 'Timetable'],
   [/^\/admin\/website/, 'Website'],
   [/^\/admin\/settings/, 'System settings'],
   [/^\/admin\/zoom/, 'Zoom accounts'],

@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { audit, queryOne } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import type { OffHow } from '@/lib/noticeText';
-import { decideWaitingPlan, takeWaitingPlan, tellOwner, waitingRows } from '@/lib/whatsappAgent';
+import { closeDayAsked, decideWaitingPlan, takeWaitingPlan, tellOwner, waitingRows } from '@/lib/whatsappAgent';
 import { dropOpen, openRowById } from '@/lib/announcements';
 import { buildPlan, classRow, officeNote, pickersFor, runPlan, subjectsOfBatches, takeOff, type ApplyResult, type Option, type PlanRow, type Preview } from '@/lib/scheduleCore';
 
@@ -28,6 +28,8 @@ export async function applySchedule(rows: PlanRow[], fromWhatsApp?: number): Pro
     const good = res.done.filter((d) => d.ok).length;
     await tellOwner(`Schedule LMS mein badal kar bana diya gaya: ${good} kaam ho gaye. ✅`);
   }
+  const days = !wa && res.ok ? rows.filter((r) => r?.tt === true).map((r) => String(r.when).slice(0, 10)) : [];
+  if (days.length && res.ok) await closeDayAsked(admin.id, days, res.done.filter((d) => d.ok).length);
   revalidatePath('/admin/schedule');
   return res;
 }

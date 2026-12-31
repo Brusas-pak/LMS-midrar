@@ -38,6 +38,7 @@ export type PlanRow = {
   notice: string; // the admin's own words for that reminder ('' = the short automatic text)
   note: string; // why this row looks like this
   link?: string; // open: the Zoom join link ('' = only a notice)
+  tt?: boolean; // proposed from the timetable
   lead?: number; // for show: how many minutes before the class the Zoom link (and Join) opens
 };
 
@@ -48,18 +49,18 @@ export type Preview =
   | { ok: true; rows: PlanRow[]; batches: Option[]; subjects: Record<string, Option[]>; accounts: Option[]; classes: ClassOption[] }
   | { ok: false; error: string };
 
-type BatchRow = { id: string; label: string; qual: string; course: string; batch: string; status: string; start_date: string | null; end_date: string | null };
+export type BatchRow = { id: string; label: string; qual: string; course: string; batch: string; status: string; start_date: string | null; end_date: string | null };
 
 const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** "Session #04 (19 Dec 26)", the way the office names classes. */
-function classTitle(session: string, date: string, topic: string) {
+export function classTitle(session: string, date: string, topic: string) {
   const [y, m, d] = date.split('-').map(Number);
   const day = `${String(d).padStart(2, '0')} ${MONTH[m - 1]} ${String(y).slice(2)}`;
   return session ? `Session #${session} (${day})` : `${topic} (${day})`.slice(0, 150);
 }
 
-function todayPk() {
+export function todayPk() {
   const p = Object.fromEntries(
     new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', year: 'numeric', month: '2-digit', day: '2-digit' })
       .formatToParts(new Date())
@@ -68,7 +69,7 @@ function todayPk() {
   return `${p.year}-${p.month}-${p.day}`;
 }
 
-async function allBatches() {
+export async function allBatches() {
   return query<BatchRow>(
     `SELECT b.id, q.title || ' · ' || c.title || ' · ' || b.title AS label, q.title AS qual, c.title AS course, b.title AS batch,
             b.status, b.start_date::text, b.end_date::text
@@ -86,9 +87,9 @@ async function allBatches() {
  */
 /** The batch the office last used for each course (the running one), so a message without a batch number finds it. */
 type Memory = Record<string, number>;
-const courseKey = (s: string) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 120);
+export const courseKey = (s: string) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 120);
 
-async function batchMemory(): Promise<Memory> {
+export async function batchMemory(): Promise<Memory> {
   return (await queryOne<{ value: Memory }>("SELECT value FROM app_settings WHERE key = 'schedule_batches'"))?.value ?? {};
 }
 
@@ -347,7 +348,7 @@ async function orders(text: string): Promise<PlanRow[] | null> {
 }
 
 /** Fills in when each class's link opens: its own lead, or for a new class 15 minutes, 30 when it is the batch's first (as createLive does). */
-async function withLeads(rows: PlanRow[]): Promise<PlanRow[]> {
+export async function withLeads(rows: PlanRow[]): Promise<PlanRow[]> {
   const live = rows.filter((r) => r.action === 'create' || r.action === 'update');
   if (!live.length) return rows;
   const [own, old] = await Promise.all([
@@ -582,6 +583,14 @@ export async function runPlan(adminId: number, rows: PlanRow[], via: 'lms' | 'wh
         fail('Pick the subject.');
         continue;
       }
+      // Confirmed on WhatsApp and here, or pressed twice: one class, not two.
+      const at = String(r.when ?? '');
+      if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(at) && (await queryOne(
+        `SELECT 1 FROM live_classes l JOIN activities a ON a.id = l.activity_id AND NOT a.archived JOIN sections x ON x.id = a.section_id AND NOT x.archived
+          WHERE x.subject_id = $1 AND NOT l.zoom_deleted AND l.start_at = $2::timestamptz`, [subjectId, `${at}:00+05:00`]))) {
+        fail('This class is already made: not made again.');
+        continue;
+      }
       const section = await sectionFor(subjectId, adminId);
       const account = r.account == null ? null : Math.trunc(Number(r.account));
       res = await createLive(adminId, section, String(r.title ?? ''), String(r.when ?? ''), Number(r.minutes), { account, record: !!r.record, autoAdd: !!r.autoAdd });
@@ -673,6 +682,17 @@ export async function runPlan(adminId: number, rows: PlanRow[], via: 'lms' | 'wh
       revalidatePath(`/learn/${batchId}`);
     }
     done.push({ key, ok: true, text, id: madeId ?? existingId ?? undefined });
+  }
+  // Lines of the timetable that were made (maybe in another batch or at another time) or left out are not proposed again.
+  const handled = rows.filter((r) => r?.tt === true && /^t\d+-\d+-\d{4}$/.test(String(r.key))).flatMap((r): [string, string][] =>
+    done.some((d) => d.ok && d.key === r.key) ? [[r.key, 'made']] : r.on !== true && !r.note ? [[r.key, 'left']] : []);
+  if (handled.length) {
+    const old = (await queryOne<{ value: Record<string, string> }>("SELECT value FROM app_settings WHERE key = 'timetable_done'"))?.value ?? {};
+    await query(
+      `INSERT INTO app_settings (key, value, updated_by, updated_at) VALUES ('timetable_done', $1::text::jsonb, $2, now())
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()`,
+      [JSON.stringify(Object.fromEntries([...Object.entries(old).filter(([k]) => !handled.some(([h]) => h === k)), ...handled].slice(-400))), adminId]
+    );
   }
   await recordRun(adminId, via, log);
   // Remember which batch each course used, for the next message without a batch number.

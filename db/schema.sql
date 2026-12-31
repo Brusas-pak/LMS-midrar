@@ -1332,6 +1332,17 @@ CREATE TABLE IF NOT EXISTS campaigns (
 );
 CREATE OR REPLACE TRIGGER campaigns_no_delete BEFORE DELETE ON campaigns FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 
+-- The office's weekly timetable: every save is a new row, the newest one that is not archived is in use.
+CREATE TABLE IF NOT EXISTS timetables (
+  id         bigserial PRIMARY KEY,
+  name       text NOT NULL,                    -- the file it was read from (the file itself is never kept)
+  classes    jsonb NOT NULL,                   -- [{day, time, course, semester, subject, teacher, ta, batchId, subjectId}]
+  archived   boolean NOT NULL DEFAULT false,
+  created_by bigint REFERENCES users(id),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE OR REPLACE TRIGGER timetables_no_delete BEFORE DELETE ON timetables FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+
 -- org_id on every other table (also tables added later, since this runs on every start). Kept near the end.
 DO $$
 DECLARE t record;
