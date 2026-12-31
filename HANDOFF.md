@@ -495,6 +495,10 @@ Then run `npm install`.
 
 116. **The assistant asks on the day too (31 Dec 2026)**: Timetable page > "WhatsApp assistant asks" has two times: the evening before (6 PM) and on the day itself (8 AM), each can be "Do not ask". On the day it lists only classes that are not made yet, once a day and again when a new timetable is saved; after "no" it stays silent that day. `askHours()` in `lib/timetable.ts`, `reminders()` in `lib/whatsappAgent.ts` (`dayAsked`).
 
+117. **LoR viva reminders, new WhatsApp times (31 Dec 2026)**: the student's phone is told when the viva's join opens (15 minutes before), at the viva time, and when staff press Start viva (`sendVivaReminders` in `lib/pushReminders.ts`, `callToViva` in `lib/lor.ts`). Keys hold the viva time, so a moved viva is told again; a student who pressed Join is not called; one who was signed out gets it on signing in while the viva is open.
+   - The WhatsApp assistant reminds of each class 30 minutes before (was 45) and of each viva 10 minutes before, with its LMS link; vivas are in the morning list and in "aaj". `told` in its state holds the time too, so a moved class is reminded again. "Class starting soon" on phones works the same way.
+   - Every LoR step is a new unread reminder (`lorNotes` keys); before, a step after one already read made no mark on the bell.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

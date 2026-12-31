@@ -70,12 +70,13 @@ export async function lorNotes(userId: number): Promise<{ notes: LorNote[]; batc
   const recent = (iso: string, days: number) => now - new Date(iso).getTime() < days * 86400_000;
   const notes: LorNote[] = [];
   for (const r of mine) {
-    const base = { key: `lor${r.id}`, text: `Letter of Recommendation · ${r.course}`, batchId: r.batchId };
+    // Every step, and a viva at a new time, is a reminder of its own (not "read already" because the last one was).
+    const base = { key: `lor${r.id}-${Math.floor(new Date(r.updatedAt).getTime() / 1000)}`, text: `Letter of Recommendation · ${r.course}`, batchId: r.batchId };
     if (r.status === 'viva' && r.vivaAt) {
       const open = vivaOpen(r.vivaAt, r.vivaMin, now);
       const past = now > new Date(r.vivaAt).getTime() + ((r.vivaMin ?? 15) + 30) * 60_000;
-      if (past) notes.push({ ...base, title: r.vivaMissedAt ? 'New LoR viva time asked' : 'Missed your LoR viva?', cta: r.vivaMissedAt ? 'See status' : 'Ask for a new time' });
-      else notes.push({ ...base, title: open ? 'Your LoR viva is now' : `LoR viva · ${pkTime(r.vivaAt)}`, cta: open ? 'Join viva' : 'See details' });
+      if (past) notes.push({ ...base, key: `${base.key}-past`, title: r.vivaMissedAt ? 'New LoR viva time asked' : 'Missed your LoR viva?', cta: r.vivaMissedAt ? 'See status' : 'Ask for a new time' });
+      else notes.push({ ...base, ...(open ? { key: `${base.key}-open` } : {}), title: open && now >= new Date(r.vivaAt).getTime() ? 'Your LoR viva is now' : `LoR viva · ${pkTime(r.vivaAt)}`, cta: open ? 'Join viva' : 'See details' });
     } else if (r.status === 'pending' && recent(r.updatedAt, 30)) {
       notes.push({ ...base, title: r.dispute?.status === 'accepted' ? 'LoR being checked again' : 'LoR request being checked', cta: 'See status' });
     } else if (r.letter && r.letter.left > 0) {

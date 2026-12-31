@@ -5,6 +5,8 @@ import { pollUpdates, sendText, whatsappReady, type Inbound } from '@/lib/whatsa
 import { batchNamed, buildPlan, officeNote, wholeNote, orderRow, runPlan, upcomingClasses, type Option, type PlanRow } from '@/lib/scheduleCore';
 import { openOrder } from '@/lib/announcements';
 import { noticeFor } from '@/lib/noticeText';
+import { todaysVivas } from '@/lib/lor';
+import { siteUrl } from '@/lib/siteUrl';
 import { applyWords, NO, skipNumbers, TODAY, YES } from '@/lib/scheduleWords';
 import { pkTime, todaysClasses } from '@/lib/scheduleToday';
 import { askHours, dayPlan, pickers, savedTimetable, toBatch } from '@/lib/timetable';
@@ -19,7 +21,7 @@ import { newWhen, onlyNumbers, parseCommand, pickClasses, retitle, type ClassIte
  *    shows in Daily schedule, where the admin can create or drop it too;
  *  - with a timetable saved, it proposes the next day's classes each evening (and today's in the morning if none was
  *    made): the same proposal, the same "yes";
- *  - reminders: today's classes each morning, and each class 45 minutes before it starts.
+ *  - reminders: today's classes and vivas each morning, each class 30 minutes and each LoR viva 10 minutes before it starts.
  */
 type State = {
   offset: number | null;
@@ -31,7 +33,8 @@ type State = {
   pending: { rows: PlanRow[]; at: number; accounts?: Option[]; choose?: boolean; /** A notice whose students are not known yet: the next message names them. */ who?: boolean; src?: string; msgIds?: string[]; /** Proposed from the timetable for this day. */ day?: string } | null;
   refs: { m: string; ids: number[] }[]; // which classes each message was about, for replies ("ye wala delete kar do")
   recent: number[]; // the classes the last answer was about
-  reminded: number[]; // live class ids already reminded
+  reminded: number[]; // older form of `told`, kept as it is
+  told: string[]; // "c<class id>-<time>" and "v<request id>-<time>" already reminded: a new time is told again
   morningDay: string;
   askedDay: string; // the evening the next day was proposed from the timetable
   dayAsked: string; // the day (and timetable) whose own classes were asked about on the day itself
@@ -39,7 +42,7 @@ type State = {
   seen: string[]; // last message ids handled (a poll may repeat)
 };
 
-const EMPTY: State = { offset: null, owner: null, adminId: null, linkHash: null, linkUntil: null, linkBy: null, pending: null, refs: [], recent: [], reminded: [], morningDay: '', askedDay: '', dayAsked: '', noDay: '', seen: [] };
+const EMPTY: State = { offset: null, owner: null, adminId: null, linkHash: null, linkUntil: null, linkBy: null, pending: null, refs: [], recent: [], reminded: [], told: [], morningDay: '', askedDay: '', dayAsked: '', noDay: '', seen: [] };
 /** A waiting proposal is dropped once all its classes are in the past, or after 18 hours. */
 function pendingStale(p: NonNullable<State['pending']>) {
   if (!p.day && Date.now() - p.at > 18 * 3600_000) return true;
@@ -361,10 +364,11 @@ async function handle(s: State, m: Inbound): Promise<Reply> {
 
   if (/^(help|menu|\?)$/.test(word)) return HELP;
   if (TODAY.test(word)) {
-    const list = await todaysClasses();
+    const [list, vivas] = await Promise.all([todaysClasses(), todaysVivas()]);
+    const more = vivas.length ? `\n\nAaj ke viva:\n${vivas.map((v) => `• ${pkTime(v.viva_at)} · ${v.name} · ${v.course}`).join('\n')}` : '';
     return list.length
-      ? { text: `Aaj ki classes:\n${list.map((c) => `• ${pkTime(c.start_at)} (link ${pkTime(c.opens_at)} se) · ${c.subject} · ${c.course} · ${c.batch}`).join('\n')}\n\nBadalna ho to isi par reply karen, maslan *Hadith wali cancel* ya *8 baje wali 9 baje kar do*.`, about: list.map((c) => Number(c.id)) }
-      : 'Aaj abhi koi class nahi bani.';
+      ? { text: `Aaj ki classes:\n${list.map((c) => `• ${pkTime(c.start_at)} (link ${pkTime(c.opens_at)} se) · ${c.subject} · ${c.course} · ${c.batch}`).join('\n')}\n\nBadalna ho to isi par reply karen, maslan *Hadith wali cancel* ya *8 baje wali 9 baje kar do*.${more}`, about: list.map((c) => Number(c.id)) }
+      : `Aaj abhi koi class nahi bani.${more}`;
   }
   const asked = dayAsked(text, today());
   if (asked) {
@@ -523,6 +527,8 @@ async function handle(s: State, m: Inbound): Promise<Reply> {
 async function reminders(s: State): Promise<{ text: string; about: number[] }[]> {
   const out: { text: string; about: number[] }[] = [];
   const list = await todaysClasses();
+  const vivas = await todaysVivas();
+  const vivaLines = vivas.length ? `\n\nAaj ke viva:\n${vivas.map((v) => `• ${pkTime(v.viva_at)} · ${v.name} · ${v.course}`).join('\n')}` : '';
   const morning = s.morningDay !== today() && hourPk() >= 8;
   if (morning && s.pending && pendingStale(s.pending)) s.pending = null;
   const left = () => (s.pending?.day === today() ? `Yeh abhi baqi hai:\n${describeDay(s.pending)}` : '');
@@ -541,9 +547,9 @@ async function reminders(s: State): Promise<{ text: string; about: number[] }[]>
   if (morning) {
     s.morningDay = today();
     out.push({
-      text: ask || left() ? `Subah bakhair. ${ask || left()}` : list.length
+      text: (ask || left() ? `Subah bakhair. ${ask || left()}` : list.length
         ? `Subah bakhair. Aaj ki classes:\n${list.map((c) => `• ${pkTime(c.start_at)} · ${c.subject} · ${c.course}`).join('\n')}\n\nKoi class reh gayi ho to schedule yahan paste karen.`
-        : 'Subah bakhair. Aaj ki koi class abhi nahi bani: aaj ka schedule yahan paste karen.',
+        : 'Subah bakhair. Aaj ki koi class abhi nahi bani: aaj ka schedule yahan paste karen.') + vivaLines,
       about: list.map((c) => Number(c.id)),
     });
   } else if (ask) out.push({ text: ask, about: [] });
@@ -558,12 +564,21 @@ async function reminders(s: State): Promise<{ text: string; about: number[] }[]>
   const now = Date.now();
   for (const c of list) {
     const mins = (new Date(c.start_at).getTime() - now) / 60_000;
-    if (mins > 0 && mins <= 46 && !s.reminded.includes(Number(c.id))) {
-      s.reminded.push(Number(c.id));
+    const key = `c${c.id}-${new Date(c.start_at).getTime() / 1000}`;
+    if (mins > 0 && mins <= 30.5 && !s.told.includes(key)) {
+      s.told.push(key);
       out.push({ text: `⏰ ${Math.round(mins)} minute mein: ${c.subject} · ${c.course} · ${c.batch} (${pkTime(c.start_at)})`, about: [Number(c.id)] });
     }
   }
-  s.reminded = s.reminded.slice(-200);
+  for (const v of vivas) {
+    const mins = (new Date(v.viva_at).getTime() - now) / 60_000;
+    const key = `v${v.id}-${new Date(v.viva_at).getTime() / 1000}`;
+    if (mins > 0 && mins <= 10.5 && !s.told.includes(key)) {
+      s.told.push(key);
+      out.push({ text: `🎓 ${Math.max(1, Math.round(mins))} minute mein viva: *${v.name}* · ${v.course} (${pkTime(v.viva_at)})\nViva khol len: ${await siteUrl()}/admin/lor/${v.id}`, about: [] });
+    }
+  }
+  s.told = s.told.slice(-200);
   return out;
 }
 

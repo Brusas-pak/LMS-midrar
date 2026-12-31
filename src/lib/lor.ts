@@ -4,7 +4,7 @@ import { audit, query, queryOne } from '@/lib/db';
 import { esc, mailConfigured, sendMail } from '@/lib/mail';
 import { tellStudents } from '@/lib/studentUpdates';
 import { siteUrl } from '@/lib/siteUrl';
-import { notify } from '@/lib/push';
+import { notify, notifyOnce } from '@/lib/push';
 import { emailButton, emailCode, emailNote, emailPage, emailRows, emailSmall, greeting } from '@/lib/emailLayout';
 import { formatClassTime } from '@/lib/live';
 import { batchResult } from '@/lib/results';
@@ -216,6 +216,28 @@ export async function vivaUrl(user: { id: number; role: string }, id: number): P
   const m = await getMeeting(r.zoom_meeting_id, r.zoom_account_id === null ? null : Number(r.zoom_account_id));
   const url = staff ? m.start_url : m.join_url;
   return /^https:\/\/([a-z0-9-]+\.)*zoom\.us\//.test(url) ? url : null;
+}
+
+/** Vivas of today (Pakistan date) that are still to be held, for the office's assistant. */
+export async function todaysVivas() {
+  return query<{ id: string; name: string; course: string; viva_at: Date | string }>(
+    `SELECT r.id, r.full_name AS name, c.title AS course, r.viva_at
+       FROM lor_requests r JOIN batches b ON b.id = r.batch_id JOIN courses c ON c.id = b.course_id
+      WHERE r.status = 'viva' AND (r.viva_at AT TIME ZONE 'Asia/Karachi')::date = (now() AT TIME ZONE 'Asia/Karachi')::date
+      ORDER BY r.viva_at LIMIT 100`
+  );
+}
+
+/** Staff opened the viva in Zoom while the student may join: call them, once per viva time, unless they pressed Join already. */
+export async function callToViva(id: number) {
+  const r = await queryOne<{ user_id: string; ref: string; viva_at: Date; viva_min: number | null; at: string; joined: boolean }>(
+    `SELECT user_id, ref, viva_at, viva_min, floor(extract(epoch FROM viva_at))::bigint AS at,
+            EXISTS (SELECT 1 FROM audit_log l WHERE l.entity = 'lor_request' AND l.entity_id = r.id AND l.user_id = r.user_id AND l.action = 'join_viva' AND l.at > r.viva_at - interval '20 minutes') AS joined
+       FROM lor_requests r WHERE id = $1 AND status = 'viva'`,
+    [id]
+  );
+  if (!r || r.joined || !vivaOpen(r.viva_at, r.viva_min)) return;
+  await notifyOnce([Number(r.user_id)], `viva-${id}-${r.at}-host`, { title: 'Your teacher is waiting in the viva', body: 'Tap, then press Join viva.', url: `/dashboard/lor?id=${r.ref}`, tag: `viva-${id}` }, true);
 }
 
 // ── Staff side ──────────────────────────────────────────────────────────────

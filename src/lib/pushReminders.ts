@@ -26,6 +26,7 @@ const toldLive = (activityId: string) => usersOf("SELECT user_id FROM push_sent 
  * Timed phone reminders, each sent once per student (push_sent):
  * - a class's join has just opened (its Zoom link's own start, 15 or 30 minutes before);
  * - the teacher has started the class (live now);
+ * - an LoR viva: its join has opened, and the viva time itself;
  * - an exam has just opened (in the last 30 minutes, and still open);
  * - every other reminder on the student's dashboard (sendDashboardReminders below).
  * Called every minute by the background tick (demo: the cron tick; company server: its own loop).
@@ -35,6 +36,7 @@ export async function sendDueReminders() {
   const now = Date.now();
   if (g.__pushRemindAt && now - g.__pushRemindAt < 50_000) return;
   g.__pushRemindAt = now;
+  await sendVivaReminders();
   try {
     await sendOpenSoon();
     // Live now: only classes not announced yet, so Zoom is asked about a class only until it starts.
@@ -56,8 +58,8 @@ export async function sendDueReminders() {
       await notifyOnce(ids.filter((u) => !inside.has(u)), `live-${c.activity_id}`, { title: 'Your class is live now', body: `${c.title}. Tap to join.`, url: `/learn/${c.batch_id}/live/${c.activity_id}`, tag: `class-${c.activity_id}` });
     }
     // Not live yet: starting soon. Never after "live now", and never to someone who is already in.
-    const classes = await query<{ activity_id: string; title: string; batch_id: string; start_at: Date }>(
-      `SELECT l.activity_id, a.title, s.batch_id, l.start_at FROM live_classes l
+    const classes = await query<{ activity_id: string; title: string; batch_id: string; start_at: Date; at: string }>(
+      `SELECT l.activity_id, a.title, s.batch_id, l.start_at, floor(extract(epoch FROM l.start_at))::bigint AS at FROM live_classes l
          JOIN activities a ON a.id = l.activity_id AND a.visible AND NOT a.archived
          JOIN sections x ON x.id = a.section_id JOIN subjects s ON s.id = x.subject_id
         WHERE l.start_at BETWEEN now() - interval '5 minutes' AND now() + make_interval(mins => l.lead_min)
@@ -66,7 +68,7 @@ export async function sendDueReminders() {
     for (const c of classes) {
       const ids = (await query<{ user_id: string }>(STUDENTS_OF, [c.batch_id])).map((r) => Number(r.user_id));
       const told = new Set([...(await inClass(c.activity_id)), ...(await toldLive(c.activity_id))]);
-      await notifyOnce(ids.filter((u) => !told.has(u)), `class-${c.activity_id}`, {
+      await notifyOnce(ids.filter((u) => !told.has(u)), `class-${c.activity_id}-${c.at}`, {
         title: 'Class starting soon',
         body: `${c.title} · ${formatClassTime(c.start_at)}. Tap to join.`,
         url: `/learn/${c.batch_id}/live/${c.activity_id}`,
@@ -92,6 +94,34 @@ export async function sendDueReminders() {
     console.error('sendDueReminders', e);
   }
   await sendDashboardReminders();
+}
+
+/**
+ * An LoR viva, to its student: when the join opens (15 minutes before) and again at the viva time. Once per viva time, so
+ * a viva that is moved is told again; someone signed out gets it when they sign in while the viva is still open. Not to a
+ * student who has already pressed Join. The third one, "your teacher is waiting", comes from the staff's Start button.
+ */
+async function sendVivaReminders() {
+  try {
+    const list = await query<{ id: string; user_id: string; ref: string; course: string; viva_at: Date; at: string; now: boolean }>(
+      `SELECT r.id, r.user_id, r.ref, c.title AS course, r.viva_at, floor(extract(epoch FROM r.viva_at))::bigint AS at, now() >= r.viva_at AS now
+         FROM lor_requests r JOIN batches b ON b.id = r.batch_id JOIN courses c ON c.id = b.course_id
+        WHERE r.status = 'viva' AND r.viva_missed_at IS NULL
+          AND now() BETWEEN r.viva_at - interval '15 minutes' AND r.viva_at + make_interval(mins => COALESCE(r.viva_min, 15))
+          -- Just set or moved: that was told a moment ago.
+          AND (now() >= r.viva_at OR r.updated_at < now() - interval '2 minutes')
+          AND NOT EXISTS (SELECT 1 FROM audit_log l WHERE l.entity = 'lor_request' AND l.entity_id = r.id AND l.user_id = r.user_id AND l.action = 'join_viva' AND l.at > r.viva_at - interval '20 minutes')
+        LIMIT 50`
+    );
+    for (const r of list) {
+      const msg = r.now
+        ? { title: 'Your LoR viva is now', body: `${r.course}. Tap, then press Join viva.` }
+        : { title: 'Your LoR viva is about to start', body: `${pkTime(new Date(r.viva_at).toISOString())} · ${r.course}. You can join now.` };
+      await notifyOnce([Number(r.user_id)], `viva-${r.id}-${r.at}-${r.now ? 'now' : 'soon'}`, { ...msg, url: `/dashboard/lor?id=${r.ref}`, tag: `viva-${r.id}` }, true);
+    }
+  } catch (e) {
+    console.error('sendVivaReminders', e);
+  }
 }
 
 /** Pakistan hour (0-23) and date now. */
@@ -128,8 +158,9 @@ async function dueFor(userId: number, hour: number, date: string, forAll: Due[])
   for (const n of notices) due.push({ key: `notice-${n.id}`, title: `${KIND_LABEL[n.kind]} · ${n.course}`, body: n.body, url: '/dashboard?view=reminders' });
   const lor = await lorNotes(userId);
   for (const n of lor.notes) {
-    if (n.title === 'Your LoR viva is now' || (day && n.title === 'Missed your LoR viva?')) {
-      due.push({ key: `${n.key}-${n.title === 'Your LoR viva is now' ? 'now' : 'missed'}-${date}`, title: n.title, body: n.text, url: '/dashboard/lor' });
+    // The viva itself is told by sendVivaReminders, to the minute.
+    if (day && n.title === 'Missed your LoR viva?') {
+      due.push({ key: `${n.key}-missed`, title: n.title, body: n.text, url: '/dashboard/lor' });
     }
   }
   if (!day) return due;

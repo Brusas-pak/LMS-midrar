@@ -1,7 +1,8 @@
 import { getCurrentUser } from '@/lib/auth';
 import { hit, tooMany } from '@/lib/rateLimit';
 import { audit } from '@/lib/db';
-import { vivaUrl } from '@/lib/lor';
+import { after } from 'next/server';
+import { callToViva, vivaUrl } from '@/lib/lor';
 import { isMissingMeeting } from '@/lib/zoom';
 
 /**
@@ -21,6 +22,7 @@ export async function POST(_request: Request, ctx: { params: Promise<{ id: strin
     const url = await vivaUrl(user, id);
     if (!url) return Response.json({ ok: false, error: 'The viva is not open yet. Please come back at your viva time.' }, { status: 403 });
     await audit(user.id, user.role === 'admin' ? 'start_viva' : 'join_viva', 'lor_request', id, {});
+    if (user.role === 'admin') after(() => callToViva(id).catch((e) => console.error('callToViva', e)));
     return Response.json({ ok: true, url }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (e) {
     console.error(e);

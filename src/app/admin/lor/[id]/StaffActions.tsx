@@ -71,7 +71,7 @@ export function VivaPanel({ id, status, vivaAt, vivaMin, account, accounts, zoom
           {pending ? 'Making the Zoom meeting…' : status === 'viva' ? 'Move viva' : 'Set viva'}
         </button>
       </div>
-      <p className="text-xs text-muted">A Zoom meeting is made like a class meeting (opens 15 minutes early, with a waiting room). The student gets an email and a dashboard reminder.</p>
+      <p className="text-xs text-muted">A Zoom meeting is made like a class meeting (opens 15 minutes early, with a waiting room). The student gets an email now, and a phone notification when the join opens, at the viva time, and when you start it.</p>
       {note}
     </section>
   );
