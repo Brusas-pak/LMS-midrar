@@ -493,6 +493,8 @@ Then run `npm install`.
 
 115. **Recording starts on (31 Dec 2026)**: "Record this class" is ticked for every new class (class window, timetable, pasted schedule); System settings > Cloud recordings changes it. Zoom Basic takes such a class but makes no cloud recording; with Zoom Pro it works by itself. `live_classes.rec_checked_at` keeps classes without a recording from holding up the others. The recording is a link to Zoom; Bunny is not connected yet.
 
+116. **The assistant asks on the day too (31 Dec 2026)**: Timetable page > "WhatsApp assistant asks" has two times: the evening before (6 PM) and on the day itself (8 AM), each can be "Do not ask". On the day it lists only classes that are not made yet, once a day and again when a new timetable is saved; after "no" it stays silent that day. `askHours()` in `lib/timetable.ts`, `reminders()` in `lib/whatsappAgent.ts` (`dayAsked`).
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

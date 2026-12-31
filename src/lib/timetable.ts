@@ -66,18 +66,22 @@ export async function stopTimetable(adminId: number) {
   for (const x of t) await audit(adminId, 'update', 'timetable', Number(x.id), { archived: true });
 }
 
-/** The hour (Pakistan) at which the WhatsApp assistant proposes the next day; 0 = it does not. */
-export async function askHour(): Promise<number> {
-  const v = (await queryOne<{ value: { askHour?: number } }>("SELECT value FROM app_settings WHERE key = 'timetable'"))?.value?.askHour;
-  return v === undefined ? 18 : Number(v) || 0;
+/**
+ * When the WhatsApp assistant asks (Pakistan hours, 0 = it does not): `eve` the evening before, about the next day;
+ * `day` on the day itself, about its classes that are not made yet.
+ */
+export type AskHours = { eve: number; day: number };
+export async function askHours(): Promise<AskHours> {
+  const v = (await queryOne<{ value: { askHour?: number; dayHour?: number } }>("SELECT value FROM app_settings WHERE key = 'timetable'"))?.value;
+  return { eve: v?.askHour === undefined ? 18 : Number(v.askHour) || 0, day: v?.dayHour === undefined ? 8 : Number(v.dayHour) || 0 };
 }
-export async function setAskHour(adminId: number, hour: number) {
+export async function setAskHour(adminId: number, which: keyof AskHours, hour: number) {
   await query(
     `INSERT INTO app_settings (key, value, updated_by, updated_at) VALUES ('timetable', $1::text::jsonb, $2, now())
-     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()`,
-    [JSON.stringify({ askHour: hour }), adminId]
+     ON CONFLICT (key) DO UPDATE SET value = app_settings.value || EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()`,
+    [JSON.stringify(which === 'day' ? { dayHour: hour } : { askHour: hour }), adminId]
   );
-  await audit(adminId, 'update', 'setting', null, { timetable: 'ask hour', hour });
+  await audit(adminId, 'update', 'setting', null, { timetable: which === 'day' ? 'ask hour, same day' : 'ask hour, day before', hour });
 }
 
 const plus = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);

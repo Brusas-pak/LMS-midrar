@@ -41,12 +41,13 @@ export async function dropTimetable(): Promise<{ ok: boolean }> {
   return { ok: true };
 }
 
-/** Admin: when the WhatsApp assistant asks about the next day (0 = never). */
-export async function chooseAskHour(hour: number): Promise<{ ok: boolean; error?: string }> {
+/** Admin: when the WhatsApp assistant asks: the evening before (eve) and on the day itself (day). 0 = it does not. */
+export async function chooseAskHour(which: 'eve' | 'day', hour: number): Promise<{ ok: boolean; error?: string }> {
   const admin = await requireUser('admin');
   const h = Number(hour);
-  if (h !== 0 && !(Number.isInteger(h) && h >= 9 && h <= 23)) return { ok: false, error: 'Choose an hour from the list.' };
-  await setAskHour(admin.id, h);
+  const [from, to] = which === 'day' ? [6, 16] : [9, 23];
+  if ((which !== 'day' && which !== 'eve') || (h !== 0 && !(Number.isInteger(h) && h >= from && h <= to))) return { ok: false, error: 'Choose an hour from the list.' };
+  await setAskHour(admin.id, which, h);
   revalidatePath('/admin/schedule/timetable');
   return { ok: true };
 }

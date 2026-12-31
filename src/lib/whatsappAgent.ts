@@ -7,7 +7,7 @@ import { openOrder } from '@/lib/announcements';
 import { noticeFor } from '@/lib/noticeText';
 import { applyWords, NO, skipNumbers, TODAY, YES } from '@/lib/scheduleWords';
 import { pkTime, todaysClasses } from '@/lib/scheduleToday';
-import { askHour, dayPlan, pickers, savedTimetable, toBatch } from '@/lib/timetable';
+import { askHours, dayPlan, pickers, savedTimetable, toBatch } from '@/lib/timetable';
 import { changePlan, dayAsked } from '@/lib/planWords';
 import { newWhen, onlyNumbers, parseCommand, pickClasses, retitle, type ClassItem, type Command } from '@/lib/agentCommands';
 
@@ -34,11 +34,12 @@ type State = {
   reminded: number[]; // live class ids already reminded
   morningDay: string;
   askedDay: string; // the evening the next day was proposed from the timetable
+  dayAsked: string; // the day (and timetable) whose own classes were asked about on the day itself
   noDay: string; // the day whose proposal was answered with no
   seen: string[]; // last message ids handled (a poll may repeat)
 };
 
-const EMPTY: State = { offset: null, owner: null, adminId: null, linkHash: null, linkUntil: null, linkBy: null, pending: null, refs: [], recent: [], reminded: [], morningDay: '', askedDay: '', noDay: '', seen: [] };
+const EMPTY: State = { offset: null, owner: null, adminId: null, linkHash: null, linkUntil: null, linkBy: null, pending: null, refs: [], recent: [], reminded: [], morningDay: '', askedDay: '', dayAsked: '', noDay: '', seen: [] };
 /** A waiting proposal is dropped once all its classes are in the past, or after 18 hours. */
 function pendingStale(p: NonNullable<State['pending']>) {
   if (!p.day && Date.now() - p.at > 18 * 3600_000) return true;
@@ -522,22 +523,33 @@ async function handle(s: State, m: Inbound): Promise<Reply> {
 async function reminders(s: State): Promise<{ text: string; about: number[] }[]> {
   const out: { text: string; about: number[] }[] = [];
   const list = await todaysClasses();
-  if (s.morningDay !== today() && hourPk() >= 8) {
+  const morning = s.morningDay !== today() && hourPk() >= 8;
+  if (morning && s.pending && pendingStale(s.pending)) s.pending = null;
+  const left = () => (s.pending?.day === today() ? `Yeh abhi baqi hai:\n${describeDay(s.pending)}` : '');
+  // On the day itself: its classes from the timetable that are not made yet, unless they were turned down. Asked once a
+  // day; a timetable saved later that day is asked too. While another question waits, this one comes after it.
+  let ask = '';
+  const { eve, day } = await askHours();
+  if (day && hourPk() >= day && (!s.pending || pendingStale(s.pending) || s.pending.day === today())) {
+    const t = await savedTimetable();
+    const key = t ? `${today()} ${t.id}` : '';
+    if (key && s.dayAsked !== key) {
+      s.dayAsked = key;
+      ask = left() || (s.noDay === today() ? '' : (await proposeDay(s, today())) ?? '');
+    }
+  }
+  if (morning) {
     s.morningDay = today();
-    if (s.pending && pendingStale(s.pending)) s.pending = null;
-    // Classes of today that are in the timetable and not made yet: ask for them, unless they were turned down.
-    const plan = !s.pending && s.noDay !== today() ? await proposeDay(s, today()) : null;
     out.push({
-      text: plan ? `Subah bakhair. ${plan}` : s.pending?.day === today() ? `Subah bakhair. Yeh abhi baqi hai:\n${describeDay(s.pending)}` : list.length
+      text: ask || left() ? `Subah bakhair. ${ask || left()}` : list.length
         ? `Subah bakhair. Aaj ki classes:\n${list.map((c) => `• ${pkTime(c.start_at)} · ${c.subject} · ${c.course}`).join('\n')}\n\nKoi class reh gayi ho to schedule yahan paste karen.`
         : 'Subah bakhair. Aaj ki koi class abhi nahi bani: aaj ka schedule yahan paste karen.',
       about: list.map((c) => Number(c.id)),
     });
-  }
+  } else if (ask) out.push({ text: ask, about: [] });
   // In the evening: tomorrow from the timetable. While another question waits, it is asked after that one.
   if (s.askedDay !== today() && !(s.pending && !pendingStale(s.pending))) {
-    const at = await askHour();
-    if (at && hourPk() >= at) {
+    if (eve && hourPk() >= eve) {
       s.askedDay = today();
       const plan = await proposeDay(s, tomorrow());
       if (plan) out.push({ text: plan, about: [] });

@@ -12,12 +12,13 @@ import { Labeled } from '../TimetableDay';
 
 type Row = TimetableRow & { key: number };
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
-const HOURS = [0, 14, 15, 16, 17, 18, 19, 20, 21, 22];
+const EVES = [0, 14, 15, 16, 17, 18, 19, 20, 21, 22];
+const DAYS = [0, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
 const keyed = (rows: TimetableRow[]) => rows.map((r, i) => ({ ...r, key: i }));
 const problem = (r: Row) => (!r.batchId ? 'Pick the batch.' : !r.subjectId ? 'Pick the subject.' : r.check);
 
 /** The weekly timetable: read from a file in this browser, looked over by the admin, then saved. */
-export function TimetableEditor({ saved, pick, hour, linked }: { saved: SavedTimetable | null; pick: Pickers; hour: number; linked: boolean }) {
+export function TimetableEditor({ saved, pick, hours, linked }: { saved: SavedTimetable | null; pick: Pickers; hours: { eve: number; day: number }; linked: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const file = useRef<HTMLInputElement>(null);
@@ -29,7 +30,18 @@ export function TimetableEditor({ saved, pick, hour, linked }: { saved: SavedTim
   const [open, setOpen] = useState<number | null>(null);
   const [only, setOnly] = useState(false);
   const [error, setError] = useState('');
-  const [ask, setAsk] = useState(hour);
+  const [ask, setAsk] = useState(hours);
+  const pickHour = (which: 'eve' | 'day', h: number) => {
+    const was = ask;
+    setAsk({ ...ask, [which]: h });
+    start(async () => {
+      const r = await chooseAskHour(which, h);
+      if (!r.ok) {
+        setAsk(was);
+        setError(r.error ?? '');
+      }
+    });
+  };
   const [sure, setSure] = useState(false);
 
   const read = (f: File | undefined) => {
@@ -187,13 +199,18 @@ export function TimetableEditor({ saved, pick, hour, linked }: { saved: SavedTim
 
       {saved && !dirty && (
         <section className="card flex flex-wrap items-center gap-x-4 gap-y-3 p-4 sm:p-5">
-          <label className="min-w-0 flex-1 basis-56 text-sm font-semibold" htmlFor="ask-hour">
-            WhatsApp assistant asks about the next day
-            <span className="block text-xs font-normal text-muted">{linked ? 'It sends the list. Classes are made only when you answer yes.' : 'WhatsApp is not connected yet (System settings).'}</span>
-          </label>
-          <select id="ask-hour" className={`${field} sm:w-44`} value={ask} disabled={pending} onChange={(e) => { const h = Number(e.target.value); const was = ask; setAsk(h); start(async () => { const r = await chooseAskHour(h); if (!r.ok) { setAsk(was); setError(r.error ?? ''); } }); }}>
-            {HOURS.map((h) => <option key={h} value={h}>{h ? `At ${time12(`${h}:00`)}` : 'Do not ask'}</option>)}
-          </select>
+          <div className="min-w-0 flex-1 basis-56">
+            <h2 className="text-sm font-semibold">WhatsApp assistant asks</h2>
+            <p className="text-xs text-muted">{linked ? 'It sends the list. Classes are made only when you answer yes.' : 'WhatsApp is not connected yet (System settings).'}</p>
+          </div>
+          {([['eve', 'The evening before', EVES], ['day', 'On the day, if not made yet', DAYS]] as const).map(([which, label, list]) => (
+            <label key={which} className="grid gap-1 text-xs font-semibold text-muted max-sm:w-full">
+              {label}
+              <select className={`${field} sm:!w-48`} value={ask[which]} disabled={pending} onChange={(e) => pickHour(which, Number(e.target.value))}>
+                {list.map((h) => <option key={h} value={h}>{h ? `At ${time12(`${String(h).padStart(2, '0')}:00`)}` : 'Do not ask'}</option>)}
+              </select>
+            </label>
+          ))}
           <button type="button" disabled={pending} onClick={() => (sure ? start(async () => { await dropTimetable(); router.refresh(); }) : setSure(true))} className={`min-h-11 text-sm font-semibold ${sure ? 'text-red-600' : 'text-muted hover:text-red-600'}`}>{sure ? 'Yes, stop suggesting classes' : 'Stop using this timetable'}</button>
         </section>
       )}
