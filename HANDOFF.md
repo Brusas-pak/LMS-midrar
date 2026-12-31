@@ -534,6 +534,8 @@ Then run `npm install`.
 
 127. **Tidy lists and Back to the same subject (31 Dec 2026)**: on a batch page the students list starts closed (`src/components/Fold.tsx`); courses opened in Course Management are closed again after leaving the page (Next keeps left pages in memory). "Back" from a class, file, recording, exam, cards, results or report returns to the subject it belongs to (`openableActivity` now also gives `subject_id`; results and report carry `?subject=` only for that link). App 1.4.8 on a real Fold 4: "Notes & files" kept the LMS in front, seen in its log.
 
+128. **App 1.4.9, code 15 (31 Dec 2026)**: (a) Zoom's own small button and the phone's Back send the whole app to the back, seen in the 1.4.8 log from the user's Fold 4. `ZoomClass` now tells them from Home (Zoom opens its window at once from the class screen; after Home it waits half a second and the class screen has stopped) and brings the LMS in front, on the course page. After Home nothing is brought back. (b) `LogoIntro`: the logo is built from dust that blows in and settles from left to right (a snap in reverse), then it glows and light runs over it; 3.8 seconds, still when the phone's animations are off. Not yet proven on a phone.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.
