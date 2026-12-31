@@ -113,20 +113,24 @@ async function migrate(b: Backend) {
       if (i >= 1) throw e;
     }
   }
-  // lock_timeout: if a table is busy, give up after 3 s (the next request tries again) instead of making
-  // every other query queue behind this one. Both settings end with this transaction.
-  try {
-    await b.exec(
-      `SELECT set_config('lock_timeout', '3s', true), set_config('statement_timeout', '60s', true);\n` +
-        `SELECT pg_advisory_xact_lock(727274);\n${schema}\n` +
-        `CREATE TABLE IF NOT EXISTS schema_meta (hash text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now());\n` +
-        `INSERT INTO schema_meta (hash) VALUES ('${hash}') ON CONFLICT DO NOTHING;`
-    );
-  } catch (e) {
-    // Another server copy may have been applying the same schema meanwhile: then all is well.
-    await new Promise((r) => setTimeout(r, 1500));
-    if ((await b.query('SELECT 1 FROM schema_meta WHERE hash = $1', [hash]).catch(() => [])).length) return;
-    throw e;
+  // lock_timeout: if a table is busy, let go after 3 s instead of making every other query queue behind this one,
+  // and try again a moment later: right after a new version goes live, visitors of the old one still read the tables.
+  // Both settings end with this transaction.
+  for (let i = 0; ; i++) {
+    try {
+      return await b.exec(
+        `SELECT set_config('lock_timeout', '3s', true), set_config('statement_timeout', '60s', true);\n` +
+          `SELECT pg_advisory_xact_lock(727274);\n${schema}\n` +
+          `CREATE TABLE IF NOT EXISTS schema_meta (hash text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now());\n` +
+          `INSERT INTO schema_meta (hash) VALUES ('${hash}') ON CONFLICT DO NOTHING;`
+      );
+    } catch (e) {
+      // Another server copy may have been applying the same schema meanwhile: then all is well.
+      await new Promise((r) => setTimeout(r, 1000 + Math.random() * 1500));
+      if ((await b.query('SELECT 1 FROM schema_meta WHERE hash = $1', [hash]).catch(() => [])).length) return;
+      const busy = ['55P03', '40P01'].includes((e as { code?: string }).code ?? ''); // lock timeout, deadlock
+      if (!busy || i >= 5) throw e;
+    }
   }
 }
 

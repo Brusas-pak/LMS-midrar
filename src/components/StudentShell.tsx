@@ -10,6 +10,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { logout } from '@/app/actions/auth';
 import { ThemeToggle } from './ThemeToggle';
 import { AccountMenu } from './AccountMenu';
+import { NoteSync } from './NoteSync';
 import { BackButton } from './BackButton';
 import { AppBars } from './AppBars';
 import { HomeLogo } from './HomeLogo';
@@ -19,7 +20,7 @@ import { BellCount } from './waiting';
 async function Account() {
   const user = await getCurrentUser();
   if (!user) return null;
-  return <AccountMenu id={user.id} name={user.name} email={user.email} photo={user.photo} />;
+  return <>{user.role === 'student' && <NoteSync me={user.id} />}<AccountMenu id={user.id} name={user.name} email={user.email} photo={user.photo} /></>;
 }
 
 async function Next() {

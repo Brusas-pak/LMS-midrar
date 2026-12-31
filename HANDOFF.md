@@ -482,6 +482,12 @@ Then run `npm install`.
     - The subject's teacher then sees "You can add" on that folder with Upload and Link, and can edit, hide or delete only what they added. Live classes, exams and free demos stay with the office. The office sees "added by ..." on their items.
     - Security: `folderToAdd()` and `canChangeItem()` in `lib/access.ts` are the only rules, used by `/api/upload` and the actions in `content.ts`; closing the folder ends it at once. Adding is rate limited and written to the audit log.
 
+112. **Class notes (31 Dec 2026)**: while a live class is small (in the app and on the website) a student has a Notes bubble; it opens a lined card (`NotesBubble.tsx`, `NotePad.tsx`). On a computer the full class has a Notes button in its bar too. Urdu, Arabic and English lines each start from their own side. Later the notes are under My notes (`/dashboard/notes`), on the course page and in the app's Profile.
+    - Saving: by itself, at most every 4 seconds. The text stays on the device until the server has it (`lib/noteDraft.ts`); `NoteSync` sends what was written without internet from any later page. `class_notes.rev` goes up with each save, so two devices never overwrite each other: both texts are kept.
+    - Security: `/api/live/[id]/notes` works only for the signed-in student and only on their own row (`lib/classNotes.ts`); teachers and admins have no page or route to read notes. 20,000 letters at most, rate limited, no delete.
+    - Not built: sharing notes with the teacher, and notes written by AI from the teacher's speech (needs the company server or a paid service).
+113. **Safer start of a new version (31 Dec 2026)**: after a deploy the first request brings the database up to `schema.sql`. When visitors of the old version keep a table busy, `migrate()` in `lib/db.ts` now tries up to six times instead of showing an error page.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

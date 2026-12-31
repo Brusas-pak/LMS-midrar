@@ -44,7 +44,7 @@ export async function LiveView({ user, batchId, activityId, backHref, backLabel 
         <ChevronLeft size={16} /> {backLabel}
       </Link>
       {student && (canJoin(state) || (state === 'ended' && mayStart(live))) ? (
-        <StudentLive key={state} activityId={Number(item.id)} batchId={batchId} info={info} />
+        <StudentLive key={state} me={user.id} activityId={Number(item.id)} batchId={batchId} info={info} />
       ) : !student ? (
         <LiveFrame activityId={Number(item.id)} backHref={backHref} info={info} />
       ) : state === 'upcoming' ? (

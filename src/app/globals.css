@@ -623,10 +623,43 @@ html[data-app] .class-dock[data-mode='mini'][data-corner^='b'] { bottom: calc(5r
 .class-native small { display: block; font-size: 0.75rem; font-weight: 400; color: rgb(255 255 255 / 0.7); }
 .class-native button { min-height: 2.75rem; }
 .class-native .leave { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0 1rem; border-radius: 99px; font-size: 0.875rem; font-weight: 600; background: #b91c1c; }
+/* Class notes: the bubble beside a small class, and the notepad it opens (also a page of its own). */
+.note-bubble { position: fixed; z-index: 61; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 4rem; height: 4rem; border-radius: 99px; background: var(--color-brand); color: #1d1b19; font-size: 0.6875rem; font-weight: 700; line-height: 1.1; box-shadow: 0 10px 28px rgb(0 0 0 / 0.32); animation: note-pop 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) 0.25s backwards; transition: scale 0.15s; }
+.note-bubble:active { scale: 0.92; }
+@keyframes note-pop { from { transform: scale(0); } }
+.note-bubble[data-place='strip'] { right: 1rem; bottom: calc(9.75rem + env(safe-area-inset-bottom)); }
+.note-bubble[data-place='page'] { right: 1.25rem; bottom: calc(1.5rem + env(safe-area-inset-bottom)); }
+.note-bubble[data-place='dock'] { right: 1rem; bottom: 1rem; } .note-bubble[data-place='beside'] { right: calc(320px + 2rem); bottom: 1rem; }
+html[data-app] .note-bubble:is([data-place='dock'], [data-place='beside']) { bottom: calc(5.75rem + env(safe-area-inset-bottom)); }
+.note-card { position: fixed; z-index: 62; right: 1rem; bottom: 1rem; display: flex; flex-direction: column; width: 25rem; height: min(34rem, calc(100dvh - 6rem)); overflow: hidden; border-radius: 1.25rem; border: 1px solid var(--color-line); background: var(--color-surface); color: var(--color-ink); box-shadow: 0 24px 64px rgb(0 0 0 / 0.32); transform-origin: 100% 100%; animation: note-open 0.34s cubic-bezier(0.22, 1.12, 0.36, 1); }
+.note-card[data-place='beside'] { right: calc(320px + 2rem); }
+@keyframes note-open { from { transform: scale(0.6) translateY(1rem); opacity: 0; } }
+.note-card header { flex: none; display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 0.5rem 0.75rem 1rem; border-bottom: 1px solid var(--color-line); }
+.note-card h2 { font-size: 1rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.3; }
+.note-card header p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; color: var(--color-muted); }
+.note-card header button { display: grid; width: 2.75rem; height: 2.75rem; flex: none; place-items: center; border-radius: 99px; }
+.note-card header button:hover { background: var(--color-paper); }
+.note-ic { display: grid; width: 2.5rem; height: 2.5rem; flex: none; place-items: center; border-radius: 0.8rem; background: var(--color-brand-soft); color: var(--color-brand-dark); }
+@media (max-width: 639px) {
+  .note-bubble[data-place='beside'] { right: auto; left: 1rem; } /* the small class is on the right */
+  .note-card, .note-card[data-place='beside'] { inset-inline: 0.5rem; width: auto; bottom: calc(0.5rem + env(safe-area-inset-bottom)); height: min(30rem, 72dvh); transform-origin: 100% 100%; }
+  .note-card[data-keys] { top: calc(var(--vt) + 0.5rem); bottom: auto; height: calc(var(--vh) - 1rem); }
+}
+.note-pad { display: flex; min-height: 0; flex: 1; flex-direction: column; }
+/* The lines move with the text; each line of text starts from its own language's side. */
+.note-pad textarea { --row: 2.125rem; flex: 1; min-height: 0; width: 100%; resize: none; border: 0; outline: none; padding: 0.375rem 1.125rem; font-size: 1.0625rem; line-height: var(--row); unicode-bidi: plaintext; text-align: start; overscroll-behavior: contain; caret-color: var(--color-brand); background: repeating-linear-gradient(transparent 0 calc(var(--row) - 1px), var(--color-line) calc(var(--row) - 1px) var(--row)) 0 0.375rem local; }
+.note-say { flex: none; display: flex; align-items: center; gap: 0.4rem; padding: 0.6rem 1rem; border-top: 1px solid var(--color-line); font-size: 0.8125rem; color: var(--color-muted); }
+.note-say[data-state='saved'] { color: var(--color-emerald-700); } .note-say[data-state='offline'] { color: var(--color-amber-800); } .note-say[data-state='gone'] { color: var(--color-red-700); }
+.note-page { height: max(24rem, calc(100dvh - 17rem)); overflow: hidden; }
+.note-page:focus-within { border-color: var(--color-brand); }
+@media (prefers-reduced-motion: reduce) { .note-bubble, .note-card { animation: none; } }
+@media print { .note-bubble, .note-card { display: none; } }
 /* In place of a Join button while this person is in that class. */
 .class-here { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; width: 100%; text-align: left; }
 .class-here.card { padding: 0.875rem 1rem; }
 .class-here.ap-row { border: 0; border-radius: 0; box-shadow: none; background: transparent; }
+.class-here.card > span:first-child { flex: 1 1 10rem; }
+.side-nav .class-here button { padding: 0 0.7rem; font-size: 0.8125rem; }
 .class-here b { display: block; font-size: 0.875rem; font-weight: 600; }
 .class-here small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; opacity: 0.75; }
 .class-here button { display: inline-flex; min-height: 2.75rem; align-items: center; gap: 0.375rem; border-radius: 99px; padding: 0 1rem; font-size: 0.875rem; font-weight: 600; white-space: nowrap; }

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Award, FileSignature, LifeBuoy, Lock, LogOut, Moon, QrCode, ReceiptText, Star, UserRound } from 'lucide-react';
+import { Award, FileSignature, LifeBuoy, Lock, LogOut, Moon, NotebookPen, QrCode, ReceiptText, Star, UserRound } from 'lucide-react';
 import { logout } from '@/app/actions/auth';
 import type { CurrentUser } from '@/lib/auth';
 import { queryOne } from '@/lib/db';
@@ -27,6 +27,7 @@ export async function AppProfile({ user, since }: { user: CurrentUser; since: st
       <h2 className="ap-h">My documents</h2>
       <MenuRows
         items={[
+          { href: '/dashboard/notes', label: 'My notes', text: 'What you wrote in live classes', icon: NotebookPen, tone: 'bg-violet-50 text-violet-700' },
           { href: '/dashboard/certificates', label: 'Certificates', text: n ? `${n} ready` : 'None yet', icon: Award, tone: 'ap-soft' },
           { href: '/dashboard/lor', label: 'Recommendation letter', text: 'Ask for one, or see your letter', icon: FileSignature, tone: 'bg-blue-50 text-blue-700' },
           { href: '/dashboard/invoices', label: 'Invoices', text: 'Fees and receipts', icon: ReceiptText, tone: 'bg-emerald-50 text-emerald-700' },

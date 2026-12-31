@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { LogOut, Minimize2, Smartphone, Video } from 'lucide-react';
+import { NotesBubble } from './NotesBubble';
 import { zoomInApp, type ZoomEvent } from '@/lib/appNative';
 import { classClosed, classHands, classOnWeb, classPhase, phaseNow, takeClassHere, useClassDock, type OpenClass } from '@/lib/classDock';
 
@@ -35,6 +36,7 @@ export function NativeClass({ open }: { open: OpenClass }) {
   const [note, setNote] = useState('Opening the class…');
   const [failed, setFailed] = useState(false);
   const [round, setRound] = useState(0);
+  const [notes, setNotes] = useState(false);
   const full = path === open.href;
   const { id, title } = open;
 
@@ -164,15 +166,23 @@ export function NativeClass({ open }: { open: OpenClass }) {
     }), []);
   const stuck = phase === 'busy' || phase === 'kicked';
 
+  // Zoom's screens cover the app, so whenever this page is seen the class is small: the notes are one tap away.
+  const pad = open.me && !open.staff && !stuck && (phase === 'in' || notes)
+    ? <NotesBubble me={open.me} id={id} title={title} place={full ? 'page' : 'strip'} open={notes} onOpen={setNotes} /> : null;
+
   if (!full)
     return (
+      <>
       <div className="class-native" role="region" aria-label={`Live class: ${title}`}>
         <span className="live-dot shrink-0" />
         <button type="button" className="min-w-0 flex-1 truncate text-left" dir="auto" onClick={() => (phase === 'in' ? back() : router.push(open.href))}>{phase === 'in' ? 'You are in the class' : 'Opening the class…'}<small dir="auto">{title}</small></button>
         <button type="button" className="leave" onClick={leave}><LogOut size={16} /> Leave</button>
       </div>
+      {pad}
+      </>
     );
   return (
+    <>
     <div className="class-dock" data-mode="full" role="region" aria-label={`Live class: ${title}`}>
       <div className="class-bar">
         <span className="min-w-0 flex-1 truncate" dir="auto">{title}</span>
@@ -218,5 +228,7 @@ export function NativeClass({ open }: { open: OpenClass }) {
         </div>
       </div>
     </div>
+    {pad}
+    </>
   );
 }

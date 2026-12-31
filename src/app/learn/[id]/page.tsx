@@ -6,10 +6,11 @@ import Link from 'next/link';
 import { ClassHere } from '@/components/ClassHere';
 import { LiveWatch } from '@/components/LiveWatch';
 import { notFound, redirect } from 'next/navigation';
-import { Activity, Award, BellRing, CheckCircle2, ChevronDown, ChevronLeft, ClipboardCheck, Download, ExternalLink, FileSignature, FileText, Layers, Lock, PlayCircle, Video } from 'lucide-react';
+import { Activity, Award, BellRing, CheckCircle2, ChevronDown, ChevronLeft, ClipboardCheck, Download, ExternalLink, FileSignature, FileText, Layers, Lock, NotebookPen, PlayCircle, Video } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
 import { openableBatch, waitsForEarlier } from '@/lib/access';
 import { examsToTake, lorNotes, pkTime } from '@/lib/studentNotes';
+import { notesIn } from '@/lib/classNotes';
 import { cardsToReview, deckSizes } from '@/lib/flashcards';
 import { forBatch, studentReminders, unreadMarks } from '@/lib/reminders';
 import { Reminders } from '@/components/Reminders';
@@ -65,7 +66,7 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
   const student = user.role === 'student';
 
   // Together: none of these waits for another.
-  const [subjects, result, upcomingExams, lor, all, decks] = await Promise.all([
+  const [subjects, result, upcomingExams, lor, all, decks, written] = await Promise.all([
     query<{ id: string; title: string }>('SELECT id, title FROM subjects WHERE batch_id = $1 AND NOT archived ORDER BY sort, id', [id]),
     queryOne('SELECT 1 FROM batch_results WHERE batch_id = $1 AND published', [id]),
     // Exams in any subject of this course, so a student on another subject tab still sees them.
@@ -73,6 +74,7 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
     student ? lorNotes(user.id) : null,
     student ? studentReminders(user.id) : null,
     deckSizes(id),
+    student ? notesIn(user.id, id) : 0,
   ]);
   const resultOut = Boolean(result);
   const lorHere = lor?.notes.filter((n) => n.batchId === Number(id)) ?? [];
@@ -181,7 +183,7 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
         </details>
       )}
 
-      {(upcomingExams.length > 0 || resultOut || lorHere.length > 0 || deckSize > 0) && (
+      {(upcomingExams.length > 0 || resultOut || lorHere.length > 0 || deckSize > 0 || written > 0) && (
         <div className="rise mt-4 grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))]">
           {resultOut && (
             <Link href={`/learn/${id}/result`} className="card flex items-center gap-3 border-emerald-600/30 p-4 transition hover:border-emerald-600">
@@ -200,6 +202,16 @@ async function Course({ params, searchParams }: PageProps<'/learn/[id]'>) {
                 <span className="block truncate text-xs text-muted">{deckSize} cards{toReview ? ` · ${toReview} to review now` : ''}</span>
               </span>
               <span className="shrink-0 text-xs font-semibold text-brand-dark">Study</span>
+            </Link>
+          )}
+          {written > 0 && (
+            <Link href={`/dashboard/notes?batch=${id}`} className="card flex items-center gap-3 p-4 transition hover:border-brand">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand"><NotebookPen size={18} /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-bold tracking-tight">My class notes</span>
+                <span className="block truncate text-xs text-muted">Written in {written} {written === 1 ? 'class' : 'classes'}</span>
+              </span>
+              <span className="shrink-0 text-xs font-semibold text-brand-dark">Open</span>
             </Link>
           )}
           {lorHere.map((n) => (
@@ -343,7 +355,7 @@ function LiveList({ batchId, rows }: { batchId: number; rows: { it: Row; state: 
         return (
           <li
             key={it.id}
-            className={`${state === 'live' || state === 'waiting' ? 'site-only ' : ''}card rise flex items-center gap-4 p-4 ${state === 'live' ? 'border-red-400 bg-red-50 ring-1 ring-red-300' : state === 'waiting' ? 'border-amber-200' : ''} ${state === 'ended' ? 'opacity-60' : ''}`}
+            className={`${state === 'live' || state === 'waiting' ? 'site-only ' : ''}card rise flex items-center gap-4 p-4 max-sm:flex-wrap ${state === 'live' ? 'border-red-400 bg-red-50 ring-1 ring-red-300' : state === 'waiting' ? 'border-amber-200' : ''} ${state === 'ended' ? 'opacity-60' : ''}`}
             style={{ animationDelay: `${i * 50}ms` }}
           >
             <div className={`grid w-14 shrink-0 place-items-center rounded-xl py-2 ${state === 'live' ? 'bg-red-50 text-red-600' : 'bg-paper text-ink'}`}>
@@ -363,7 +375,7 @@ function LiveList({ batchId, rows }: { batchId: number; rows: { it: Row; state: 
               </p>
             </div>
             {state === 'live' || state === 'waiting' ? (
-              <ClassHere id={it.id} className="!w-auto">
+              <ClassHere id={it.id} className="!w-auto max-sm:basis-full">
                 <Link href={`/learn/${batchId}/live/${it.id}`} className="btn-primary shrink-0">
                   Join
                 </Link>

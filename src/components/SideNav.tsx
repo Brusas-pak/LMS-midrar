@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { Award, BellRing, BookOpen, CalendarClock, CircleHelp, ClipboardList, FileSignature, Globe, LayoutDashboard, LifeBuoy, Menu, QrCode, ReceiptText, Settings, UserRound, Users } from 'lucide-react';
+import { Award, BellRing, BookOpen, CalendarClock, CircleHelp, ClipboardList, FileSignature, Globe, LayoutDashboard, NotebookPen, LifeBuoy, Menu, QrCode, ReceiptText, Settings, UserRound, Users } from 'lucide-react';
 
 type Item = { href: string; label: string; icon: typeof Award; exact?: boolean; also?: string[]; view?: string };
 export type NavRole = 'admin' | 'trainer' | 'student';
@@ -34,6 +34,7 @@ const TRAINER: Item[] = [
 const STUDENT: Item[] = [
   { href: '/dashboard', label: 'My courses', icon: BookOpen, exact: true, also: ['/learn'] },
   { href: '/dashboard?view=reminders', label: 'Reminders', icon: BellRing, view: 'reminders' },
+  { href: '/dashboard/notes', label: 'My notes', icon: NotebookPen },
   { href: '/dashboard/certificates', label: 'Certificates', icon: Award },
   { href: '/dashboard/lor', label: 'LoR letters', icon: FileSignature },
   { href: '/dashboard/invoices', label: 'Invoices', icon: ReceiptText },

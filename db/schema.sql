@@ -1345,6 +1345,18 @@ CREATE TABLE IF NOT EXISTS timetables (
 );
 CREATE OR REPLACE TRIGGER timetables_no_delete BEFORE DELETE ON timetables FOR EACH ROW EXECUTE FUNCTION forbid_delete();
 
+-- What a student wrote in a live class. Only that student can read it in the LMS.
+CREATE TABLE IF NOT EXISTS class_notes (
+  user_id     bigint      NOT NULL REFERENCES users(id),
+  activity_id bigint      NOT NULL REFERENCES activities(id),
+  body        text        NOT NULL DEFAULT '' CHECK (length(body) <= 20000),
+  rev         integer     NOT NULL DEFAULT 1,        -- goes up with every save, so two devices never overwrite each other
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  updated_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, activity_id)
+);
+CREATE OR REPLACE TRIGGER class_notes_no_delete BEFORE DELETE ON class_notes FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+
 -- org_id on every other table (also tables added later, since this runs on every start). Kept near the end.
 DO $$
 DECLARE t record;

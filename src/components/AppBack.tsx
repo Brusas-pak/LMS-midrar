@@ -14,7 +14,7 @@ export function parentOf(path: string, role?: 'admin' | 'trainer') {
   if (path.startsWith('/learn/')) return '/dashboard?view=courses';
   if (/^\/admin\/(batches|exams)\//.test(path)) return '/admin/courses';
   if (path.startsWith('/admin/certificates/')) return '/admin/certificates';
-  if (/^\/(dashboard|admin)\/(support|invoices|lor|users)\/./.test(path)) return path.replace(/\/[^/]+$/, '');
+  if (/^\/(dashboard|admin)\/(support|invoices|lor|users|notes)\/./.test(path)) return path.replace(/\/[^/]+$/, '');
   if (path === '/admin/waiting') return '/admin';
   if (path === '/admin/profile/password' || path === '/admin/profile/two-step') return '/admin/profile';
   if (path.startsWith('/admin/')) return role === 'trainer' ? '/admin/profile' : '/admin/more';
@@ -40,6 +40,11 @@ export function AppBack() {
       }
       if (document.querySelector('[role="dialog"][aria-modal="true"]')) {
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        return 'stay';
+      }
+      const notes = document.querySelector<HTMLElement>('[data-note-close]');
+      if (notes) {
+        notes.click();
         return 'stay';
       }
       const { pathname, search } = location;

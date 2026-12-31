@@ -11,7 +11,7 @@ import { Stage, type StageInfo } from './Stage';
  * It never opens by itself (the student may not be ready to be heard). The class opens over this page (see ClassDock) and stays open while the student looks at other pages. Never the Zoom Workplace app
  * and never a second tab, so one student is in a class once.
  */
-export function StudentLive({ activityId, batchId, info }: { activityId: number; batchId: string; info: StageInfo }) {
+export function StudentLive({ me, activityId, batchId, info }: { me: number; activityId: number; batchId: string; info: StageInfo }) {
   const router = useRouter();
   const { open, left } = useClassDock();
   // What the class is now; the page's own answer is only the first one.
@@ -20,7 +20,7 @@ export function StudentLive({ activityId, batchId, info }: { activityId: number;
   const mine = open?.id === activityId;
   const other = open && !mine ? open : null;
   const wasIn = left === activityId;
-  const join = () => openClass({ id: activityId, title: info.title, href: `/learn/${batchId}/live/${activityId}`, back: `/learn/${batchId}`, staff: false });
+  const join = () => openClass({ id: activityId, title: info.title, href: `/learn/${batchId}/live/${activityId}`, back: `/learn/${batchId}`, staff: false, me });
 
   // Zoom emails the teacher for every early join, so nobody enters Zoom before the class starts.
   useEffect(() => {

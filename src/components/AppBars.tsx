@@ -37,6 +37,8 @@ const TITLES: [RegExp, string][] = [
   [/^\/dashboard\/profile\/edit/, 'Edit profile'],
   [/^\/dashboard\/profile\/password/, 'Password'],
   [/^\/dashboard\/profile\/card/, 'Attendance code'],
+  [/^\/dashboard\/notes\/./, 'Class notes'],
+  [/^\/dashboard\/notes/, 'My notes'],
   [/^\/dashboard\/lor/, 'Recommendation letter'],
   [/^\/dashboard\/invoices/, 'Invoices'],
   [/^\/dashboard\/support\/new/, 'New ticket'],

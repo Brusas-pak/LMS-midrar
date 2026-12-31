@@ -2,10 +2,11 @@
 
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { Expand, LogOut, Maximize2, Minimize2, Smartphone } from 'lucide-react';
+import { Expand, LogOut, Maximize2, Minimize2, NotebookPen, Smartphone } from 'lucide-react';
 import { classClosed, classHands, classPhase, takeClassHere, useClassDock } from '@/lib/classDock';
 import { ZOOM_SCREENS, classInApp, sendAppCrash, zoomInApp } from '@/lib/appNative';
 import { NativeClass } from './NativeClass';
+import { NotesBubble } from './NotesBubble';
 
 /** Width of the small window; the class inside keeps its full size and is only drawn smaller, so Zoom never re-lays itself out. */
 const miniWidth = () => (window.innerWidth < 640 ? 132 : 320);
@@ -33,6 +34,7 @@ function WebDock() {
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const [corner, setCorner] = useState('br');
   const [asking, setAsking] = useState(false);
+  const [notes, setNotes] = useState(false);
   const full = !!open && path === open.href;
 
   const leave = () => {
@@ -113,7 +115,9 @@ function WebDock() {
 
   if (!open) return null;
   const stuck = phase === 'busy' || phase === 'kicked';
+  const writes = open.me && !open.staff && !stuck && (phase === 'in' || notes) ? open.me : 0;
   return (
+    <>
     <div
       ref={box}
       className="class-dock"
@@ -152,6 +156,7 @@ function WebDock() {
         <span className="min-w-0 flex-1 truncate" dir="auto">{open.title}</span>
         {full ? (
           <>
+            {writes > 0 && <button type="button" data-stay aria-pressed={notes} title="Write class notes" onClick={() => setNotes(!notes)}><NotebookPen size={16} /> <span className="hidden sm:inline">Notes</span></button>}
             <button type="button" data-stay onClick={() => router.push(open.back)} title="Keep the class in a small window">
               <Minimize2 size={16} /> <span className="hidden sm:inline">Browse the portal</span>
             </button>
@@ -210,6 +215,8 @@ function WebDock() {
         )}
       </div>
     </div>
+    {writes > 0 && <NotesBubble key={open.id} me={writes} id={open.id} title={open.title} place={!full && corner === 'br' ? 'beside' : 'dock'} bubble={!full} open={notes} onOpen={setNotes} />}
+    </>
   );
 }
 

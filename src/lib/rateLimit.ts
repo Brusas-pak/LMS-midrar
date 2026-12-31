@@ -42,6 +42,7 @@ export const RULES = {
   liveJoin: { limit: 20, windowSec: 60 },
   liveStatus: { limit: 60, windowSec: 60 },
   liveAttend: { limit: 40, windowSec: 60 },
+  classNote: { limit: 300, windowSec: 600 }, // a student's class notes: saved at most every 4 seconds
   videoProgress: { limit: 30, windowSec: 60 },
   accessRequest: { limit: 5, windowSec: 3600 }, // asking for more time on an ended course
   lorApply: { limit: 8, windowSec: 3600 }, // LoR requests, withdrawals and disputes, per student
