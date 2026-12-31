@@ -475,6 +475,9 @@ Then run `npm install`.
     - WhatsApp: "kal ka schedule", "Friday ki classes", "line 2 9 baje kar do", "line 3 batch 27 mein", "skip 4", yes/no or thumbs. It asks by itself each evening (hour on the Timetable page, default 6 PM, app_settings `timetable`) and in the morning for unmade classes. LMS and WhatsApp share one question: answering in one place closes it in the other.
     - Security: all actions are admin only and check every row; uploads are rate limited; `runPlan` refuses to make the same class twice.
 
+110. **Notes open inside the portal (31 Dec 2026)**: Android's app window has no PDF viewer, so every PDF was saved to the phone, also with "download" off. `Reader.tsx` now shows PDFs (Mozilla pdf.js 6.5.438, legacy build, in `public/pdfjs`, not an npm package: update it by hand now and then) and pictures: `/learn/[id]/read/[aid]` and, for staff, `/admin/batches/[id]/file/[aid]`. Page number, zoom, Download only when allowed. Lesson rows are `Link`s, so a live class goes on while notes are read.
+    - Security: `/api/files/[id]` gives a student a note's bytes only to the reader (header `x-lms-view`); any other request goes to the reader page. Word, PowerPoint and Excel files need "Students can download" (the dialog says so). No pdf.js scripting files are shipped.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

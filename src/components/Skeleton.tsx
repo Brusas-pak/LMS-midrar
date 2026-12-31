@@ -223,6 +223,8 @@ const SHAPES = {
   stage: () => <div className="sk-stage grid place-items-center content-center gap-4"><i className="h-24 w-24 rounded-full" /><i className="mt-3 h-6 w-28 rounded-full" /><i className="h-8 w-64 max-w-[80%]" /><i className="h-4 w-44" /><i className="mt-6 h-12 w-48 rounded-full" /></div>,
   /** A recording: the player, its title, what comes next. */
   player: () => <><i className="mb-3 h-4 w-32" /><i className="aspect-video w-full" /><i className="mt-5 h-6 w-3/5" /><i className="mt-3 h-3.5 w-2/5" /><Rows n={3} c="mt-6" /></>,
+  /** Notes: the bar with page and zoom, then the first page. */
+  reader: () => <><i className="mb-3 h-6 w-3/5" /><i className="mb-3 h-14 w-full rounded-2xl" /><i className="mx-auto aspect-[1/1.414] w-full max-w-[900px]" /></>,
   /** An exam: its facts, then the questions. */
   exam: () => <div className="mx-auto max-w-3xl"><Box c="p-6"><i className="h-7 w-3/5" /><div className="mt-5 grid grid-cols-3 gap-3">{range(3).map((i) => <i key={i} className="h-16" />)}</div></Box>{range(2).map((i) => <Box key={i} c="mt-4 p-5"><i className="h-4 w-4/5" /><div className="mt-5 space-y-3">{range(4).map((k) => <i key={k} className="h-11" />)}</div></Box>)}</div>,
   /** One study card to turn over. */

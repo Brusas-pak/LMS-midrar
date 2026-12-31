@@ -2,7 +2,8 @@
 
 import { IdChip } from '@/components/IdChip';
 import { useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
+import { READ_KINDS } from '@/lib/readable';
 import { Trash2, ArrowDown, ArrowUp, ClipboardCheck, Eye, EyeOff, Link2, Pencil, Upload, Video, X } from 'lucide-react';
 import { createExam } from '@/app/actions/exams';
 import { addLink, archiveActivity, moveActivity, scheduleLiveClass, setActivityFlag, updateItem, updateLiveClass } from '@/app/actions/content';
@@ -105,13 +106,14 @@ function Row({ item, canEdit, manageLive = false, first, last }: { item: Item; c
         ),
       () => router.refresh()
     );
-  const href = item.kind === 'link' ? item.url! : item.kind === 'live' && item.live ? `/admin/batches/${item.live.batchId}/live/${item.id}` : item.kind === 'exam' ? `/admin/exams/${item.id}` : `/api/files/${item.id}`;
+  const { id: batchId } = useParams<{ id: string }>();
+  const href = item.kind === 'link' ? item.url! : item.kind === 'live' && item.live ? `/admin/batches/${item.live.batchId}/live/${item.id}` : item.kind === 'exam' ? `/admin/exams/${item.id}` : READ_KINDS.includes(item.kind) ? `/admin/batches/${batchId}/file/${item.id}` : `/api/files/${item.id}`;
 
   return (
     <div id={`c-${item.id}`} className={`open-row group scroll-mt-24 px-4 py-2.5 target:bg-brand/10 ${item.visible ? '' : 'bg-paper/60'}`}>
       <div className="lesson-row flex items-center gap-3">
         <KindIcon kind={item.kind} />
-        <a href={href} target={item.kind === 'exam' || item.kind === 'live' ? undefined : '_blank'} rel="noopener noreferrer" className="min-w-0 flex-1 hover:text-brand-dark">
+        <a href={href} target={item.kind === 'exam' || item.kind === 'live' || READ_KINDS.includes(item.kind) ? undefined : '_blank'} rel="noopener noreferrer" className="min-w-0 flex-1 hover:text-brand-dark">
           <span className="block truncate text-sm font-medium">{item.title}</span>
           <span className="text-xs text-muted">
             {KIND_LABEL[item.kind]}

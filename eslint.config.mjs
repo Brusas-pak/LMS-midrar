@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Mozilla's PDF reader, as it was published.
+    "public/pdfjs/**",
   ]),
 ]);
 

@@ -391,8 +391,8 @@ function examLabel(it: Row) {
 function ItemRow({ batchId, it, index }: { batchId: number; it: Row; index: number }) {
   const playable = it.kind === 'video' || it.kind === 'audio';
   const exam = it.kind === 'exam';
-  const href = it.kind === 'link' ? `/api/open/${it.id}` : playable ? `/learn/${batchId}/watch/${it.id}` : exam ? `/learn/${batchId}/exam/${it.id}` : `/api/files/${it.id}`;
-  const newTab = !playable && !exam;
+  const href = it.kind === 'link' ? `/api/open/${it.id}` : playable ? `/learn/${batchId}/watch/${it.id}` : exam ? `/learn/${batchId}/exam/${it.id}` : `/learn/${batchId}/read/${it.id}`;
+  const newTab = it.kind === 'link';
   const examState = exam ? examLabel(it) : '';
   // Watch in order: an earlier recording must be watched (90%) first. The server enforces it as well.
   if (playable && it.locked)
@@ -417,8 +417,10 @@ function ItemRow({ batchId, it, index }: { batchId: number; it: Row; index: numb
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-paper transition group-hover:bg-surface">
           <KindIcon kind={it.kind} size={20} />
         </span>
-        <a
+        {/* A Link inside the portal: a full page load would end a live class that is open. */}
+        <Link
           href={href}
+          prefetch={false}
           {...(newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
           className="min-w-0 flex-1 after:absolute after:inset-0"
         >
@@ -428,7 +430,7 @@ function ItemRow({ batchId, it, index }: { batchId: number; it: Row; index: numb
             {it.size_bytes && !playable ? ` · ${formatSize(it.size_bytes)}` : ''}
             {examState && ` · ${it.exam_minutes} min · ${examState}`}
           </span>
-        </a>
+        </Link>
         {playable &&
           (it.completed ? (
             <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-emerald-600">

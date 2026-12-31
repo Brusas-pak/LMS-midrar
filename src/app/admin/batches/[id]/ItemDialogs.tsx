@@ -24,7 +24,7 @@ function FileSwitches({ kind, on, set, children }: { kind: string; on: Flags; se
       )}
       <Switch
         icon={<Download size={19} />} on={on.download} label="Students can download" onChange={(download) => set({ ...on, download })}
-        hint={on.download ? `Students of this batch can save the ${what} on their device.` : 'They open it here in the portal only.'}
+        hint={on.download ? `Students of this batch can save the ${what} on their device.` : kind === 'document' ? 'Word, PowerPoint and Excel cannot be read in the portal. Turn this on, or upload a PDF.' : 'They open it here in the portal only.'}
       />
       {children}
     </Switches>
