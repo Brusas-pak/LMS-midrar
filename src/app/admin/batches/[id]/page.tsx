@@ -20,6 +20,7 @@ import { CopySectionButton, PasteSection } from './SectionClipboard';
 import { Sortable } from '@/components/Sortable';
 import { Trainers } from './Trainers';
 import { SubjectTeachers } from './SubjectTeachers';
+import { TeacherFolders } from './TeacherFolders';
 import { IdChip } from '@/components/IdChip';
 import { BatchCover } from '@/components/BatchCover';
 
@@ -70,8 +71,8 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
   const openSection = String(sp.open ?? ''); // Find by ID opens the section that holds the item
   const current = subjects.find((s) => Number(s.id) === wanted) ?? subjects[0];
   const sections = current
-    ? await query<{ id: string; title: string }>(
-        'SELECT id, title FROM sections WHERE subject_id = $1 AND NOT archived ORDER BY sort, id',
+    ? await query<{ id: string; title: string; teacher_adds: boolean }>(
+        'SELECT id, title, teacher_adds FROM sections WHERE subject_id = $1 AND NOT archived ORDER BY sort, id',
         [current.id]
       )
     : [];
@@ -79,16 +80,17 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
   const itemRows = sections.length
     ? await query<{
         id: string; section_id: string; kind: string; title: string; size_bytes: string | null;
-        url: string | null; visible: boolean; allow_download: boolean; is_demo: boolean;
+        url: string | null; visible: boolean; allow_download: boolean; is_demo: boolean; mine: boolean; added_by: string | null;
         start_at: Date | string | null; opens_at: Date | string | null; duration_min: number | null; lead_min: number | null; attended: string | null;
       }>(
         `SELECT a.id, a.section_id, a.kind, a.title, a.size_bytes, a.url, a.visible, a.allow_download, a.is_demo,
+                a.created_by = $2 AS mine, (SELECT u.name FROM users u WHERE u.id = a.created_by AND u.role = 'trainer') AS added_by,
                 l.start_at, l.duration_min, l.lead_min,
                 CASE WHEN l.start_at > now() THEN l.start_at - make_interval(mins => COALESCE(l.lead_min, 15)) END AS opens_at,
                 (SELECT count(DISTINCT t.user_id) FROM live_attendance t WHERE t.activity_id = a.id) AS attended
            FROM activities a LEFT JOIN live_classes l ON l.activity_id = a.id
           WHERE a.section_id = ANY($1::bigint[]) AND NOT a.archived ORDER BY a.sort, a.id`,
-        [sections.map((s) => Number(s.id))]
+        [sections.map((s) => Number(s.id)), user.id]
       )
     : [];
   const itemsBySection = new Map<string, Item[]>();
@@ -96,7 +98,7 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
     const list = itemsBySection.get(String(r.section_id)) ?? [];
     list.push({
       id: Number(r.id), kind: r.kind, title: r.title, size: r.size_bytes ? Number(r.size_bytes) : null,
-      url: r.url, visible: r.visible, allowDownload: r.allow_download, demo: r.is_demo,
+      url: r.url, visible: r.visible, allowDownload: r.allow_download, demo: r.is_demo, mine: r.mine && r.kind !== 'live' && r.kind !== 'exam', by: canEdit ? r.added_by ?? undefined : undefined,
       live: r.start_at
         ? { when: formatClassTime(r.start_at) + (r.opens_at ? ` · link opens ${pkTime(r.opens_at)}` : ''), local: karachiLocal(r.start_at), lead: Number(r.lead_min ?? 15), minutes: Number(r.duration_min), attended: Number(r.attended ?? 0), batchId: id }
         : undefined,
@@ -254,6 +256,14 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
                 alone={subjects.length === 1 || inBatch.size <= 1}
               />
             )}
+            {current && editing && sections.length > 0 && (
+              <TeacherFolders
+                key={`f-${current.id}-${sections.map((s) => s.id).join()}`}
+                subjectId={Number(current.id)}
+                folders={sections.map((s) => ({ id: Number(s.id), title: s.title, on: s.teacher_adds }))}
+                more={subjects.length > 1}
+              />
+            )}
             {current && (
               <Sortable kind="section" parentId={Number(current.id)} ids={sections.map((s) => Number(s.id))} disabled={!canEdit} className="space-y-3">
               {sections.map((sec, i) => {
@@ -279,14 +289,15 @@ async function Content({ params, searchParams }: PageProps<'/admin/batches/[id]'
                   </SectionFold>
                 ) : (
                   // View mode: each section folds; the first one starts open.
-                  <details key={sec.id} id={`se-${sec.id}`} open={i === 0 || String(sec.id) === openSection} className="group/sec scroll-mt-24 rounded-xl border border-line">
+                  <details key={sec.id} id={`se-${sec.id}`} open={i === 0 || String(sec.id) === openSection || (!canEdit && sec.teacher_adds)} className="group/sec scroll-mt-24 rounded-xl border border-line">
                     <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
                       <ChevronDown size={17} className="shrink-0 -rotate-90 text-muted transition group-open/sec:rotate-0" />
                       <h3 className="min-w-0 flex-1 truncate font-semibold">{sec.title}</h3>
+                      {sec.teacher_adds && <span className="shrink-0 rounded-full bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand-dark">{canEdit ? 'Teacher adds' : 'You can add'}</span>}
                       <span className="shrink-0 text-xs text-muted">{items.length} {items.length === 1 ? 'item' : 'items'}</span>
                       <IdChip code={`SE-${sec.id}`} />
                     </summary>
-                    <SectionItems sectionId={Number(sec.id)} items={items} canEdit={false} zoomReady={false} manageLive={canEdit} />
+                    <SectionItems sectionId={Number(sec.id)} items={items} canEdit={false} zoomReady={false} manageLive={canEdit} teacher={!canEdit && sec.teacher_adds} />
                   </details>
                 );
               })}

@@ -99,6 +99,8 @@ CREATE TABLE IF NOT EXISTS sections (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS sections_subject_idx ON sections(subject_id);
+-- The office lets the subject's teacher add files and links in this folder.
+ALTER TABLE sections ADD COLUMN IF NOT EXISTS teacher_adds boolean NOT NULL DEFAULT false;
 
 -- Items inside a section: files (PDF, image, video, audio, document) and links.
 -- Live classes and Zoom recordings join this table in phases 3–4.

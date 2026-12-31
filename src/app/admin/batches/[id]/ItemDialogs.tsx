@@ -12,11 +12,11 @@ const kindOf = (name: string) => KINDS[name.split('.').pop()?.toLowerCase() ?? '
 type Flags = { demo: boolean; download: boolean };
 
 /** What can be set for one kind of file: only a video can be a free demo. */
-function FileSwitches({ kind, on, set, children }: { kind: string; on: Flags; set: (f: Flags) => void; children?: ReactNode }) {
+function FileSwitches({ kind, office = true, on, set, children }: { kind: string; /** false = a teacher, who cannot put a video on the public site */ office?: boolean; on: Flags; set: (f: Flags) => void; children?: ReactNode }) {
   const what = kind === 'video' ? 'video' : 'file';
   return (
     <Switches>
-      {kind === 'video' && (
+      {kind === 'video' && office && (
         <Switch
           icon={<Globe size={19} />} on={on.demo} label="Free demo" onChange={(demo) => set({ ...on, demo })}
           hint={on.demo ? 'Anyone can watch it on the course page, without an account.' : 'Only students of this batch can watch it.'}
@@ -38,7 +38,7 @@ const Shown = ({ on, set, exam = false }: { on: boolean; set: (v: boolean) => vo
 export type NewFile = Flags & { file: File; title: string };
 
 /** Files for a section: chosen or dropped here, named, and each with the choices that belong to its kind. */
-export function UploadDialog({ first = [], onUpload, onClose }: { first?: File[]; onUpload: (f: NewFile[]) => void; onClose: () => void }) {
+export function UploadDialog({ first = [], office, onUpload, onClose }: { first?: File[]; office?: boolean; onUpload: (f: NewFile[]) => void; onClose: () => void }) {
   const wrap = (list: File[]): NewFile[] => list.map((file) => ({ file, title: file.name.replace(/\.[^.]+$/, '').slice(0, 150), demo: false, download: false }));
   const [files, setFiles] = useState(() => wrap(first));
   const [over, setOver] = useState(false);
@@ -89,7 +89,7 @@ export function UploadDialog({ first = [], onUpload, onClose }: { first?: File[]
                 {kind && (
                   <div className="mt-4 space-y-4">
                     <input dir="auto" aria-label={`Name students see for ${f.file.name}`} placeholder="Name students see" maxLength={150} className="input cd-field" value={f.title} onChange={(e) => patch(i, { title: e.target.value })} />
-                    <FileSwitches kind={kind} on={f} set={(p) => patch(i, p)} />
+                    <FileSwitches kind={kind} office={office} on={f} set={(p) => patch(i, p)} />
                   </div>
                 )}
               </li>
@@ -155,7 +155,7 @@ export function LinkDialog({ start, pending, error, onSave, onClose }: { start?:
 }
 
 /** A file or an exam that is already in the section. */
-export function FileDialog({ kind, start, size, pending, error, onSave, onClose }: { kind: string; start: { title: string; visible: boolean } & Flags; size: number | null; pending: boolean; error: string; onSave: (f: Edited) => void; onClose: () => void }) {
+export function FileDialog({ kind, office, start, size, pending, error, onSave, onClose }: { kind: string; office?: boolean; start: { title: string; visible: boolean } & Flags; size: number | null; pending: boolean; error: string; onSave: (f: Edited) => void; onClose: () => void }) {
   const id = useId();
   const [v, setV] = useState(start);
   const file = kind !== 'exam';
@@ -171,7 +171,7 @@ export function FileDialog({ kind, start, size, pending, error, onSave, onClose 
         <input id={`${id}-t`} data-first dir="auto" className="input cd-field" maxLength={150} value={v.title} onChange={(e) => setV({ ...v, title: e.target.value })} />
       </div>
       {file ? (
-        <FileSwitches kind={kind} on={v} set={(f) => setV({ ...v, ...f })}><Shown on={v.visible} set={(visible) => setV({ ...v, visible })} /></FileSwitches>
+        <FileSwitches kind={kind} office={office} on={v} set={(f) => setV({ ...v, ...f })}><Shown on={v.visible} set={(visible) => setV({ ...v, visible })} /></FileSwitches>
       ) : (
         <Switches><Shown exam on={v.visible} set={(visible) => setV({ ...v, visible })} /></Switches>
       )}

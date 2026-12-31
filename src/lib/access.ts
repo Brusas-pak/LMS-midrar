@@ -198,3 +198,26 @@ export async function staffSubjects(user: CurrentUser, batchId: number) {
   const list = rows.filter((r) => r.mine).map(({ id, title }) => ({ id, title }));
   return { list, ids: list.map((s) => Number(s.id)), all: list.length === rows.length };
 }
+
+/** SQL condition: the trainer in `user` may add to this folder (x = sections, s = subjects, b = batches): theirs to teach, and opened by the office. */
+const TEACHER_ADDS = `x.teacher_adds AND NOT x.archived AND NOT s.archived AND NOT b.archived AND ${teachesSubject()}`;
+
+/** The batch of a folder this person may put a file or link in, else null. Admins: every folder. Trainers: the ones the office opened to them. */
+export async function folderToAdd(user: CurrentUser, sectionId: number): Promise<{ batch_id: string } | null> {
+  if (!Number.isSafeInteger(sectionId) || sectionId <= 0) return null;
+  const from = 'SELECT s.batch_id FROM sections x JOIN subjects s ON s.id = x.subject_id JOIN batches b ON b.id = s.batch_id';
+  if (user.role === 'admin') return queryOne(`${from} WHERE x.id = $1 AND NOT x.archived`, [sectionId]);
+  if (user.role !== 'trainer') return null;
+  return queryOne(`${from} WHERE x.id = $2 AND ${TEACHER_ADDS}`, [user.id, sectionId]);
+}
+
+/** May this person change or remove the item? Admins: yes. Trainers: a file or link they added, while its folder is still open to them. */
+export async function canChangeItem(user: CurrentUser, activityId: number): Promise<boolean> {
+  if (user.role === 'admin') return true;
+  if (user.role !== 'trainer' || !Number.isSafeInteger(activityId)) return false;
+  return Boolean(await queryOne(
+    `SELECT 1 FROM activities a JOIN sections x ON x.id = a.section_id JOIN subjects s ON s.id = x.subject_id JOIN batches b ON b.id = s.batch_id
+      WHERE a.id = $2 AND NOT a.archived AND a.created_by = $1 AND a.kind NOT IN ('live', 'exam') AND ${TEACHER_ADDS}`,
+    [user.id, activityId]
+  ));
+}

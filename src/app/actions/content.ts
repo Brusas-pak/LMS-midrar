@@ -3,6 +3,8 @@
 import { revalidatePath } from 'next/cache';
 import { audit, query, queryOne } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
+import { canChangeItem, folderToAdd } from '@/lib/access';
+import { hit, waitText } from '@/lib/rateLimit';
 import type { ActionResult } from './courses';
 import { setAccessDate } from '@/lib/accessRequests';
 import { changeLive, createLive, removeActivity } from '@/lib/liveCore';
@@ -44,17 +46,16 @@ function webLink(url: string): { url: string } | { error: string } {
 }
 
 export async function addLink(sectionId: number, title: string, url: string): Promise<ActionResult> {
-  const admin = await requireUser('admin');
+  const admin = await requireUser('admin', 'trainer');
+  const v = await hit('upload', admin.id);
+  if (!v.ok) return { ok: false, error: waitText(v.retryAfter) };
   const t = cleanTitle(title);
   if (!t) return { ok: false, error: 'Write a title (up to 150 characters).' };
   const link = webLink(url);
   if ('error' in link) return { ok: false, error: link.error };
 
-  const section = await queryOne<{ batch_id: string }>(
-    'SELECT s.batch_id FROM sections x JOIN subjects s ON s.id = x.subject_id WHERE x.id = $1 AND NOT x.archived',
-    [sectionId]
-  );
-  if (!section) return { ok: false, error: 'Section not found.' };
+  const section = await folderToAdd(admin, sectionId);
+  if (!section) return { ok: false, error: admin.role === 'admin' ? 'Section not found.' : 'The office has not opened this folder to you.' };
   const row = await queryOne<{ id: string }>(
     `INSERT INTO activities (section_id, kind, title, url, created_by, sort)
      VALUES ($1, 'link', $2, $3, $4, COALESCE((SELECT MAX(sort) + 1 FROM activities WHERE section_id = $1), 0))
@@ -72,7 +73,8 @@ export async function addLink(sectionId: number, title: string, url: string): Pr
  * only a video can be put out as a free demo, only a file can be downloaded, only a link has an address.
  */
 export async function updateItem(id: number, v: { title: string; url?: string; visible?: boolean; demo?: boolean; download?: boolean }): Promise<ActionResult> {
-  const admin = await requireUser('admin');
+  const admin = await requireUser('admin', 'trainer');
+  if (!(await canChangeItem(admin, id))) return { ok: false, error: 'Only the office can change this item.' };
   const t = cleanTitle(v?.title);
   if (!t) return { ok: false, error: 'Write a title (up to 150 characters).' };
   const was = await queryOne<{ kind: string; title: string; url: string | null; visible: boolean; is_demo: boolean; allow_download: boolean }>(
@@ -87,7 +89,8 @@ export async function updateItem(id: number, v: { title: string; url?: string; v
     title: t,
     url: link ? link.url : was.url,
     visible: flag(v.visible, was.visible),
-    is_demo: was.kind === 'video' ? flag(v.demo, was.is_demo) : was.is_demo && v.demo !== false,
+    // A free demo is public: the office decides that.
+    is_demo: admin.role !== 'admin' ? was.is_demo : was.kind === 'video' ? flag(v.demo, was.is_demo) : was.is_demo && v.demo !== false,
     allow_download: ['link', 'exam'].includes(was.kind) ? was.allow_download : flag(v.download, was.allow_download),
   };
   await query('UPDATE activities SET title = $2, url = $3, visible = $4, is_demo = $5, allow_download = $6 WHERE id = $1', [id, now.title, now.url, now.visible, now.is_demo, now.allow_download]);
@@ -102,7 +105,8 @@ export async function updateItem(id: number, v: { title: string; url?: string; v
  * For a live class the meeting is also deleted in Zoom, so the link stops working there too.
  */
 export async function archiveActivity(id: number): Promise<ActionResult> {
-  const admin = await requireUser('admin');
+  const admin = await requireUser('admin', 'trainer');
+  if (!(await canChangeItem(admin, id))) return { ok: false, error: 'Only the office can remove this item.' };
   const was = await liveOf(id);
   const r = await removeActivity(admin.id, id);
   if (r.ok && was && was.start > Date.now()) await tellClass(id, was, 'Class cancelled');
@@ -111,7 +115,8 @@ export async function archiveActivity(id: number): Promise<ActionResult> {
 
 /** Show/hide for students, allow/stop downloads, or make it a public demo. Live classes and exams can never be demos. */
 export async function setActivityFlag(id: number, flag: 'visible' | 'allow_download' | 'is_demo', value: boolean): Promise<ActionResult> {
-  const admin = await requireUser('admin');
+  const admin = await requireUser('admin', 'trainer');
+  if (!(await canChangeItem(admin, id)) || (flag === 'is_demo' && admin.role !== 'admin')) return { ok: false, error: 'Only the office can change this.' };
   const column = flag === 'visible' ? 'visible' : flag === 'is_demo' ? 'is_demo' : 'allow_download'; // fixed list, never from input
   const only = column === 'is_demo' ? "AND kind NOT IN ('live', 'exam')" : '';
   const row = await queryOne(`UPDATE activities SET ${column} = $2 WHERE id = $1 AND NOT archived ${only} RETURNING id`, [id, !!value]);
@@ -136,6 +141,31 @@ export async function moveActivity(id: number, direction: 'up' | 'down'): Promis
   [ids[i], ids[j]] = [ids[j], ids[i]];
   for (let k = 0; k < ids.length; k++) await query('UPDATE activities SET sort = $2 WHERE id = $1', [ids[k], k]);
   refresh(await batchOfActivity(id));
+  return { ok: true };
+}
+
+/**
+ * Office: the folders of a subject in which its teacher may add files and links; the others are closed to them.
+ * `everywhere`: the folders of the same names in every subject of the batch get the same answer.
+ */
+export async function setTeacherFolders(subjectId: number, open: number[], everywhere = false): Promise<ActionResult> {
+  const admin = await requireUser('admin');
+  const id = Math.trunc(Number(subjectId)) || 0;
+  const ids = Array.isArray(open) ? open.map(Number).filter((n) => Number.isSafeInteger(n) && n > 0).slice(0, 100) : [];
+  const subject = await queryOne<{ batch_id: string }>('SELECT batch_id FROM subjects WHERE id = $1 AND NOT archived', [id]);
+  if (!subject) return { ok: false, error: 'Subject not found.' };
+  const changed = await query<{ id: string; teacher_adds: boolean }>(
+    `UPDATE sections x SET teacher_adds = w.yes
+       FROM (SELECT t.id, lower(btrim(t.title)) AS name, t.id = ANY($2::bigint[]) AS yes FROM sections t WHERE t.subject_id = $1 AND NOT t.archived) w
+      WHERE NOT x.archived AND x.teacher_adds IS DISTINCT FROM w.yes
+        AND (x.id = w.id OR ($3::boolean AND x.subject_id <> $1 AND lower(btrim(x.title)) = w.name
+             AND x.subject_id IN (SELECT o.id FROM subjects o WHERE o.batch_id = $4 AND NOT o.archived)))
+      RETURNING x.id, x.teacher_adds`,
+    [id, ids, everywhere === true, subject.batch_id]
+  );
+  if (changed.length)
+    await audit(admin.id, 'update', 'subject', id, { teacherAdds: changed.filter((c) => c.teacher_adds).map((c) => Number(c.id)), teacherStops: changed.filter((c) => !c.teacher_adds).map((c) => Number(c.id)) });
+  refresh(Number(subject.batch_id));
   return { ok: true };
 }
 

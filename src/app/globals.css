@@ -152,7 +152,6 @@ label:has(> input[aria-invalid='true']) { border-color: #e5484d; box-shadow: 0 0
 .add-tile-art { @apply h-12 w-20 transition-transform duration-300; }
 .add-tile:hover .add-tile-art { transform: scale(1.06) rotate(-1.5deg); }
 .add-tile-art .stroke-line { stroke: var(--color-line); stroke-width: 1.5; }
-.add-tile-art rect.stroke-line { fill: inherit; }
 .add-tile-label { @apply flex items-center gap-1.5 text-sm font-semibold; }
 .add-tile-hint { @apply text-[11px] text-muted; }
 
@@ -533,6 +532,7 @@ html[data-app] :is(.tree-acts, .lesson-acts) { opacity: 1; }
 html[data-app] .dash-main .card h3.truncate { white-space: normal; }
 html[data-app] :is(.tree-acts, .lesson-acts) button { display: grid; width: 2.75rem; height: 2.75rem; place-items: center; }
 html[data-app] .lesson-row { min-height: 2.75rem; } html[data-app] .dash-main .card .id-chip { display: none; }
+html[data-app] .own-acts button { display: grid; width: 2.75rem; height: 2.75rem; place-items: center; }
 html[data-app] .lesson-row:has(.lesson-acts) { flex-wrap: wrap; row-gap: 0; }
 html[data-app] .lesson-row:has(.lesson-acts) > a { flex-basis: 60%; }
 html[data-app] .lesson-acts { flex-basis: 100%; justify-content: space-between; }

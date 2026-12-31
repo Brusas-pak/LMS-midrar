@@ -478,6 +478,10 @@ Then run `npm install`.
 110. **Notes open inside the portal (31 Dec 2026)**: Android's app window has no PDF viewer, so every PDF was saved to the phone, also with "download" off. `Reader.tsx` now shows PDFs (Mozilla pdf.js 6.5.438, legacy build, in `public/pdfjs`, not an npm package: update it by hand now and then) and pictures: `/learn/[id]/read/[aid]` and, for staff, `/admin/batches/[id]/file/[aid]`. Page number, zoom, Download only when allowed. Lesson rows are `Link`s, so a live class goes on while notes are read.
     - Security: `/api/files/[id]` gives a student a note's bytes only to the reader (header `x-lms-view`); any other request goes to the reader page. Word, PowerPoint and Excel files need "Students can download" (the dialog says so). No pdf.js scripting files are shipped.
 
+111. **Teachers add content in the folders the office opens (31 Dec 2026)**: Edit content > "Teacher can add content in" (`TeacherFolders.tsx`), one tick per folder of the subject, "Same in every subject" for the whole batch. Column `sections.teacher_adds`, off for every folder until the office ticks it (also for copied folders and batches).
+    - The subject's teacher then sees "You can add" on that folder with Upload and Link, and can edit, hide or delete only what they added. Live classes, exams and free demos stay with the office. The office sees "added by ..." on their items.
+    - Security: `folderToAdd()` and `canChangeItem()` in `lib/access.ts` are the only rules, used by `/api/upload` and the actions in `content.ts`; closing the folder ends it at once. Adding is rate limited and written to the audit log.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

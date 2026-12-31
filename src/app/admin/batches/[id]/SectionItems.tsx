@@ -25,6 +25,10 @@ export type Item = {
   visible: boolean;
   allowDownload: boolean;
   demo: boolean;
+  /** this teacher added it, so they may change it */
+  mine?: boolean;
+  /** the teacher who added it, for the office */
+  by?: string;
   live?: { when: string; local: string; lead: number; minutes: number; attended: number; batchId: number };
 };
 
@@ -38,6 +42,7 @@ export function SectionItems({
   zoomAccounts = [],
   recDefault = false,
   manageLive = false,
+  teacher = false,
 }: {
   sectionId: number;
   items: Item[];
@@ -47,17 +52,20 @@ export function SectionItems({
   recDefault?: boolean;
   /** Admin outside edit mode: live classes still get Edit and Delete. */
   manageLive?: boolean;
+  /** A teacher, in a folder the office opened: adds files and links, and changes their own. */
+  teacher?: boolean;
 }) {
   return (
     <div className="border-t border-line">
       {items.length === 0 && <p className="px-4 py-3 text-xs text-muted">No content yet.</p>}
       <Sortable kind="activity" parentId={sectionId} ids={items.map((it) => it.id)} disabled={!canEdit && !manageLive} className="divide-y divide-line [&>div]:rounded-none">
         {items.map((it, i) => (
-          <Row key={it.id} item={it} canEdit={canEdit} manageLive={manageLive} first={i === 0} last={i === items.length - 1} />
+          <Row key={it.id} item={it} canEdit={canEdit} mine={teacher && !!it.mine} manageLive={manageLive} first={i === 0} last={i === items.length - 1} />
         ))}
       </Sortable>
       {canEdit && <PasteItem sectionId={sectionId} />}
       {canEdit && <AddBar sectionId={sectionId} zoomReady={zoomReady} zoomAccounts={zoomAccounts} recDefault={recDefault} />}
+      {teacher && <AddBar sectionId={sectionId} office={false} zoomReady={false} zoomAccounts={[]} recDefault={false} />}
     </div>
   );
 }
@@ -75,7 +83,7 @@ function useRun() {
   return { pending, error, setError, run };
 }
 
-function Row({ item, canEdit, manageLive = false, first, last }: { item: Item; canEdit: boolean; manageLive?: boolean; first: boolean; last: boolean }) {
+function Row({ item, canEdit, mine = false, manageLive = false, first, last }: { item: Item; canEdit: boolean; mine?: boolean; manageLive?: boolean; first: boolean; last: boolean }) {
   const [editing, setEditing] = useState(false);
   const router = useRouter();
   const { pending, error, setError, run } = useRun();
@@ -123,6 +131,7 @@ function Row({ item, canEdit, manageLive = false, first, last }: { item: Item; c
             {item.kind === 'exam' && ' · open to add questions, times and see results'}
             {item.allowDownload && item.kind !== 'link' && item.kind !== 'live' && item.kind !== 'exam' && ' · download on'}
             {item.demo && ' · free demo'}
+            {item.by && ` · added by ${item.by}`}
           </span>
         </a>
         {!canEdit && manageLive && item.live && (
@@ -133,6 +142,15 @@ function Row({ item, canEdit, manageLive = false, first, last }: { item: Item; c
             <IconBtn label="Delete class (also in Zoom)" onClick={(e) => remove(e.currentTarget)} disabled={pending}>
               <Trash2 size={14} />
             </IconBtn>
+          </span>
+        )}
+        {!canEdit && mine && (
+          <span className="own-acts flex shrink-0 items-center gap-0.5">
+            <IconBtn label={item.visible ? 'Hide from students' : 'Show to students'} onClick={() => run(() => setActivityFlag(item.id, 'visible', !item.visible), () => router.refresh())} disabled={pending}>
+              {item.visible ? <Eye size={14} /> : <EyeOff size={14} />}
+            </IconBtn>
+            <IconBtn label="Edit" onClick={edit} disabled={pending}><Pencil size={14} /></IconBtn>
+            <IconBtn label="Delete item" onClick={(e) => remove(e.currentTarget)} disabled={pending}><Trash2 size={14} /></IconBtn>
           </span>
         )}
         {canEdit && (
@@ -180,6 +198,7 @@ function Row({ item, canEdit, manageLive = false, first, last }: { item: Item; c
           <LinkDialog start={{ title: item.title, url: item.url ?? '', visible: item.visible }} pending={pending} error={error} onSave={(v) => run(() => updateItem(item.id, v), saved)} onClose={close} />
         ) : (
           <FileDialog
+            office={canEdit}
             kind={item.kind}
             size={item.size}
             start={{ title: item.title, visible: item.visible, demo: item.demo, download: item.allowDownload }}
@@ -196,7 +215,7 @@ function Row({ item, canEdit, manageLive = false, first, last }: { item: Item; c
 
 type Upload = { key: string; name: string; percent: number; error?: string };
 
-function AddBar({ sectionId, zoomReady, zoomAccounts, recDefault }: { sectionId: number; zoomReady: boolean; zoomAccounts: ZoomChoice[]; recDefault: boolean }) {
+function AddBar({ sectionId, office = true, zoomReady, zoomAccounts, recDefault }: { sectionId: number; office?: boolean; zoomReady: boolean; zoomAccounts: ZoomChoice[]; recDefault: boolean }) {
   const router = useRouter();
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [open, setOpen] = useState<'live' | 'link' | 'exam' | null>(null);
@@ -282,7 +301,7 @@ function AddBar({ sectionId, zoomReady, zoomAccounts, recDefault }: { sectionId:
           onClose={close}
         />
       )}
-      {picking && <UploadDialog first={picking} onUpload={upload} onClose={() => setPicking(null)} />}
+      {picking && <UploadDialog first={picking} office={office} onUpload={upload} onClose={() => setPicking(null)} />}
       {open === 'link' && <LinkDialog pending={pending} error={error} onSave={(l) => run(() => addLink(sectionId, l.title, l.url ?? ''), done)} onClose={close} />}
       {open === 'exam' && (
         <ExamDialog
@@ -299,7 +318,7 @@ function AddBar({ sectionId, zoomReady, zoomAccounts, recDefault }: { sectionId:
         />
       )}
       <div
-        className={`grid grid-cols-2 gap-2.5 sm:grid-cols-4 ${zoomReady ? '' : 'sm:grid-cols-3'}`}
+        className={`grid grid-cols-2 gap-2.5 ${!office ? 'max-w-md' : zoomReady ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}`}
         onDragOver={(e) => {
           e.preventDefault();
           setDrag(true);
@@ -328,11 +347,11 @@ function AddBar({ sectionId, zoomReady, zoomAccounts, recDefault }: { sectionId:
           <span className="add-tile-label"><Link2 size={14} /> Link</span>
           <span className="add-tile-hint">YouTube, Drive, website</span>
         </button>
-        <button type="button" onClick={() => setOpen('exam')} className="add-tile">
+        {office && <button type="button" onClick={() => setOpen('exam')} className="add-tile">
           <ArtExam />
           <span className="add-tile-label"><ClipboardCheck size={14} /> Exam</span>
           <span className="add-tile-hint">Timed, marked for you</span>
-        </button>
+        </button>}
       </div>
     </div>
   );
