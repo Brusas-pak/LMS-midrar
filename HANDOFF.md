@@ -488,6 +488,11 @@ Then run `npm install`.
     - Not built: sharing notes with the teacher, and notes written by AI from the teacher's speech (needs the company server or a paid service).
 113. **Safer start of a new version (31 Dec 2026)**: after a deploy the first request brings the database up to `schema.sql`. When visitors of the old version keep a table busy, `migrate()` in `lib/db.ts` now tries up to six times instead of showing an error page.
 
+114. **LoR ID and status check (31 Dec 2026)**: every LoR email has the LoR ID in its own box, "Status now" and the button "Check my LoR status", which opens that request (`/dashboard/lor?id=LOR-...`). An email cannot copy by a button, so the page behind it has the copy button. The card after sending shows the ID with Copy and Check status. "Check your status" on the LoR page (`LorList.tsx`) finds an ID with or without dashes, only among the student's own requests. No LoR mail goes to `mail_hold` addresses.
+   - Sign-in leads back to the page of the link: `proxy.ts` keeps the last whole page in the cookie `lms_next` (15 minutes, HttpOnly), `lib/nextPage.ts` allows only the student's own area, signing out clears it. Staff always start at `/admin`.
+
+115. **Recording starts on (31 Dec 2026)**: "Record this class" is ticked for every new class (class window, timetable, pasted schedule); System settings > Cloud recordings changes it. Zoom Basic takes such a class but makes no cloud recording; with Zoom Pro it works by itself. `live_classes.rec_checked_at` keeps classes without a recording from holding up the others. The recording is a link to Zoom; Bunny is not connected yet.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

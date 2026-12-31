@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { CheckCircle2, Mail, Plus, Send } from 'lucide-react';
+import { CheckCircle2, Mail, Plus, Search, Send } from 'lucide-react';
+import { CopyId } from '@/components/CopyId';
 import { LocationButton } from '@/components/LocationButton';
 import { sendLorRequest } from '@/app/actions/lor';
 import type { LorCourse } from '@/lib/lor';
@@ -38,7 +39,8 @@ function Petals() {
 }
 
 /** Shown once the request is sent, in place of the form. */
-function Sent({ name, course }: { name: string; course: string }) {
+function Sent({ name, course, id }: { name: string; course: string; id: string }) {
+  const router = useRouter();
   return (
     <section className="card bubble-in overflow-hidden p-0" role="status">
       <Petals />
@@ -52,8 +54,26 @@ function Sent({ name, course }: { name: string; course: string }) {
         </p>
       </div>
       <div className="space-y-4 p-5 text-sm">
+        {id && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand/40 p-3">
+            <div>
+              <p className="text-xs text-muted">Your LoR ID</p>
+              <CopyId id={id} className="mt-1 min-h-11" />
+            </div>
+            <button
+              type="button"
+              className="btn-primary min-h-11"
+              onClick={() => {
+                router.push(`/dashboard/lor?id=${id}`, { scroll: false });
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            >
+              <Search size={15} /> Check status
+            </button>
+          </div>
+        )}
         <p className="flex items-center gap-2 text-xs text-muted">
-          <Mail size={14} className="shrink-0 text-brand" /> A confirmation email is on its way. Your request and its steps are at the top of this page.
+          <Mail size={14} className="shrink-0 text-brand" /> A confirmation email with this ID is on its way. Your request and its steps are at the top of this page.
         </p>
         <div>
           <h3 className="text-xs font-bold uppercase tracking-wider text-muted">What happens next</h3>
@@ -81,7 +101,7 @@ export function LorForm({ courses, initial, folded, name, phone, place }: { cour
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState('');
-  const [sent, setSent] = useState<{ name: string; course: string } | null>(null);
+  const [sent, setSent] = useState<{ name: string; course: string; id: string } | null>(null);
   const [open, setOpen] = useState(false);
   const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
   const [f, setF] = useState({ batchId: initial ? String(initial) : '', fullName: name, age: '', address: place, phone, purpose: '', copy: 'soft', declaration: false });
@@ -97,7 +117,7 @@ export function LorForm({ courses, initial, folded, name, phone, place }: { cour
         mapLink: pin ? `https://www.google.com/maps?q=${pin.lat},${pin.lng}` : '',
       });
       if (!r.ok) return setError(r.error || 'Could not send.');
-      setSent({ name: f.fullName, course: courses.find((c) => String(c.batchId) === f.batchId)?.label ?? 'your course' });
+      setSent({ name: f.fullName, course: courses.find((c) => String(c.batchId) === f.batchId)?.label ?? 'your course', id: r.ref ?? '' });
       setOpen(false);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       router.refresh();

@@ -5,7 +5,7 @@ import { requireUser } from '@/lib/auth';
 import { hit, waitText } from '@/lib/rateLimit';
 import { answerDispute, applyLor, askNewVivaTime, cancelViva, decideLor, disputeLor, scheduleViva, type LorInput } from '@/lib/lor';
 
-type Res = { ok: boolean; error?: string; id?: number };
+type Res = { ok: boolean; error?: string; id?: number; ref?: string };
 
 function refresh(id?: number) {
   revalidatePath('/dashboard');

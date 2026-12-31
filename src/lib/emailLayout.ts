@@ -67,6 +67,15 @@ export function emailNote(html: string, tone: keyof typeof TONES = 'info') {
   return `<div style="background-color:${bg};border-left:4px solid ${edge};padding:14px 16px;border-radius:0 8px 8px 0;margin:18px 0;" dir="auto">${html}</div>`;
 }
 
+/** A number to copy, large and alone in its box; where the mail app allows it, one press marks all of it. Already escaped. */
+export function emailCode(label: string, code: string, hint: string) {
+  return `<div style="margin:18px 0;padding:14px 12px;border:1px dashed ${GOLD};border-radius:10px;background-color:#FAF6F0;text-align:center;">
+  <div style="font-size:13px;line-height:1.4;color:${MUTED};">${label}</div>
+  <div style="margin:4px 0;font-size:19px;line-height:1.4;font-weight:700;color:${MAROON};white-space:nowrap;-webkit-user-select:all;user-select:all;">${code}</div>
+  <div style="font-size:12px;line-height:1.5;color:${MUTED};">${hint}</div>
+</div>`;
+}
+
 /** Label above value, so long values keep the full width on a phone. Values must already be escaped. */
 export function emailRows(rows: [label: string, valueHtml: string][]) {
   return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:20px 0;border-bottom:1px solid ${SAND};">

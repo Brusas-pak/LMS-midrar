@@ -5,7 +5,7 @@ import { esc, mailConfigured, sendMail } from '@/lib/mail';
 import { tellStudents } from '@/lib/studentUpdates';
 import { siteUrl } from '@/lib/siteUrl';
 import { notify } from '@/lib/push';
-import { emailButton, emailNote, emailPage, emailRows, emailSmall, greeting } from '@/lib/emailLayout';
+import { emailButton, emailCode, emailNote, emailPage, emailRows, emailSmall, greeting } from '@/lib/emailLayout';
 import { formatClassTime } from '@/lib/live';
 import { batchResult } from '@/lib/results';
 
@@ -17,7 +17,7 @@ import { batchResult } from '@/lib/results';
 
 export const DISPUTE_DAYS = 14;
 export type LorStatus = 'pending' | 'viva' | 'approved' | 'rejected' | 'withdrawn';
-type Result = { ok: boolean; error?: string; id?: number };
+type Result = { ok: boolean; error?: string; id?: number; ref?: string };
 
 const clean = (v: unknown, max: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const cleanLong = (v: unknown, max: number) => String(v ?? '').replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
@@ -146,7 +146,7 @@ export async function applyLor(userId: number, input: LorInput): Promise<Result>
       await log(id, '', 'pending', userId);
       await audit(userId, 'create', 'lor_request', id, { batch: batchId, copy });
       await mailStudent(id, 'received');
-      return { ok: true, id };
+      return { ok: true, id, ref };
     } catch (e) {
       const msg = String((e as Error)?.message ?? '');
       if (msg.includes('lor_requests_one')) return { ok: false, error: 'You already have a request for this course.' };
@@ -487,8 +487,8 @@ export const mailLetterReady = (id: number) => mailStudent(id, 'letter');
 /** Tells the student about each step. A failed email never undoes the change; the dashboard shows it too. */
 async function mailStudent(id: number, kind: MailKind) {
   try {
-    const r = await queryOne<{ user_id: string; ref: string; full_name: string; email: string; course: string; viva_at: Date | null; viva_min: number | null; student_note: string; reply: string | null }>(
-      `SELECT r.user_id, r.ref, r.full_name, u.email, c.title AS course, r.viva_at, r.viva_min, r.student_note, d.reply
+    const r = await queryOne<{ user_id: string; ref: string; full_name: string; email: string; mail_hold: boolean; course: string; viva_at: Date | null; viva_min: number | null; student_note: string; reply: string | null }>(
+      `SELECT r.user_id, r.ref, r.full_name, u.email, u.mail_hold, c.title AS course, r.viva_at, r.viva_min, r.student_note, d.reply
          FROM lor_requests r JOIN users u ON u.id = r.user_id JOIN batches b ON b.id = r.batch_id JOIN courses c ON c.id = b.course_id
          LEFT JOIN lor_disputes d ON d.request_id = r.id WHERE r.id = $1`,
       [id]
@@ -517,12 +517,16 @@ async function mailStudent(id: number, kind: MailKind) {
       dispute_declined: `There is an answer to your request to check again.`,
       letter: '',
     };
-    if (kind !== 'letter') await notify([Number(r.user_id)], { title, body: short[kind], url: '/dashboard/lor', tag: `lor-${id}` });
-    if (!mailConfigured()) return;
+    if (kind !== 'letter') await notify([Number(r.user_id)], { title, body: short[kind], url: `/dashboard/lor?id=${r.ref}`, tag: `lor-${id}` });
+    if (!mailConfigured() || r.mail_hold) return;
     const base = await siteUrl();
-    const link = `${base}/dashboard/lor`;
+    const link = `${base}/dashboard/lor?id=${r.ref}`;
     const tone = kind === 'approved' || kind === 'letter' ? 'good' : kind === 'rejected' || kind === 'dispute_declined' ? 'bad' : kind === 'viva_cancelled' ? 'warn' : 'info';
-    const rows: [string, string][] = [['LoR reference', `<span style="white-space:nowrap">${esc(r.ref)}</span>`], ['Course', esc(r.course)]];
+    const status: Record<MailKind, string> = {
+      received: 'Being checked', viva: 'Viva set', viva_cancelled: 'Being checked', approved: 'Approved', rejected: 'Not approved',
+      dispute_accepted: 'Being checked again', dispute_declined: 'Not approved', letter: 'Letter ready',
+    };
+    const rows: [string, string][] = [['Course', esc(r.course)], ['Status now', status[kind]]];
     if (kind === 'viva' && when) rows.push(['Viva time (Pakistan)', esc(when)]);
     const html = emailPage(
       base,
@@ -530,11 +534,12 @@ async function mailStudent(id: number, kind: MailKind) {
       `${greeting(r.full_name)}
       <h2 style="margin:0 0 4px;font-size:18px;color:#5A1818;">${esc(title)}</h2>
       ${emailNote(esc(body), tone)}
+      ${emailCode('Your LoR ID', esc(r.ref), 'To copy it, press and hold the ID, or press the button below: your LoR page has a copy button.')}
       ${emailRows(rows)}
-      ${emailButton(link, kind === 'viva' ? 'Join the viva' : 'Open my LoR page')}
-      ${emailSmall('Every step also shows on your LMS dashboard. Please quote your LoR reference when you contact us.')}`
+      ${emailButton(link, kind === 'viva' ? 'Join the viva' : kind === 'letter' ? 'Download my letter' : 'Check my LoR status')}
+      ${emailSmall('The button opens this request in your LMS with every step. You can also write your LoR ID under "Check your status" there. Please quote it when you contact us.')}`
     );
-    const text = `Assalam u alaikum ${r.full_name},\n\n${body}\n\n${link}\n\nLoR reference: ${r.ref}\nAl Midrar Institute`;
+    const text = `Assalam u alaikum ${r.full_name},\n\n${body}\n\nLoR ID: ${r.ref}\nStatus now: ${status[kind]}\nCheck your status: ${link}\n\nAl Midrar Institute`;
     await sendMail(r.email, `${title} [${r.ref}]`, html, text);
   } catch (e) {
     console.error('LoR email failed', kind, e);

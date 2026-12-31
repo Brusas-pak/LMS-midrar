@@ -653,7 +653,11 @@ CREATE TABLE IF NOT EXISTS app_settings (
   updated_by bigint      REFERENCES users(id),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
-INSERT INTO app_settings (key, value) VALUES ('recordings', '{"autoAdd": false}') ON CONFLICT (key) DO NOTHING;
+INSERT INTO app_settings (key, value) VALUES ('recordings', '{"autoAdd": true}') ON CONFLICT (key) DO NOTHING;
+-- Recording starts switched on (the owner's rule, 31 Dec 2026). Changes only the old starting value; a choice made later stays.
+UPDATE app_settings SET value = '{"autoAdd": true}', updated_at = now() WHERE key = 'recordings' AND value = '{"autoAdd": false}' AND updated_at < '2026-12-31';
+-- When Zoom was last asked for this class's recording, so classes without one never hold up the others.
+ALTER TABLE live_classes ADD COLUMN IF NOT EXISTS rec_checked_at timestamptz;
 
 -- Attendance by scanning the student card QR in class: one mark per student, batch and day (Pakistan date).
 CREATE TABLE IF NOT EXISTS qr_attendance (

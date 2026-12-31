@@ -5,7 +5,9 @@ import { loginDeviceLimit, studentLoginAllowed } from '@/lib/limits';
 import { askPasswordChange, sendResetLink } from '@/lib/pwRequests';
 import { needsSecondStep } from '@/lib/twoStep';
 import { captchaPassed } from '@/lib/captcha';
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { NEXT_COOKIE, studentPage } from '@/lib/nextPage';
 import crypto from 'node:crypto';
 import { audit, query, queryOne } from '@/lib/db';
 import { mailConfigured } from '@/lib/mail';
@@ -83,11 +85,16 @@ export async function login(_prev: FormState, form: FormData): Promise<FormState
   // Staff: no session yet, the authenticator code comes first (lib/twoStep.ts).
   if (await needsSecondStep(Number(user.id), client)) redirect('/login/two-step');
   await startSession(Number(user.id), { client, email });
-  redirect(homeFor(user.role));
+  // Came from a link in an email: back to that page (students only, only their own area).
+  const jar = await cookies();
+  const wanted = user.role === 'student' ? studentPage(jar.get(NEXT_COOKIE)?.value) : null;
+  jar.delete(NEXT_COOKIE);
+  redirect(wanted ?? homeFor(user.role));
 }
 
 export async function logout() {
   await endSession();
+  (await cookies()).delete(NEXT_COOKIE);
   redirect('/login');
 }
 

@@ -79,8 +79,10 @@ export async function syncRecordings(): Promise<{ ok: true; added: number } | { 
       WHERE l.cloud_recording AND l.auto_add_recording AND l.recording_activity_id IS NULL AND NOT l.zoom_deleted
         AND l.start_at + (l.duration_min + 20) * interval '1 minute' < now()
         AND l.start_at > now() - interval '30 days'
-      ORDER BY l.start_at LIMIT 5`
+      ORDER BY l.rec_checked_at NULLS FIRST, l.start_at DESC LIMIT 5`
   );
+  // A class nobody recorded (or a Zoom plan without cloud recording) goes to the end of the queue.
+  if (due.length) await query('UPDATE live_classes SET rec_checked_at = now() WHERE activity_id = ANY($1::bigint[])', [due.map((c) => c.activity_id)]);
   let added = 0;
   for (const c of due) {
     try {

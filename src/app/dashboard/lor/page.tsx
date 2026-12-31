@@ -134,9 +134,12 @@ function Request({ r, now }: { r: MyLor; now: number }) {
   );
 }
 
-async function Content({ searchParams }: { searchParams: Promise<{ batch?: string | string[] }> }) {
+async function Content({ searchParams }: { searchParams: Promise<{ batch?: string | string[]; id?: string | string[] }> }) {
   const user = await requireUser('student');
-  const asked = Number([(await searchParams).batch].flat()[0]);
+  const sp = await searchParams;
+  const asked = Number([sp.batch].flat()[0]);
+  const ref = String([sp.id].flat()[0] ?? '').trim().toUpperCase();
+  const first = /^LOR-\d{4}-[0-9A-Z]{4,12}$/.test(ref) ? ref : '';
   const [mine, courses, me] = await Promise.all([
     myLors(user.id),
     lorCourses(user.id),
@@ -162,7 +165,7 @@ async function Content({ searchParams }: { searchParams: Promise<{ batch?: strin
         </div>
       </header>
 
-      <LorList items={mine.map((r) => ({ id: r.id, words: `${r.ref} ${r.course} ${r.batch} ${BADGE[r.status][0]}`, node: <Request r={r} now={now} /> }))} />
+      <LorList key={first} first={first} items={mine.map((r) => ({ id: r.id, ref: r.ref, status: r.status === 'approved' && r.letter ? 'Approved, letter ready' : BADGE[r.status][0], words: `${r.ref} ${r.course} ${r.batch} ${BADGE[r.status][0]}`, node: <Request r={r} now={now} /> }))} />
 
       {courses.length > 0 ? (
         <LorForm courses={courses} initial={initial} folded={busy} name={user.name} phone={me?.phone ?? ''} place={[me?.city, me?.country].filter(Boolean).join(', ')} />
