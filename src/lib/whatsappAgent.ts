@@ -365,7 +365,7 @@ async function handle(s: State, m: Inbound): Promise<Reply> {
   if (/^(help|menu|\?)$/.test(word)) return HELP;
   if (TODAY.test(word)) {
     const [list, vivas] = await Promise.all([todaysClasses(), todaysVivas()]);
-    const more = vivas.length ? `\n\nAaj ke viva:\n${vivas.map((v) => `• ${pkTime(v.viva_at)} · ${v.name} · ${v.course}`).join('\n')}` : '';
+    const more = vivas.length ? `\n\nAaj ke viva:\n${vivas.map((v) => `• ${pkTime(v.viva_at)} · ${v.name} (${v.ref}) · ${v.course}`).join('\n')}` : '';
     return list.length
       ? { text: `Aaj ki classes:\n${list.map((c) => `• ${pkTime(c.start_at)} (link ${pkTime(c.opens_at)} se) · ${c.subject} · ${c.course} · ${c.batch}`).join('\n')}\n\nBadalna ho to isi par reply karen, maslan *Hadith wali cancel* ya *8 baje wali 9 baje kar do*.${more}`, about: list.map((c) => Number(c.id)) }
       : `Aaj abhi koi class nahi bani.${more}`;
@@ -528,7 +528,7 @@ async function reminders(s: State): Promise<{ text: string; about: number[] }[]>
   const out: { text: string; about: number[] }[] = [];
   const list = await todaysClasses();
   const vivas = await todaysVivas();
-  const vivaLines = vivas.length ? `\n\nAaj ke viva:\n${vivas.map((v) => `• ${pkTime(v.viva_at)} · ${v.name} · ${v.course}`).join('\n')}` : '';
+  const vivaLines = vivas.length ? `\n\nAaj ke viva:\n${vivas.map((v) => `• ${pkTime(v.viva_at)} · ${v.name} (${v.ref}) · ${v.course}`).join('\n')}` : '';
   const morning = s.morningDay !== today() && hourPk() >= 8;
   if (morning && s.pending && pendingStale(s.pending)) s.pending = null;
   const left = () => (s.pending?.day === today() ? `Yeh abhi baqi hai:\n${describeDay(s.pending)}` : '');
@@ -575,7 +575,7 @@ async function reminders(s: State): Promise<{ text: string; about: number[] }[]>
     const key = `v${v.id}-${new Date(v.viva_at).getTime() / 1000}`;
     if (mins > 0 && mins <= 10.5 && !s.told.includes(key)) {
       s.told.push(key);
-      out.push({ text: `🎓 ${Math.max(1, Math.round(mins))} minute mein viva: *${v.name}* · ${v.course} (${pkTime(v.viva_at)})\nViva khol len: ${await siteUrl()}/admin/lor/${v.id}`, about: [] });
+      out.push({ text: `🎓 ${Math.max(1, Math.round(mins))} minute mein viva: *${v.name}* (${v.ref}) · ${v.course} (${pkTime(v.viva_at)})\nViva khol len: ${await siteUrl()}/admin/lor/${v.id}`, about: [] });
     }
   }
   s.told = s.told.slice(-200);

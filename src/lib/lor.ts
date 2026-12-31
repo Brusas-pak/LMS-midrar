@@ -220,8 +220,8 @@ export async function vivaUrl(user: { id: number; role: string }, id: number): P
 
 /** Vivas of today (Pakistan date) that are still to be held, for the office's assistant. */
 export async function todaysVivas() {
-  return query<{ id: string; name: string; course: string; viva_at: Date | string }>(
-    `SELECT r.id, r.full_name AS name, c.title AS course, r.viva_at
+  return query<{ id: string; ref: string; name: string; course: string; viva_at: Date | string }>(
+    `SELECT r.id, r.ref, r.full_name AS name, c.title AS course, r.viva_at
        FROM lor_requests r JOIN batches b ON b.id = r.batch_id JOIN courses c ON c.id = b.course_id
       WHERE r.status = 'viva' AND (r.viva_at AT TIME ZONE 'Asia/Karachi')::date = (now() AT TIME ZONE 'Asia/Karachi')::date
       ORDER BY r.viva_at LIMIT 100`

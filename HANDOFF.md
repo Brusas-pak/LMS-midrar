@@ -501,6 +501,8 @@ Then run `npm install`.
 
 118. **Fuller counseling page, covers for the last blogs (31 Dec 2026)**: `/counseling` now has the counsellors' photos at the top, a picture for each of the 12 kinds (`public/counseling`, a tap picks that kind in the form), and 14 questions (`COUNSELING_FAQS` in `lib/counseling.ts`), after almidrar.com/islamic-counseling. The promise "no records" was left out, because the LMS does keep the booking request. The three Arabic lesson posts have no picture on almidrar.com either, so covers were drawn for them; the co-parenting post got its own from there. They are data (`blog_posts.image_key`), changeable in Website > Blogs.
 
+119. **LoR ID in the viva messages (31 Dec 2026)**: the WhatsApp assistant's viva lines (morning list, "aaj", 10 minutes before) show the student's name with the LoR ID, which can be pasted in the LoR search. The owner asked for both. That chat is not end-to-end encrypted, so still no number, email or marks go through it.
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

@@ -4,7 +4,8 @@ import 'server-only';
  * WhatsApp's own "Agents" API (Settings > Agents > your agent > Chat info > API key), free, beta.
  * Docs: WhatsApp Agent Platform Developer Manual, v1 (Aug 2026). Base https://api.whatsapp.com/agent/v1.
  * The agent can talk only to the person who made it, and its chat is NOT end-to-end encrypted,
- * so only schedule details go through it: never a student's name, number or marks.
+ * so only schedule details go through it: never a student's number, email or marks. The one name sent is that of a
+ * student with a LoR viva today, with the LoR ID and the course (the owner asked for it).
  */
 // WHATSAPP_AGENT_BASE is only for testing against a fake WhatsApp on this PC: anything but localhost is ignored.
 const BASE = /^http:\/\/(localhost|127\.0\.0\.1):\d+(\/|$)/.test(process.env.WHATSAPP_AGENT_BASE ?? '')
