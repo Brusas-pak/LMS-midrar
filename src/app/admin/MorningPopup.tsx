@@ -2,35 +2,59 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { CalendarCheck, CalendarClock, ClipboardPaste, MessageCircle } from 'lucide-react';
 import { GlassDialog, Pill } from '@/components/GlassDialog';
+import { classOpen } from '@/lib/classDock';
 
 /** What the uploaded timetable has for today: classes ready to be made, and how many need a look first. */
 type Plan = { ready: { key: string; time: string; subject: string; batch: string }[]; check: number };
 type C = { id: number; time: string; subject: string; course: string };
-// Per browser tab: "Later" hides it for this visit only; the next visit shows it again until the schedule is sent.
-const KEY = 'lms.scheduleLater';
+/**
+ * "Later" holds for this visit only, so it is kept in memory: every opening or refresh of the site asks again, until
+ * the schedule is sent. Coming back to a tab that was left for ten minutes is a visit too.
+ */
+let later = '';
+const AWAY = 10 * 60_000;
 
 export function MorningPopup({ day, classes, plan }: { day: string; classes: C[]; plan: Plan | null }) {
   const [open, setOpen] = useState(false);
   const path = usePathname();
+  const router = useRouter();
 
   useEffect(() => {
-    if (path.startsWith('/admin/schedule') || path.startsWith('/admin/zoom')) return;
-    let later = '';
-    try {
-      later = sessionStorage.getItem(KEY) || '';
-    } catch {}
-    if (later === day) return;
+    if (later === day || path.startsWith('/admin/schedule') || path.startsWith('/admin/zoom')) return;
     const t = setTimeout(() => setOpen(true), 500);
     return () => clearTimeout(t);
   }, [day, path]);
 
+  useEffect(() => {
+    let left = 0, t: ReturnType<typeof setTimeout> | undefined;
+    const seen = () => {
+      if (document.visibilityState !== 'visible') {
+        left = Date.now();
+        return;
+      }
+      const long = left > 0 && Date.now() - left > AWAY;
+      left = 0;
+      if (!long || classOpen()) return;
+      later = '';
+      // Asks the server first: when the schedule was sent meanwhile, this popup is gone before it would open.
+      router.refresh();
+      clearTimeout(t);
+      t = setTimeout(() => {
+        if (!/^\/admin\/(schedule|zoom)/.test(location.pathname)) setOpen(true);
+      }, 2500);
+    };
+    document.addEventListener('visibilitychange', seen);
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener('visibilitychange', seen);
+    };
+  }, [router]);
+
   const close = useCallback(() => {
-    try {
-      sessionStorage.setItem(KEY, day);
-    } catch {}
+    later = day;
     setOpen(false);
   }, [day]);
 

@@ -536,7 +536,7 @@ Then run `npm install`.
 
 128. **App 1.4.9, code 15 (31 Dec 2026)**: (a) Zoom's own small button and the phone's Back send the whole app to the back, seen in the 1.4.8 log from the user's Fold 4. `ZoomClass` now tells them from Home (Zoom opens its window at once from the class screen; after Home it waits half a second and the class screen has stopped) and brings the LMS in front, on the course page. After Home nothing is brought back. (b) `LogoIntro`: the logo is built from dust that blows in and settles from left to right (a snap in reverse), then it glows and light runs over it; 3.8 seconds, still when the phone's animations are off. Not yet proven on a phone.
 
-129. **Morning popup offers the timetable (1 Jan 2027)**: "Today's schedule is not sent yet" lists the classes the uploaded timetable has for today and leads to Daily schedule, where they are ticked and made with one press. Nothing is made from the popup itself. Without a timetable, or when nothing is left for the day, it asks for the paste as before.
+129. **Morning popup offers the timetable (1 Jan 2027)**: "Today's schedule is not sent yet" lists the classes the uploaded timetable has for today and leads to Daily schedule, where they are ticked and made with one press. Nothing is made from the popup itself. It comes on every opening or refresh, and after ten minutes away from the tab, until the schedule is sent; "Later" holds for the open page only. Without a timetable, or when nothing is left for the day, it asks for the paste as before.
 
 ## Next steps (in order)
 
