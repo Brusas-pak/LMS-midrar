@@ -148,7 +148,7 @@ async function Body() {
       </div>
       {waiting && !(plans.length && waiting.day) && <WaitingPlan at={waiting.at} rows={waiting.rows} accounts={waiting.accounts} choose={waiting.choose} />}
       <TimetableDay key={plans.map((p) => p.date).join()} plans={plans} pick={pick} asked={waiting?.day ?? null} />
-      <ScheduleDesk />
+      <div id="paste" className="scroll-mt-24"><ScheduleDesk /></div>
       <Board
         panels={[
           { tab: 'Classes', title: "Today's classes", count: today.length, rows: today.length, body: <Classes list={today} now={now} /> },

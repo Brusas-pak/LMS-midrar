@@ -72,6 +72,10 @@ export function ScheduleDesk({ compact, onDone }: { compact?: boolean; onDone?: 
 
   // Set when the rows are a WhatsApp proposal opened for changes (its "at"): confirming then takes it off WhatsApp.
   const [fromWa, setFromWa] = useState<number | null>(null);
+  // "Paste" in the morning popup leads here; the page loads in parts, so the browser does not find the place by itself.
+  useEffect(() => {
+    if (!compact && location.hash === '#paste') document.getElementById('paste')?.scrollIntoView({ block: 'start' });
+  }, [compact]);
   useEffect(() => {
     const onEdit = (e: Event) => {
       const at = Number((e as CustomEvent).detail);

@@ -3,14 +3,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { CalendarClock, ClipboardPaste, MessageCircle } from 'lucide-react';
+import { CalendarCheck, CalendarClock, ClipboardPaste, MessageCircle } from 'lucide-react';
 import { GlassDialog, Pill } from '@/components/GlassDialog';
 
+/** What the uploaded timetable has for today: classes ready to be made, and how many need a look first. */
+type Plan = { ready: { key: string; time: string; subject: string; batch: string }[]; check: number };
 type C = { id: number; time: string; subject: string; course: string };
 // Per browser tab: "Later" hides it for this visit only; the next visit shows it again until the schedule is sent.
 const KEY = 'lms.scheduleLater';
 
-export function MorningPopup({ day, classes }: { day: string; classes: C[] }) {
+export function MorningPopup({ day, classes, plan }: { day: string; classes: C[]; plan: Plan | null }) {
   const [open, setOpen] = useState(false);
   const path = usePathname();
 
@@ -33,9 +35,39 @@ export function MorningPopup({ day, classes }: { day: string; classes: C[] }) {
   }, [day]);
 
   if (!open) return null;
+  const ready = plan?.ready ?? [];
+  const n = ready.length;
+  if (n)
+    return (
+      <GlassDialog label="Today's schedule" icon={<CalendarClock size={18} />} title="Today's schedule is not sent yet" onClose={close}>
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          Your uploaded timetable has {n === 1 ? 'this class' : `these ${n} classes`} for today. Make {n === 1 ? 'it' : 'them'} from there: you look once and confirm.
+        </p>
+        <ul className="mt-4 max-h-[38svh] divide-y divide-slate-900/10 overflow-y-auto rounded-2xl bg-white/60 px-4 dark:divide-white/10 dark:bg-white/5">
+          {ready.map((c) => (
+            <li key={c.key} className="grid grid-cols-[4.75rem_minmax(0,1fr)] py-2.5 text-sm">
+              <span className="font-semibold tabular-nums text-brand-dark dark:text-brand">{c.time}</span>
+              <span className="min-w-0">
+                <span className="block font-semibold"><bdi>{c.subject}</bdi></span>
+                <span className="block text-xs text-muted">{c.batch}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+        {plan!.check > 0 && <p className="mt-2 text-xs text-muted">{plan!.check} more {plan!.check === 1 ? 'needs' : 'need'} a look there first.</p>}
+        <Link href="/admin/schedule" className="btn-primary mt-5 min-h-12 w-full justify-center rounded-full" onClick={close}>
+          <CalendarCheck size={17} /> Make from the timetable
+        </Link>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <Link href="/admin/schedule#paste" className="btn min-h-11 justify-center rounded-full border border-white/60 bg-white/50 dark:border-white/10 dark:bg-white/5" onClick={close}>Paste instead</Link>
+          <button type="button" className="btn min-h-11 justify-center rounded-full border border-white/60 bg-white/50 dark:border-white/10 dark:bg-white/5" onClick={close}>Later</button>
+        </div>
+      </GlassDialog>
+    );
   return (
     <GlassDialog label="Today's schedule" icon={<CalendarClock size={18} />} title="Today's schedule is not sent yet" onClose={close}>
       <p className="text-sm text-slate-600 dark:text-slate-300">
+        {plan && (plan.check ? `The timetable has ${plan.check} more for today, but ${plan.check === 1 ? 'it needs' : 'they need'} a look first. ` : 'The timetable has no class left to make today. ')}
         Paste it here or send it to the WhatsApp assistant. This reminder comes back on each visit until it is sent.
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
@@ -52,7 +84,7 @@ export function MorningPopup({ day, classes }: { day: string; classes: C[] }) {
         )}
       </div>
       <div className="mt-6 flex flex-wrap gap-2">
-        <Link href="/admin/schedule" className="btn-primary flex-1 justify-center rounded-full" onClick={close}>
+        <Link href="/admin/schedule#paste" className="btn-primary flex-1 justify-center rounded-full" onClick={close}>
           <ClipboardPaste size={16} /> Paste today&apos;s schedule
         </Link>
         <button type="button" className="btn flex-1 justify-center rounded-full border border-white/60 bg-white/50 dark:border-white/10 dark:bg-white/5" onClick={close}>
