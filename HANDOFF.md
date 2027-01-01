@@ -538,6 +538,8 @@ Then run `npm install`.
 
 129. **Morning popup offers the timetable (1 Jan 2027)**: "Today's schedule is not sent yet" lists the classes the uploaded timetable has for today and leads to Daily schedule, where they are ticked and made with one press. Nothing is made from the popup itself. It comes on every opening or refresh, and after ten minutes away from the tab, until the schedule is sent; "Later" holds for the open page only. Without a timetable, or when nothing is left for the day, it asks for the paste as before.
 
+130. **App 1.4.10, code 16, and a smaller morning popup (1 Jan 2027)**: the 1.4.9 log of the user's Fold 4 showed why the LMS left the screen for a moment on Zoom's own small button: the watch of the small window before (7 s) was still running, so two watches worked against each other, one showing the class screen; and the LMS came back only after half a second of waiting. Now a new small window ends the older watch, and the LMS comes in front the moment the small window stands. Zoom still sends the whole app to the back by itself (`moveTaskToBack`, no switch for it), so a short blink can remain on that button; "Notes & files" never leaves the app. The morning popup is narrower and lower, with a scrolling list (`GlassDialog small`).
+
 ## Next steps (in order)
 
 0. Queued: test the WhatsApp assistant on the real names (local), mobile app with push reminders, blogs, services pages; the owner has more items.

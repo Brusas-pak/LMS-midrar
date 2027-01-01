@@ -63,13 +63,13 @@ export function MorningPopup({ day, classes, plan }: { day: string; classes: C[]
   const n = ready.length;
   if (n)
     return (
-      <GlassDialog label="Today's schedule" icon={<CalendarClock size={18} />} title="Today's schedule is not sent yet" onClose={close}>
+      <GlassDialog label="Today's schedule" icon={<CalendarClock size={18} />} title="Today's schedule is not sent yet" onClose={close} small>
         <p className="text-sm text-slate-600 dark:text-slate-300">
           Your uploaded timetable has {n === 1 ? 'this class' : `these ${n} classes`} for today. Make {n === 1 ? 'it' : 'them'} from there: you look once and confirm.
         </p>
-        <ul className="mt-4 max-h-[38svh] divide-y divide-slate-900/10 overflow-y-auto rounded-2xl bg-white/60 px-4 dark:divide-white/10 dark:bg-white/5">
+        <ul className="[scrollbar-width:thin] mt-3 max-h-[min(13.5rem,34svh)] divide-y divide-slate-900/10 overflow-y-auto overscroll-contain rounded-2xl bg-white/60 px-3 dark:divide-white/10 dark:bg-white/5">
           {ready.map((c) => (
-            <li key={c.key} className="grid grid-cols-[4.75rem_minmax(0,1fr)] py-2.5 text-sm">
+            <li key={c.key} className="grid grid-cols-[4.25rem_minmax(0,1fr)] py-1.5 text-[13px]">
               <span className="font-semibold tabular-nums text-brand-dark dark:text-brand">{c.time}</span>
               <span className="min-w-0">
                 <span className="block font-semibold"><bdi>{c.subject}</bdi></span>
@@ -79,7 +79,7 @@ export function MorningPopup({ day, classes, plan }: { day: string; classes: C[]
           ))}
         </ul>
         {plan!.check > 0 && <p className="mt-2 text-xs text-muted">{plan!.check} more {plan!.check === 1 ? 'needs' : 'need'} a look there first.</p>}
-        <Link href="/admin/schedule" className="btn-primary mt-5 min-h-12 w-full justify-center rounded-full" onClick={close}>
+        <Link href="/admin/schedule" className="btn-primary mt-3 min-h-11 w-full justify-center rounded-full" onClick={close}>
           <CalendarCheck size={17} /> Make from the timetable
         </Link>
         <div className="mt-2 grid grid-cols-2 gap-2">

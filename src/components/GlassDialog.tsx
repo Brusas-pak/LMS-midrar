@@ -7,7 +7,7 @@ import { X } from 'lucide-react';
  * A soft, frosted "bubble" popup: the page behind is blurred, the card is see-through glass and
  * pops in like a bubble. Escape or the × closes it; focus moves into it and back out when it closes.
  */
-export function GlassDialog({ label, icon, title, onClose, children }: { label: string; icon?: ReactNode; title: ReactNode; onClose: () => void; children: ReactNode }) {
+export function GlassDialog({ label, icon, title, onClose, children, small }: { label: string; icon?: ReactNode; title: ReactNode; onClose: () => void; children: ReactNode; small?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
@@ -31,14 +31,14 @@ export function GlassDialog({ label, icon, title, onClose, children }: { label: 
       <div
         ref={box}
         tabIndex={-1}
-        className="bubble-in relative max-h-[85svh] w-full max-w-md overflow-y-auto overflow-x-hidden rounded-[28px] border border-white/60 bg-white/85 p-6 shadow-[0_30px_80px_-20px_rgba(15,23,42,0.45)] outline-none backdrop-blur-2xl dark:border-white/10 dark:bg-slate-900/85"
+        className={`bubble-in relative max-h-[85svh] w-full overflow-y-auto overflow-x-hidden rounded-[28px] border border-white/60 bg-white/85 ${small ? 'max-w-sm p-4' : 'max-w-md p-6'} shadow-[0_30px_80px_-20px_rgba(15,23,42,0.45)] outline-none backdrop-blur-2xl dark:border-white/10 dark:bg-slate-900/85`}
       >
         <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[28px]" aria-hidden>
           <div className="absolute -right-10 -top-12 h-40 w-40 rounded-full bg-brand/25 blur-3xl" />
           <div className="absolute -bottom-14 -left-10 h-36 w-36 rounded-full bg-sky-400/20 blur-3xl" />
         </div>
-        <div className="relative mb-4 flex items-center justify-between gap-3">
-          <p className="flex items-center gap-2.5 text-lg font-bold tracking-tight">
+        <div className={`relative flex items-center justify-between gap-3 ${small ? 'mb-2' : 'mb-4'}`}>
+          <p className={`flex items-center gap-2.5 font-bold tracking-tight ${small ? 'text-base' : 'text-lg'}`}>
             {icon && <span className="grid h-9 w-9 place-items-center rounded-full bg-brand/15 text-brand-dark dark:text-brand">{icon}</span>}
             {title}
           </p>
